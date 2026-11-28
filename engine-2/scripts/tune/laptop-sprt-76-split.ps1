@@ -55,7 +55,7 @@ function Bench($exe, $want, $label) {
   $line = & $exe bench | Select-String "Nodes searched"
   $got = [int](($line -split ":")[1].Trim())
   Write-Host "$label bench $got (expect $want)"
-  if ($got -ne $want) { throw "$label bench is $got, expected $want: stopping" }
+  if ($got -ne $want) { throw "$label bench is $got, expected ${want} - stopping" }
 }
 
 $base = Join-Path $dir "engine2-7.6.exe"
