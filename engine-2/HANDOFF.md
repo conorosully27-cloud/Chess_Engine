@@ -516,7 +516,13 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   14 / 12, `DOUBLE_EXT_MARGIN` 20 / 10 / 11, `PROBCUT_MARGIN` 190 / 148 /
   139, `RESEARCH_DEEPER_CP` 40 / 48 / 46. Bench 1213141 -> 876266 (much
   heavier reductions at shallow and middle depths). SPRT [0, 5] vs 7.6
-  at 40+0.4 on the laptop: `scripts/tune/laptop-sprt-76-spsa20.ps1`.
+  at 40+0.4 on the laptop: `scripts/tune/laptop-sprt-76-spsa20.ps1`:
+  killed by the owner at 896 games, +91 -111 =694, **-7.8 +/- 9.4**, LLR
+  -2.25. Same build at 20+0.2 on the cloud (`~/matches/spsa20-76-20s.log`):
+  +5.0 +/- 14.4 at 418 games, running. **Split test** (laptop, 40+0.4, 6
+  at a time each, `scripts/tune/laptop-sprt-76-split.ps1`): the 3 LMR
+  values alone (bench 1098645) and the other 10 alone (bench 1001913),
+  each vs 7.6.
 - **Minor-piece and major-piece correction histories** (`CORR_MINMAJ_RATE`
   20, 0 = off; on 7.5, bench 1381697 -> 1232090): two more correction
   tables, keyed by both sides' knights, bishops and kings and by both
