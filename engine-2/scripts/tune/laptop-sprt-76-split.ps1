@@ -83,7 +83,7 @@ Get-Content (Join-Path $here "scripts\8moves_v3.epd") | Where-Object { $_ -and -
 foreach ($name in $sets.Keys) {
   $run = Join-Path $dir "run-$name"
   New-Item -ItemType Directory -Force $run | Out-Null
-  $args = @("-engine", "cmd=$($exes[$name])", "name=engine2-7.6-$name",
+  $fcArgs = @("-engine", "cmd=$($exes[$name])", "name=engine2-7.6-$name",
             "-engine", "cmd=$base", "name=engine2-7.6",
             "-each", "tc=40+0.4", "-openings", "file=$book", "format=epd", "order=random",
             "-rounds", "10000", "-repeat", "-concurrency", "$Workers", "-recover",
@@ -91,7 +91,7 @@ foreach ($name in $sets.Keys) {
             "-resign", "movecount=3", "score=600", "twosided=true",
             "-draw", "movenumber=34", "movecount=8", "score=20",
             "-pgnout", "file=$dir\$name.pgn")
-  Start-Process -FilePath $env:FASTCHESS -ArgumentList $args -WorkingDirectory $run -WindowStyle Hidden `
+  Start-Process -FilePath $env:FASTCHESS -ArgumentList $fcArgs -WorkingDirectory $run -WindowStyle Hidden `
     -RedirectStandardOutput (Join-Path $dir "$name.log") -RedirectStandardError (Join-Path $dir "$name.err")
   Write-Host "started $name ($Workers games at a time): $dir\$name.log"
 }
