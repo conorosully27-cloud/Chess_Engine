@@ -519,10 +519,33 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   at 40+0.4 on the laptop: `scripts/tune/laptop-sprt-76-spsa20.ps1`:
   killed by the owner at 896 games, +91 -111 =694, **-7.8 +/- 9.4**, LLR
   -2.25. Same build at 20+0.2 on the cloud (`~/matches/spsa20-76-20s.log`):
-  +5.0 +/- 14.4 at 418 games, running. **Split test** (laptop, 40+0.4, 6
+  killed by the owner at 3,160 games, +322 -316 =2522, **+0.7 +/- 4.9**,
+  LLR -1.46 (+4.4 at 2,520, faded). **Split test** (laptop, 40+0.4, 6
   at a time each, `scripts/tune/laptop-sprt-76-split.ps1`): the 3 LMR
-  values alone (bench 1098645) and the other 10 alone (bench 1001913),
-  each vs 7.6.
+  values alone (bench 1098645): -1.0 +/- 7.2 at 1,700 games, LLR -1.31;
+  the other 10 alone (bench 1001913): +1.8 +/- 7.1 at 1,722 games, LLR
+  -0.26. Both stopped by the owner. **Dropped:** none of the 20+0.2
+  values gain at 40+0.4, together or split; 7.6's defaults stay.
+- **40+0.4 SPSA of 14 other values on 7.6 (owner's laptop, Nov 28):**
+  `scripts/tune/laptop-spsa-76-40s.ps1`, 6,000 pairs, 14 at a time, state
+  in `~\spsa-76-40s\` (paused by the owner at about 2,260 pairs; resume
+  with the same command and `-Pairs 6000`). Values: `HIST_BONUS_MUL`,
+  `HIST_BONUS_SUB`, `HIST_BONUS_MAX`, `HIST_GRAVITY`,
+  `CONT_HIST_GRAVITY`, `CAPT_HIST_GRAVITY`, `CAPT_LMR_BASE`,
+  `CAPT_LMR_HISTORY`, `ASP_DELTA`, `SEE_QUIET_MARGIN`, `IMPROVING_RFP`,
+  `FUT_BASE`, `LMP_BASE`, `NULL_DEEP_DIV`. **Half-way values** (average
+  of pairs 1,980-2,260; 7.6 -> tested): `FUT_BASE` -3 -> 30, `LMP_BASE`
+  3 -> 5, `IMPROVING_RFP` 53 -> 70, `SEE_QUIET_MARGIN` 10 -> 11,
+  `NULL_DEEP_DIV` 3 -> 3, `HIST_BONUS_MUL` 323 -> 245, `HIST_BONUS_SUB`
+  29 -> 21, `HIST_BONUS_MAX` 2461 -> 2390, `HIST_GRAVITY` 12573 -> 7011,
+  `CONT_HIST_GRAVITY` 14859 -> 17232, `CAPT_HIST_GRAVITY` 26137 -> 25231,
+  `CAPT_LMR_BASE` 128 -> 136, `CAPT_LMR_HISTORY` 3825 -> 4474,
+  `ASP_DELTA` 16 -> 22. Bench 1213141 -> 1144160. SPRT [0, 5] vs 7.6 at
+  40+0.4 on the cloud, 4 at a time (`~/matches/spsa40h-76-40s.log`):
+  **H0 accepted** at 632 games, +37 -56 =539, **-10.5 +/- 9.3**, LLR
+  -2.95, LOS 1.4% (`FAILED_EXPERIMENTS.md`). The full 6,000-pair result
+  is still to be tested (owner's plan). Laptop SPRT script for these
+  values, unused: `scripts/tune/laptop-sprt-76-spsa40-half.ps1`.
 - **Minor-piece and major-piece correction histories** (`CORR_MINMAJ_RATE`
   20, 0 = off; on 7.5, bench 1381697 -> 1232090): two more correction
   tables, keyed by both sides' knights, bishops and kings and by both

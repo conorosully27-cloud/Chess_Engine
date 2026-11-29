@@ -11,6 +11,33 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Half-tuned 40+0.4 SPSA values (14), on 7.6 (Nov 2026)
+
+**Change:** 7.6 with 14 values from the 40+0.4 SPSA at about 2,260 of
+6,000 pairs (average of pairs 1,980-2,260): `FUT_BASE` -3 -> 30,
+`LMP_BASE` 3 -> 5, `IMPROVING_RFP` 53 -> 70, `SEE_QUIET_MARGIN` 10 -> 11,
+`HIST_BONUS_MUL` 323 -> 245, `HIST_BONUS_SUB` 29 -> 21, `HIST_BONUS_MAX`
+2461 -> 2390, `HIST_GRAVITY` 12573 -> 7011, `CONT_HIST_GRAVITY` 14859 ->
+17232, `CAPT_HIST_GRAVITY` 26137 -> 25231, `CAPT_LMR_BASE` 128 -> 136,
+`CAPT_LMR_HISTORY` 3825 -> 4474, `ASP_DELTA` 16 -> 22 (`NULL_DEEP_DIV`
+unchanged at 3). Bench 1213141 -> 1144160. Not committed: the values
+live only in `scripts/tune/laptop-sprt-76-spsa40-half.ps1` and the
+HANDOFF entry.
+
+**Result:** SPRT [0, 5] against 7.6 at 40+0.4, 4 at a time: **H0
+accepted** at 632 games, +37 -56 =539, Elo -10.5 +/- 9.3, LLR -2.95, LOS
+1.4%.
+
+**Prior:** 4/10.
+
+**Commentary:** a clear loss, not flat. Half-way SPSA values are still
+moving (`HIST_BONUS_SUB` swung between 0 and 40 in the averaged window),
+and the largest moves (`HIST_GRAVITY` -44%, `HIST_BONUS_MUL` -24%,
+`FUT_BASE` +33 cp) may be noise that the shrinking steps would undo. The
+full 6,000-pair result is still to be tested before dropping these
+values. Together with the 20+0.2 tune's failure (below in HANDOFF), SPSA
+on 7.6 has not yet found a gain at 40+0.4.
+
 ## Improving-aware late move pruning, on 7.5 (Nov 2026)
 
 **Change:** at improving nodes (see `IMPROVING_RFP`), late move pruning
