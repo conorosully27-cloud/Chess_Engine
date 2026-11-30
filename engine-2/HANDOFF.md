@@ -543,8 +543,18 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   `ASP_DELTA` 16 -> 22. Bench 1213141 -> 1144160. SPRT [0, 5] vs 7.6 at
   40+0.4 on the cloud, 4 at a time (`~/matches/spsa40h-76-40s.log`):
   **H0 accepted** at 632 games, +37 -56 =539, **-10.5 +/- 9.3**, LLR
-  -2.95, LOS 1.4% (`FAILED_EXPERIMENTS.md`). The full 6,000-pair result
-  is still to be tested (owner's plan). Laptop SPRT script for these
+  -2.95, LOS 1.4% (`FAILED_EXPERIMENTS.md`). **Full result** (done Nov
+  30; average of the last 1,000 pairs, 7.6 -> tested): `FUT_BASE` -3 -> 28,
+  `LMP_BASE` 3 -> 5, `IMPROVING_RFP` 53 -> 62, `SEE_QUIET_MARGIN` 10 -> 13,
+  `NULL_DEEP_DIV` 3 -> 3, `HIST_BONUS_MUL` 323 -> 292, `HIST_BONUS_SUB` 29
+  -> 24, `HIST_BONUS_MAX` 2461 -> 2460, `HIST_GRAVITY` 12573 -> 10121,
+  `CONT_HIST_GRAVITY` 14859 -> 13856, `CAPT_HIST_GRAVITY` 26137 -> 26639,
+  `CAPT_LMR_BASE` 128 -> 133, `CAPT_LMR_HISTORY` 3825 -> 4058,
+  `ASP_DELTA` 16 -> 15. Bench 1213141 -> 1391371 (milder futility and
+  late move pruning). SPRT [0, 5] vs 7.6 at 40+0.4 on the cloud
+  (`~/matches/spsa40f-76-40s.log`): **killed by the owner** at 1,020
+  games, +84 -101 =835, **-5.8 +/- 8.4**, LLR -2.26, LOS 8.8%
+  (`FAILED_EXPERIMENTS.md`). Laptop SPRT script for these
   values, unused: `scripts/tune/laptop-sprt-76-spsa40-half.ps1`.
 - **Minor-piece and major-piece correction histories** (`CORR_MINMAJ_RATE`
   20, 0 = off; on 7.5, bench 1381697 -> 1232090): two more correction

@@ -11,6 +11,29 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Full 40+0.4 SPSA values (14), on 7.6 (Nov 2026)
+
+**Change:** 7.6 with the average of the last 1,000 of 6,000 pairs of the
+40+0.4 SPSA: `FUT_BASE` -3 -> 28, `LMP_BASE` 3 -> 5, `IMPROVING_RFP` 53
+-> 62, `SEE_QUIET_MARGIN` 10 -> 13, `HIST_BONUS_MUL` 323 -> 292,
+`HIST_BONUS_SUB` 29 -> 24, `HIST_BONUS_MAX` 2461 -> 2460, `HIST_GRAVITY`
+12573 -> 10121, `CONT_HIST_GRAVITY` 14859 -> 13856, `CAPT_HIST_GRAVITY`
+26137 -> 26639, `CAPT_LMR_BASE` 128 -> 133, `CAPT_LMR_HISTORY` 3825 ->
+4058, `ASP_DELTA` 16 -> 15 (`NULL_DEEP_DIV` unchanged at 3). Bench
+1213141 -> 1391371. Not committed (values in HANDOFF).
+
+**Result:** SPRT [0, 5] against 7.6 at 40+0.4, 4 at a time, killed by
+the owner at 1,020 games: +84 -101 =835, Elo -5.8 +/- 8.4, LLR -2.26,
+LOS 8.8%. Pentanomial [4, 75, 366, 64, 1].
+
+**Prior:** 5/10.
+
+**Commentary:** better than the half-way values (-10.5) but still
+negative. Many values ended back near 7.6; the ones that held (milder
+futility and late move pruning, lower history gravity) are what the
+engine plays with. A split test (pruning values vs history values) would
+show whether one group carries the loss.
+
 ## Half-tuned 40+0.4 SPSA values (14), on 7.6 (Nov 2026)
 
 **Change:** 7.6 with 14 values from the 40+0.4 SPSA at about 2,260 of
