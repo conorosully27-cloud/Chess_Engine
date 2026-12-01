@@ -11,7 +11,7 @@ namespace chess {
 // bishop attacked by an enemy pawn, a rook attacked by a pawn or minor, or a
 // queen attacked by any of those or a rook, gains this much (times 1, 2 or 3
 // by piece) for moving away, and loses it for moving onto such a square.
-TUNE_PARAM(THREAT_ORDER, 8000, 0, 30000);
+TUNE_PARAM(THREAT_ORDER, 16000, 0, 30000);
 
 namespace {
 struct Threats {
