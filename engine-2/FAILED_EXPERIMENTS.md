@@ -11,6 +11,28 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## History half of the 40+0.4 SPSA values, on 7.6 (Dec 2026)
+
+**Change:** only the six history values of the full 40+0.4 SPSA result
+(entry below): `HIST_BONUS_MUL` 323 -> 292, `HIST_BONUS_SUB` 29 -> 24,
+`HIST_BONUS_MAX` 2461 -> 2460, `HIST_GRAVITY` 12573 -> 10121,
+`CONT_HIST_GRAVITY` 14859 -> 13856, `CAPT_HIST_GRAVITY` 26137 -> 26639.
+Bench 1213141 -> 1107304. Not committed.
+
+**Result:** SPRT [0, 5] against 7.6 at 40+0.4, 2 at a time, killed by
+the owner at 540 games: +40 -55 =445, Elo -9.7 +/- 11.7, LLR -1.57, LOS
+5.3%. Pentanomial [0, 48, 192, 27, 3]. The other half (pruning values)
+stood at +9.7 +/- 11.7 over the same games and continues.
+
+**Prior:** 4/10.
+
+**Commentary:** these values wandered throughout the tune
+(`HIST_GRAVITY` 12573 -> 7011 at half-way -> 10121), the mark of SPSA
+following noise. They also change the scale of every history score,
+which history pruning, history LMR and move ordering read through
+thresholds that were not retuned with them. Likely the half that sank
+the full package.
+
 ## Full 40+0.4 SPSA values (14), on 7.6 (Nov 2026)
 
 **Change:** 7.6 with the average of the last 1,000 of 6,000 pairs of the

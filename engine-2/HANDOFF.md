@@ -554,7 +554,19 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   late move pruning). SPRT [0, 5] vs 7.6 at 40+0.4 on the cloud
   (`~/matches/spsa40f-76-40s.log`): **killed by the owner** at 1,020
   games, +84 -101 =835, **-5.8 +/- 8.4**, LLR -2.26, LOS 8.8%
-  (`FAILED_EXPERIMENTS.md`). Laptop SPRT script for these
+  (`FAILED_EXPERIMENTS.md`).
+  **Split** (Dec 1, owner's call; cloud, 40+0.4 vs 7.6, SPRT [0, 5]):
+  *prune* = `FUT_BASE` 28, `LMP_BASE` 5, `IMPROVING_RFP` 62,
+  `SEE_QUIET_MARGIN` 13, `CAPT_LMR_BASE` 133, `CAPT_LMR_HISTORY` 4058,
+  `ASP_DELTA` 15 (bench 1267805; `~/matches/engine2-7.6-spsa40-prune`,
+  `~/matches/spsa40-prune-76.log`, run dir `matches/run-20261201-104542`);
+  *hist* = `HIST_BONUS_MUL` 292, `HIST_BONUS_SUB` 24, `HIST_BONUS_MAX`
+  2460, `HIST_GRAVITY` 10121, `CONT_HIST_GRAVITY` 13856,
+  `CAPT_HIST_GRAVITY` 26639 (bench 1107304). 2 at a time each. *hist*
+  **killed by the owner** at 540 games: +40 -55 =445, **-9.7 +/- 11.7**,
+  LLR -1.57 (`FAILED_EXPERIMENTS.md`). *prune* at 540 games: +54 -39
+  =447, **+9.7 +/- 11.7**, LLR 1.00, LOS 94.7%; continues at 4 at a
+  time. Laptop SPRT script for these
   values, unused: `scripts/tune/laptop-sprt-76-spsa40-half.ps1`.
 - **Minor-piece and major-piece correction histories** (`CORR_MINMAJ_RATE`
   20, 0 = off; on 7.5, bench 1381697 -> 1232090): two more correction
