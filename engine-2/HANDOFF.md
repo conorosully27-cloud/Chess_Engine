@@ -197,6 +197,17 @@ parameters), not the search: next steps against it are v16 (1536-2048
 units, 8 king zones, more data), then pairwise and a small second layer.
 Baseline for SPRTs: build it (net `nets/engine-7.3.nnue`).
 
+**In testing: threat-aware quiet ordering** (`THREAT_ORDER` in
+`src/movepick.cpp`, branch only): a knight or bishop attacked by a pawn,
+a rook by a pawn or minor, or a queen by any of those or a rook, gets
+THREAT_ORDER (x1/x2/x3 by piece) for moving away and loses it for moving
+onto such a square. At 8000 vs 8.0, 40+0.4: -1.8 +/- 4.8 over 2,940 games
+(+254 -269 =2417), LLR -3.60 over two runs, failed
+(`~/sprt-80-threatorder-ltc*.log`). At **16000** vs 8.0, 8+0.08:
+**+4.9 +/- 5.6** over 3,280 games (+428 -382 =2470), pentanomial
+[21, 257, 1036, 307, 19], LOS 95.7%, LLR -0.16 (0 / 10), stopped by the
+owner to retest at 40+0.4 (`~/sprt-80-threat16k-stc.log`).
+
 **Before 8.0: ChessMcEngineFace 7.6** (Nov 27) = 7.5 plus late quiet
 checks reduced (`CHECK_LMR` 1 in `src/search.cpp`: late quiet moves that
 give check get late move reductions, a ply less than other quiets; before,
