@@ -537,6 +537,7 @@ The owner's roadmap (one unproven network change per run):
 | v14 | 4 king buckets, mirrored | **Failed** (section 4) |
 | **v15 = 7.3** | v15b + `--loss-power 2.5` | **+17.2 +/- 9.8 at 40+0.4 (1,112 games), +39.4 +/- 20.6 at 8+0.08 (354)**. Epochs 5 / 10 / 15 were -33 / about 0 / -2: most of the gain came in the last five epochs, at the lowest learning rate |
 | next | `--init-from` 7.3's checkpoint, about 10 epochs, fresh data; retune the search margins for 7.3's colder net | Warm start was +13 over 8 epochs from scratch on CPU |
+| v16-1536 | 7.3's recipe with **1536 hidden units**, same 660M positions (a clean test of size): `scripts/nnue/run_1536.ps1` trains (resumable, logs to `<out>/train.log`), re-exports on 7.3's scale and builds `build-1536` | About 0.75x the nodes/s of 1024 and about 1.5x the training time. 512 -> 1024 cost 0.8x and gained +20 |
 | **7.2.1** | **v13's checkpoint re-exported with `--fine-output`** | No training: `export.py`, then an SPRT against 7.2. Needs this engine |
 | v15a | v13's design + `--lr-end 0.01 --ema 0.25`, exported with `--fine-output` | Training-only tweaks: 0.17% better validation together at 10.4M positions; add `--ft-clip 3.85` if testing it too |
 | v15b | 4 king buckets + `--factorize --bucket-decay 1`, same schedule | King buckets again, with the fix for what sank v14 (section 4): 1.4% better validation than v15a and **+34 +/- 12 Elo over v15a in 1,640 games** (small nets, 10.4M positions) |
