@@ -21,7 +21,7 @@
 # to evaluate better by more than that costs. Test the final epoch only:
 # v15's epochs 5-15 were all at or below 7.2, the gain came at the end.
 param(
-  [string]$Data = "C:/Users/conor/nnue-data/*.bin",
+  [string]$Data = "C:/Users/conor/nnue-data/Training/*.bin",
   [string]$Out = "C:/Users/conor/nnue-nets/v16-1536",
   [int]$Epochs = 20,
   [switch]$SkipTraining
