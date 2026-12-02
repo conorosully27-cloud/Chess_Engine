@@ -47,10 +47,11 @@ inline PieceType captured_type(const Position& pos, Move m) {
 // that refuted another line at this ply), then by history, and last the
 // captures that lose material by SEE. Quiet moves also get the
 // continuation history after the moves one and two plies earlier, from
-// cont1 and cont2 where given.
+// cont1 and cont2 where given, and four plies earlier (our own previous
+// move) from cont4.
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr,
-                 ContHistoryRow pawn = nullptr);
+                 ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr);
 
 // Scores captures and promotions as score_moves does, but without SEE for
 // captures that aren't promotions, which is left until one is reached:
@@ -75,9 +76,9 @@ class MovePicker {
  public:
   MovePicker(const Position& pos, Move tt_move, Move killer1, Move killer2, const HistoryTable& history,
              ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr, const CaptureHistory* capt = nullptr,
-             ContHistoryRow pawn = nullptr)
+             ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr)
       : pos_(pos), tt_move_(tt_move), killer1_(killer1), killer2_(killer2), history_(history), cont1_(cont1),
-        cont2_(cont2), pawn_(pawn), capt_(capt) {}
+        cont2_(cont2), cont4_(cont4), pawn_(pawn), capt_(capt) {}
 
   Move next();
   // The search will prune every remaining quiet move that doesn't give
@@ -90,7 +91,7 @@ class MovePicker {
   const Position& pos_;
   const Move tt_move_, killer1_, killer2_;
   const HistoryTable& history_;
-  const ContHistoryRow cont1_, cont2_;
+  const ContHistoryRow cont1_, cont2_, cont4_;
   const ContHistoryRow pawn_;  // pawn history row for this pawn structure, or nullptr
   const CaptureHistory* const capt_;
   Stage stage_ = HASH_MOVE;

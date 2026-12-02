@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Minor-piece and major-piece correction histories, on 7.5 (Nov 2026)
+
+**Change:** two more correction tables, keyed by both sides' knights,
+bishops and kings and by both sides' rooks, queens and kings
+(`CORR_MINMAJ_RATE`, `CORR_MINMAJ_LIMIT_CP`; `Position::minor_key()` /
+`major_key()`). Now committed off (`CORR_MINMAJ_RATE` 0) with the
+other correction values back at 8.0's (45 / 15 / 20); bench 1213141 =
+8.0.
+
+**Result:** at rate 20 vs 7.5 at 40+0.4: +1.1 +/- 4.8 over 3,240 games
+(paused). Rate 10: -4.3 +/- 11.3 over 560. After an 8+0.08 SPSA of five
+correction values: 0.0 +/- 4.0 over 6,744 games at 8+0.08 (H0), +1.5 +/-
+5.8 over 1,860 at 40+0.4 (killed). Details in HANDOFF.
+
+**Prior:** 5/10.
+
+**Commentary:** flat in every version: the pawn and non-pawn tables
+already cover most of what these two learn.
+
 ## Pruning half of the 40+0.4 SPSA values, on 7.6 (Dec 2026)
 
 **Change:** only the pruning values of the full 40+0.4 SPSA result:

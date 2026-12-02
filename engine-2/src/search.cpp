@@ -108,6 +108,10 @@ TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
 TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
 TUNE_PARAM(HIST_GRAVITY, 12573, 4000, 30000);
 TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
+// Continuation history four plies back (our own previous move): read in
+// ordering, history pruning and reductions next to the one- and two-ply
+// rows, updated the same way. 0 = off (8.0).
+TUNE_PARAM(CONT_PLY4, 1, 0, 1);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
@@ -192,9 +196,9 @@ TUNE_PARAM(TM_SURPRISE_PCT, 100, 50, 200);
 // Values from an SPSA run (Oct 2026, 2,000 pairs at 8+0.08, from 64, 16, 25).
 constexpr int CORR_GRAIN = 256;
 constexpr int CORR_WEIGHT_SCALE = 256;
-TUNE_PARAM(CORR_LIMIT_CP, 31, 16, 127);
-TUNE_PARAM(CORR_MAX_WEIGHT, 14, 4, 64);
-TUNE_PARAM(CORR_NON_PAWN_RATE, 22, 5, 100);
+TUNE_PARAM(CORR_LIMIT_CP, 45, 16, 127);
+TUNE_PARAM(CORR_MAX_WEIGHT, 15, 4, 64);
+TUNE_PARAM(CORR_NON_PAWN_RATE, 20, 5, 100);
 // The last-two-moves table, far sparser, learns at CORR_CONT_RATE percent
 // and is held within +/-CORR_CONT_LIMIT_CP (the cautious version from 4.0,
 // even with it then; retried on a newer network as the owner suggested).
@@ -203,7 +207,7 @@ TUNE_PARAM(CORR_CONT_LIMIT_CP, 16, 4, 127);
 // The minor-piece and major-piece tables (each keyed by both sides' pieces
 // of that kind plus the kings) learn at CORR_MINMAJ_RATE percent, held
 // within +/-CORR_MINMAJ_LIMIT_CP. 0 = off.
-TUNE_PARAM(CORR_MINMAJ_RATE, 20, 0, 100);
+TUNE_PARAM(CORR_MINMAJ_RATE, 0, 0, 100);
 TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
@@ -686,10 +690,11 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const Move killer1 = killers_[ply][0], killer2 = killers_[ply][1];
   std::int16_t* const cont1 = cont_row(ply, 1);
   std::int16_t* const cont2 = cont_row(ply, 2);
+  std::int16_t* const cont4 = CONT_PLY4 ? cont_row(ply, 4) : nullptr;
   std::int16_t* const pawn_row =
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row);
+                    pawn_row, cont4);
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;
@@ -725,7 +730,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // positions, near the leaves, once something has been searched.
       if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH && best_score > -(TB_WIN - MAX_PLY)) {
         const int index = piece * 64 + move.to();
-        const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0);
+        const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
+                            (cont4 ? cont4[index] : 0);
         if (history < -HIST_PRUNE_MARGIN * depth && !gives_check()) continue;
       }
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
@@ -783,7 +789,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         const int index = piece * 64 + move.to();
         const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
-                            (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
+                            (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
         reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
         reduction = std::clamp(reduction, 0, depth - 2);
       } else if (depth >= 3 && legal > 2 && capt_entry && !in_check && !pos.in_check() && ply > 0) {
@@ -856,6 +862,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             h = gravity(h, bonus, HIST_GRAVITY);
             cont_add(cont1, piece * 64 + move.to(), bonus);
             cont_add(cont2, piece * 64 + move.to(), bonus);
+            cont_add(cont4, piece * 64 + move.to(), bonus);
             if (pawn_row) pawn_row[piece * 64 + move.to()] = std::int16_t(gravity(pawn_row[piece * 64 + move.to()], bonus, PAWN_HIST_GRAVITY));
             // The quiet moves tried before it failed here: count against them.
             for (int q = 0; q < quiets_count; q++) {
@@ -863,6 +870,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
               hq = gravity(hq, -bonus, HIST_GRAVITY);
               cont_add(cont1, quiets_searched[q], -bonus);
               cont_add(cont2, quiets_searched[q], -bonus);
+              cont_add(cont4, quiets_searched[q], -bonus);
               if (pawn_row) pawn_row[quiets_searched[q]] = std::int16_t(gravity(pawn_row[quiets_searched[q]], -bonus, PAWN_HIST_GRAVITY));
             }
           }
