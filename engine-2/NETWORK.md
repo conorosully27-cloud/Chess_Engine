@@ -528,6 +528,16 @@ Measured on a trained test net, engine vs trainer: 10.2 cp -> 3.5 cp
   only safe with fine output weights:** with x64 weights, 7.2's worst case
   is already 0.90 of the int32 range at 1024 units.
 
+**Profile of 8.0 with 7.3's net (Nov 2026, bench, callgrind):** the
+network is 31% of all instructions: the output layer (clip, square,
+multiply, add over 2,048 values) about 17%, the accumulator updates about
+11%, refreshes 1.7%, and the arithmetic finding each piece's weight row
+(feature number, king zone, mirroring) 2.6%. That last part is now table
+lookups: **-1.2% instructions, about +0.6% nodes/s**, same moves. The
+update and output loops are at their minimum for this design (one packus
+for both sides' clipping was tried: no fewer instructions). Further real
+gains would have to come from evaluating less often, or from the search.
+
 ## 7. Next steps
 
 The owner's roadmap (one unproven network change per run):
