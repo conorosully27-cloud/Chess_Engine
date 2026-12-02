@@ -10,7 +10,8 @@ namespace chess {
 // Threat-aware quiet ordering (THREAT_ORDER per tier, 0 = off): a knight or
 // bishop attacked by an enemy pawn, a rook attacked by a pawn or minor, or a
 // queen attacked by any of those or a rook, gains this much (times 1, 2 or 3
-// by piece) for moving away, and loses it for moving onto such a square.
+// by piece) for moving away to a square no such piece attacks. Escape only:
+// no penalty for moving onto an attacked square.
 TUNE_PARAM(THREAT_ORDER, 16000, 0, 30000);
 
 namespace {
@@ -57,8 +58,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
         if (!have_threats) threats = enemy_threats(pos), have_threats = true;
         const Bitboard danger = pt == QUEEN ? threats.by_rook : pt == ROOK ? threats.by_minor : threats.by_pawn;
         const int value = THREAT_ORDER * (pt == QUEEN ? 3 : pt == ROOK ? 2 : 1);
-        if (danger & square_bb(m.from())) score += value;  // moving a threatened piece away
-        if (danger & square_bb(m.to())) score -= value;    // moving onto a threatened square
+        if ((danger & square_bb(m.from())) && !(danger & square_bb(m.to()))) score += value;  // escape to safety
       }
     }
     scores[i] = score;
