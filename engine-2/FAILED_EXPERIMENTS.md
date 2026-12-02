@@ -11,6 +11,29 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Pruning half of the 40+0.4 SPSA values, on 7.6 (Dec 2026)
+
+**Change:** only the pruning values of the full 40+0.4 SPSA result:
+`FUT_BASE` -3 -> 28, `LMP_BASE` 3 -> 5, `IMPROVING_RFP` 53 -> 62,
+`SEE_QUIET_MARGIN` 10 -> 13, `CAPT_LMR_BASE` 128 -> 133,
+`CAPT_LMR_HISTORY` 3825 -> 4058, `ASP_DELTA` 16 -> 15 (milder futility,
+late move and SEE pruning of quiet moves). Bench 1213141 -> 1267805. Not
+committed.
+
+**Result:** SPRT [0, 5] against 7.6 at 40+0.4 (2 at a time to 540
+games, then 4): **H0 accepted** at 2,960 games, +253 -262 =2445, Elo
+-1.1 +/- 4.8, LLR -2.97, LOS 33.3%. Pentanomial [9, 191, 1084, 192, 4].
+Led +14.8 +/- 14.0 at 400 games (LOS 98%) and +9.7 at 540.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. Its values were the steadiest in the tune, so
+they were probably real optima of the SPSA's noisy objective, but worth
+less than 1 Elo. The early lead was 20-60 decisive games' luck (75%
+draws). With the 20+0.2 set and both halves of it, three tunes of 7.6
+found nothing at 40+0.4: its search values are near their best for this
+net.
+
 ## History half of the 40+0.4 SPSA values, on 7.6 (Dec 2026)
 
 **Change:** only the six history values of the full 40+0.4 SPSA result

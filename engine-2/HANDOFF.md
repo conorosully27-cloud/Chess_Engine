@@ -565,8 +565,11 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   `CAPT_HIST_GRAVITY` 26639 (bench 1107304). 2 at a time each. *hist*
   **killed by the owner** at 540 games: +40 -55 =445, **-9.7 +/- 11.7**,
   LLR -1.57 (`FAILED_EXPERIMENTS.md`). *prune* at 540 games: +54 -39
-  =447, **+9.7 +/- 11.7**, LLR 1.00, LOS 94.7%; continues at 4 at a
-  time. Laptop SPRT script for these
+  =447, **+9.7 +/- 11.7**, LLR 1.00, LOS 94.7%; then 4 at a time:
+  **H0 accepted** at 2,960 games, +253 -262 =2445, **-1.1 +/- 4.8**, LLR
+  -2.97 (+14.8 at 400 games, faded; `FAILED_EXPERIMENTS.md`). **None of
+  the 40+0.4 SPSA values are kept**; 7.6's defaults stay. Three tunes of
+  7.6 (20+0.2 and 40+0.4, 27 values in all) found no gain at 40+0.4. Laptop SPRT script for these
   values, unused: `scripts/tune/laptop-sprt-76-spsa40-half.ps1`.
 - **Minor-piece and major-piece correction histories** (`CORR_MINMAJ_RATE`
   20, 0 = off; on 7.5, bench 1381697 -> 1232090): two more correction
