@@ -116,7 +116,7 @@ TUNE_PARAM(CONT_PLY4, 1, 0, 1);
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
 // move ordering only. 0 = off.
-TUNE_PARAM(PAWN_HIST, 0, 0, 1);
+TUNE_PARAM(PAWN_HIST, 1, 0, 1);
 // Pawn history v2: also counted in the history that scales late move
 // reductions (1 = on), and held to its own lower gravity, as its entries
 // are updated far more often than a continuation entry.
@@ -207,8 +207,8 @@ TUNE_PARAM(CORR_CONT_LIMIT_CP, 16, 4, 127);
 // The minor-piece and major-piece tables (each keyed by both sides' pieces
 // of that kind plus the kings) learn at CORR_MINMAJ_RATE percent, held
 // within +/-CORR_MINMAJ_LIMIT_CP. 0 = off.
-TUNE_PARAM(CORR_MINMAJ_RATE, 0, 0, 100);
-TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
+TUNE_PARAM(CORR_MINMAJ_RATE, 20, 0, 100);
+TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 45, 8, 127);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
 // far it beat the best score so far says how much that second search

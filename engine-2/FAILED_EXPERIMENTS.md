@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Continuation history four plies back, on 8.0 (Dec 2026)
+
+**Change:** a fourth continuation-history row, keyed by our own previous
+move (four plies back), read in move ordering, history pruning and late
+move reductions next to the one- and two-ply rows and updated the same
+way (`CONT_PLY4`, commit `96cfbe6`). Bench 1213141 -> 1145115. In the
+bumper build (HANDOFF) for now; off (0) = 8.0.
+
+**Result:** SPRT [0, 5] against 8.0 at 40+0.4, 4 at a time, stopped at
+3,240 games (LLR -2.37, 80% of the way to H0) to free the cores for the
+bumper: +285 -284 =2671, Elo +0.1 +/- 4.4, LOS 51.9%. Pentanomial [5,
+203, 1199, 212, 1]. Led +5.4 at 260 games and +2.0 at 1,420.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. It sharpens ordering (6% fewer nodes) but the one-
+and two-ply rows already carry most of what it knows; at this net's
+strength the gain, if any, is under 2 Elo.
+
 ## Minor-piece and major-piece correction histories, on 7.5 (Nov 2026)
 
 **Change:** two more correction tables, keyed by both sides' knights,

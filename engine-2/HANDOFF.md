@@ -509,6 +509,23 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
 - **Corrected-evaluation reductions** (`CORR_LMR_CP`, 0 = off):
   **rejected** at 40 vs 6.7, 848 games, -6 +/- 12
   (`FAILED_EXPERIMENTS.md`).
+- **Continuation history four plies back** (`CONT_PLY4` 1, 0 = off; on
+  8.0, bench 1213141 -> 1145115): our own previous move's continuation
+  row, read in ordering, history pruning and LMR and updated like the
+  one- and two-ply rows. SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a time,
+  stopped at 3,240 games (LLR -2.37, near H0) to test the bumper below:
+  +285 -284 =2671, **+0.1 +/- 4.4**, LOS 51.9%, pentanomial [5, 203,
+  1199, 212, 1] (`~/matches/cont4-80.log`, `matches/run-20261202-115342`).
+  Flat (`FAILED_EXPERIMENTS.md`).
+- **Bumper build of three flat ideas** (owner's call, Dec 3): on 8.0,
+  `CONT_PLY4` 1 + `PAWN_HIST` 1 (v3, ordering only; +0.1 over 4,606
+  games on 7.2) + `CORR_MINMAJ_RATE` 20 with `CORR_MINMAJ_LIMIT_CP` 45
+  (+1.1 over 3,240 games on 7.5), bench 1083516. Left out as slightly
+  negative: the pruning half of the 40s SPSA (-1.1) and
+  `LMP_IMPROVING_PCT` 150 (-1.3). SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a
+  time: running (`~/matches/bumper-80.log`, `matches/run-20261203-104257`,
+  binary `~/matches/engine2-8.0-bumper`). If it fails, switch all three
+  off (bench back to 1213141).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
