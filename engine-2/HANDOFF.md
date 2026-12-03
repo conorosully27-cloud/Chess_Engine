@@ -523,9 +523,18 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   (+1.1 over 3,240 games on 7.5), bench 1083516. Left out as slightly
   negative: the pruning half of the 40s SPSA (-1.1) and
   `LMP_IMPROVING_PCT` 150 (-1.3). SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a
-  time: running (`~/matches/bumper-80.log`, `matches/run-20261203-104257`,
-  binary `~/matches/engine2-8.0-bumper`). If it fails, switch all three
-  off (bench back to 1213141).
+  time (`~/matches/bumper-80.log`, binary `~/matches/engine2-8.0-bumper`):
+  **H0 accepted** at 1,284 games, +115 -143 =1026, **-7.6 +/- 8.0**, LLR
+  -2.99, LOS 3.2%, pentanomial [7, 105, 442, 85, 3]. All three switched
+  back off (`FAILED_EXPERIMENTS.md`).
+- **Eval-change history** (`EVAL_HIST_MUL` 100, 0 = off; on 8.0, bench
+  1213141 -> 1207041, commit `e28da87`): when the opponent's last move was
+  quiet, the change in static evaluation it caused (its eval before plus
+  ours after, negated, x10, clamped to +/-`EVAL_HIST_MAX` 1800, plus
+  `EVAL_HIST_OFFSET` 600) trains that move's main history entry with the
+  usual gravity, as Stockfish does. SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a
+  time: running (`~/matches/evalhist-80.log`, `matches/run-20261203-194951`,
+  binary `~/matches/engine2-8.0-evalhist`).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.

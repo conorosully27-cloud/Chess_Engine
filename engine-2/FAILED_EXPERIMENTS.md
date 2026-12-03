@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Bumper build of three flat ideas, on 8.0 (Dec 2026)
+
+**Change:** `CONT_PLY4` 1 + `PAWN_HIST` 1 (ordering only) +
+`CORR_MINMAJ_RATE` 20 with `CORR_MINMAJ_LIMIT_CP` 45, together (owner's
+idea: several flat changes might add up). Bench 1213141 -> 1083516
+(-11%). Commit `6dc64d5`; switched off again in `e28da87`.
+
+**Result:** SPRT [0, 5] against 8.0 at 40+0.4, 4 at a time: **H0
+accepted** at 1,284 games, +115 -143 =1026, Elo -7.6 +/- 8.0, LLR -2.99,
+LOS 3.2%. Pentanomial [7, 105, 442, 85, 3]. Fewer draws than 8.0 vs its
+variants usually gives (69% against 74%).
+
+**Prior:** 4/10.
+
+**Commentary:** worse than any of its parts alone (each about 0). Two of
+the three change move ordering, and together they cut 11% of nodes: the
+extra pruning and reductions that sharper-looking history buys seem to
+cost more than the ordering gains. Flat ideas don't stack here.
+
 ## Continuation history four plies back, on 8.0 (Dec 2026)
 
 **Change:** a fourth continuation-history row, keyed by our own previous
