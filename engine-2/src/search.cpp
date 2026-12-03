@@ -111,12 +111,21 @@ TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
 // Continuation history four plies back (our own previous move): read in
 // ordering, history pruning and reductions next to the one- and two-ply
 // rows, updated the same way. 0 = off (8.0).
-TUNE_PARAM(CONT_PLY4, 1, 0, 1);
+TUNE_PARAM(CONT_PLY4, 0, 0, 1);
+// Eval-change history: when the opponent's last move was quiet, the
+// change in static evaluation it caused (its eval before, ours after)
+// trains the main history of that move: a quiet move that made the
+// position better for its side is tried earlier elsewhere. The bonus is
+// -EVAL_HIST_MUL / 10 times the sum of the two evaluations, clamped to
+// +/-EVAL_HIST_MAX, plus EVAL_HIST_OFFSET. EVAL_HIST_MUL 0 = off (8.0).
+TUNE_PARAM(EVAL_HIST_MUL, 100, 0, 300);
+TUNE_PARAM(EVAL_HIST_MAX, 1800, 200, 4000);
+TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
 // move ordering only. 0 = off.
-TUNE_PARAM(PAWN_HIST, 1, 0, 1);
+TUNE_PARAM(PAWN_HIST, 0, 0, 1);
 // Pawn history v2: also counted in the history that scales late move
 // reductions (1 = on), and held to its own lower gravity, as its entries
 // are updated far more often than a continuation entry.
@@ -207,8 +216,8 @@ TUNE_PARAM(CORR_CONT_LIMIT_CP, 16, 4, 127);
 // The minor-piece and major-piece tables (each keyed by both sides' pieces
 // of that kind plus the kings) learn at CORR_MINMAJ_RATE percent, held
 // within +/-CORR_MINMAJ_LIMIT_CP. 0 = off.
-TUNE_PARAM(CORR_MINMAJ_RATE, 20, 0, 100);
-TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 45, 8, 127);
+TUNE_PARAM(CORR_MINMAJ_RATE, 0, 0, 100);
+TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
 // far it beat the best score so far says how much that second search
@@ -611,6 +620,15 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     static_eval = raw_eval + corr_entries(pos, ply).total() / CORR_GRAIN;
   }
   eval_stack_[ply] = in_check ? EVAL_NONE : static_eval;
+  if (EVAL_HIST_MUL && !in_check && !excluding && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0) {
+    const Move prev = pos.last_move();
+    if (prev && !prev.is_capture() && !prev.is_promotion()) {
+      const int sum = eval_stack_[ply - 1] + static_eval;
+      const int amount = std::clamp(-EVAL_HIST_MUL * sum / 10, -int(EVAL_HIST_MAX), int(EVAL_HIST_MAX)) + EVAL_HIST_OFFSET;
+      int& h = history_[ply_move_[ply - 1] / 64][ply_move_[ply - 1] % 64];
+      h += amount - h * std::abs(amount) / HIST_GRAVITY;
+    }
+  }
   const bool improving = !in_check && (ply < 2 || eval_stack_[ply - 2] == EVAL_NONE || static_eval > eval_stack_[ply - 2]);
   const int eval = static_eval;
   if (!in_check) {
