@@ -604,13 +604,20 @@ def main():
             raise SystemExit("--init-from: the checkpoint has different --hidden / --screlu / --output-buckets")
         src_kb = src.get("king_buckets", sm["ft.weight"].shape[0] // INPUTS)
         src_w = sm["ft.weight"]
-        if src.get("factorize", False):  # fold the source's shared weights into its buckets
+        # Same buckets, both factorised: copy the shared and the buckets' own
+        # weights as they are. (Folding the shared weights into the buckets
+        # and starting the shared ones at 0 would let --bucket-decay pull
+        # the whole first layer toward 0.)
+        same_factorised = src.get("factorize", False) and args.factorize and src_kb == args.king_buckets
+        if src.get("factorize", False) and not same_factorised:  # fold the source's shared weights into its buckets
             rows = INPUTS * src_kb
             src_w = (src_w[:rows].view(src_kb, INPUTS, -1) + src_w[rows:]).reshape(rows, -1)
         rows = INPUTS * args.king_buckets
         with torch.no_grad():
             model.ft.weight.zero_()
-            if src_kb == args.king_buckets:
+            if same_factorised:
+                model.ft.weight.copy_(src_w)
+            elif src_kb == args.king_buckets:
                 model.ft.weight[:rows].copy_(src_w)
             elif src_kb == 1 and args.factorize:
                 model.ft.weight[rows:].copy_(src_w)  # shared weights = the source's, own weights 0
