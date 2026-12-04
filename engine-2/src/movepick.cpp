@@ -17,17 +17,29 @@ TUNE_PARAM(THREAT_ORDER, 16000, 0, 30000);
 namespace {
 struct Threats {
   Bitboard by_pawn = 0, by_minor = 0, by_rook = 0;
+  bool any = false;  // some piece of ours stands on a square of its tier
 };
+// Cheap first: pawn attacks by shift, minor attacks only if we have a rook or
+// queen, rook attacks only if we have a queen. `any` false (most nodes) means
+// no move can earn the bonus, so the moves are not checked at all.
 Threats enemy_threats(const Position& pos) {
-  const Color them = ~pos.side_to_move();
-  const Bitboard occ = pos.pieces();
+  const Color us = pos.side_to_move(), them = ~us;
+  const Bitboard occ = pos.pieces(), pawns = pos.pieces(them, PAWN);
+  const Bitboard rooks = pos.pieces(us, ROOK), queens = pos.pieces(us, QUEEN);
   Threats t;
-  for (Bitboard b = pos.pieces(them, PAWN); b;) t.by_pawn |= PawnAttacks[them][pop_lsb(b)];
-  t.by_minor = t.by_pawn;
-  for (Bitboard b = pos.pieces(them, KNIGHT); b;) t.by_minor |= KnightAttacks[pop_lsb(b)];
-  for (Bitboard b = pos.pieces(them, BISHOP); b;) t.by_minor |= bishop_attacks(pop_lsb(b), occ);
-  t.by_rook = t.by_minor;
-  for (Bitboard b = pos.pieces(them, ROOK); b;) t.by_rook |= rook_attacks(pop_lsb(b), occ);
+  t.by_pawn = them == WHITE ? shift<9>(pawns) | shift<7>(pawns) : shift<-7>(pawns) | shift<-9>(pawns);
+  t.any = t.by_pawn & (pos.pieces(us, KNIGHT) | pos.pieces(us, BISHOP));
+  if (rooks | queens) {
+    t.by_minor = t.by_pawn;
+    for (Bitboard b = pos.pieces(them, KNIGHT); b;) t.by_minor |= KnightAttacks[pop_lsb(b)];
+    for (Bitboard b = pos.pieces(them, BISHOP); b;) t.by_minor |= bishop_attacks(pop_lsb(b), occ);
+    t.any |= bool(t.by_minor & rooks);
+    if (queens) {
+      t.by_rook = t.by_minor;
+      for (Bitboard b = pos.pieces(them, ROOK); b;) t.by_rook |= rook_attacks(pop_lsb(b), occ);
+      t.any |= bool(t.by_rook & queens);
+    }
+  }
   return t;
 }
 }  // namespace
@@ -58,7 +70,8 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
         if (!have_threats) threats = enemy_threats(pos), have_threats = true;
         const Bitboard danger = pt == QUEEN ? threats.by_rook : pt == ROOK ? threats.by_minor : threats.by_pawn;
         const int value = THREAT_ORDER * (pt == QUEEN ? 3 : pt == ROOK ? 2 : 1);
-        if ((danger & square_bb(m.from())) && !(danger & square_bb(m.to()))) score += value;  // escape to safety
+        if (threats.any && (danger & square_bb(m.from())) && !(danger & square_bb(m.to())))
+          score += value;  // escape to safety
       }
     }
     scores[i] = score;
