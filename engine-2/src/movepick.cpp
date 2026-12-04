@@ -24,8 +24,8 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
       score = history[index / 64][index % 64];
       if (cont1) score += cont1[index];
       if (cont2) score += cont2[index];
-      if (pawn) score += pawn[index];
       if (cont4) score += cont4[index];
+      if (pawn) score += pawn[index];
     }
     scores[i] = score;
   }

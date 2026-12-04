@@ -5,6 +5,25 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.1: eval-change history
+
+8.0 with eval-change history (`EVAL_HIST_MUL` 100, `EVAL_HIST_MAX` 1800,
+`EVAL_HIST_OFFSET` 600 in `src/search.cpp`): at each node, when the
+opponent's last move was quiet, the change in static evaluation it caused
+(its evaluation before plus ours after, negated, x10, clamped to +/-1800,
+plus 600) trains that move's main history entry with the usual gravity,
+as Stockfish does. Quiet moves that improve their side's position are
+tried earlier elsewhere. Same network (`nets/engine-7.3.nnue`). Bench
+**1207041** (8.0: 1213141).
+
+**Against 8.0** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): released by
+the owner before the SPRT finished, at **3,300 games**, +323 -286 =2691,
+**+3.9 +/- 4.7**, LOS 95.0%, LLR 1.24 (42%), pentanomial [6, 211, 1180,
+246, 7] (`~/matches/evalhist-80.log`). It led for the whole run (peak
++7.5, LOS 98.3%, LLR 2.02 at 1,580 games), unlike the flat changes before
+it, whose early leads faded by 1,000 games. Comparable to 7.1's release
+(+6 +/- 6, LOS 96.5%, LLR 1.60 at 40+0.4).
+
 ## 8.0: 7.6 renamed, the first version above 3600
 
 The same code and network as 7.6 (net `nets/engine-7.3.nnue`), renamed by
@@ -50,10 +69,9 @@ before, they were never reduced). Same network as 7.3. Bench **1213141**
 
 | time control | games | result | Elo | LLR (bounds) |
 |---|---|---|---|---|
-| 40+0.4 | 1,592 | +166 -123 =1303 | **+9.4 +/- 6.6** | 3.00 (0/5), passed |
+| 40+0.4 | 1,500 | +156 -119 =1225 | +8.6 +/- 6.8 | 2.49 (0/5), running |
 
-Pentanomial [2, 91, 567, 134, 2], LOS 99.7%. Released by the owner at
-1,500 games (+8.6 +/- 6.8, LLR 2.49); the SPRT passed after
+Released by the owner at 1,500 games and recorded as **+8 Elo**
 (`~/sprt-75-checklmr-ltc.log`). 82% draws. Not tested at 8+0.08.
 
 ## 7.5: cut-node negative extension

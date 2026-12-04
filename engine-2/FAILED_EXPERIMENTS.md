@@ -11,6 +11,177 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Bumper build of three flat ideas, on 8.0 (Dec 2026)
+
+**Change:** `CONT_PLY4` 1 + `PAWN_HIST` 1 (ordering only) +
+`CORR_MINMAJ_RATE` 20 with `CORR_MINMAJ_LIMIT_CP` 45, together (owner's
+idea: several flat changes might add up). Bench 1213141 -> 1083516
+(-11%). Commit `6dc64d5`; switched off again in `e28da87`.
+
+**Result:** SPRT [0, 5] against 8.0 at 40+0.4, 4 at a time: **H0
+accepted** at 1,284 games, +115 -143 =1026, Elo -7.6 +/- 8.0, LLR -2.99,
+LOS 3.2%. Pentanomial [7, 105, 442, 85, 3]. Fewer draws than 8.0 vs its
+variants usually gives (69% against 74%).
+
+**Prior:** 4/10.
+
+**Commentary:** worse than any of its parts alone (each about 0). Two of
+the three change move ordering, and together they cut 11% of nodes: the
+extra pruning and reductions that sharper-looking history buys seem to
+cost more than the ordering gains. Flat ideas don't stack here.
+
+## Continuation history four plies back, on 8.0 (Dec 2026)
+
+**Change:** a fourth continuation-history row, keyed by our own previous
+move (four plies back), read in move ordering, history pruning and late
+move reductions next to the one- and two-ply rows and updated the same
+way (`CONT_PLY4`, commit `96cfbe6`). Bench 1213141 -> 1145115. In the
+bumper build (HANDOFF) for now; off (0) = 8.0.
+
+**Result:** SPRT [0, 5] against 8.0 at 40+0.4, 4 at a time, stopped at
+3,240 games (LLR -2.37, 80% of the way to H0) to free the cores for the
+bumper: +285 -284 =2671, Elo +0.1 +/- 4.4, LOS 51.9%. Pentanomial [5,
+203, 1199, 212, 1]. Led +5.4 at 260 games and +2.0 at 1,420.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. It sharpens ordering (6% fewer nodes) but the one-
+and two-ply rows already carry most of what it knows; at this net's
+strength the gain, if any, is under 2 Elo.
+
+## Minor-piece and major-piece correction histories, on 7.5 (Nov 2026)
+
+**Change:** two more correction tables, keyed by both sides' knights,
+bishops and kings and by both sides' rooks, queens and kings
+(`CORR_MINMAJ_RATE`, `CORR_MINMAJ_LIMIT_CP`; `Position::minor_key()` /
+`major_key()`). Now committed off (`CORR_MINMAJ_RATE` 0) with the
+other correction values back at 8.0's (45 / 15 / 20); bench 1213141 =
+8.0.
+
+**Result:** at rate 20 vs 7.5 at 40+0.4: +1.1 +/- 4.8 over 3,240 games
+(paused). Rate 10: -4.3 +/- 11.3 over 560. After an 8+0.08 SPSA of five
+correction values: 0.0 +/- 4.0 over 6,744 games at 8+0.08 (H0), +1.5 +/-
+5.8 over 1,860 at 40+0.4 (killed). Details in HANDOFF.
+
+**Prior:** 5/10.
+
+**Commentary:** flat in every version: the pawn and non-pawn tables
+already cover most of what these two learn.
+
+## Pruning half of the 40+0.4 SPSA values, on 7.6 (Dec 2026)
+
+**Change:** only the pruning values of the full 40+0.4 SPSA result:
+`FUT_BASE` -3 -> 28, `LMP_BASE` 3 -> 5, `IMPROVING_RFP` 53 -> 62,
+`SEE_QUIET_MARGIN` 10 -> 13, `CAPT_LMR_BASE` 128 -> 133,
+`CAPT_LMR_HISTORY` 3825 -> 4058, `ASP_DELTA` 16 -> 15 (milder futility,
+late move and SEE pruning of quiet moves). Bench 1213141 -> 1267805. Not
+committed.
+
+**Result:** SPRT [0, 5] against 7.6 at 40+0.4 (2 at a time to 540
+games, then 4): **H0 accepted** at 2,960 games, +253 -262 =2445, Elo
+-1.1 +/- 4.8, LLR -2.97, LOS 33.3%. Pentanomial [9, 191, 1084, 192, 4].
+Led +14.8 +/- 14.0 at 400 games (LOS 98%) and +9.7 at 540.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. Its values were the steadiest in the tune, so
+they were probably real optima of the SPSA's noisy objective, but worth
+less than 1 Elo. The early lead was 20-60 decisive games' luck (75%
+draws). With the 20+0.2 set and both halves of it, three tunes of 7.6
+found nothing at 40+0.4: its search values are near their best for this
+net.
+
+## History half of the 40+0.4 SPSA values, on 7.6 (Dec 2026)
+
+**Change:** only the six history values of the full 40+0.4 SPSA result
+(entry below): `HIST_BONUS_MUL` 323 -> 292, `HIST_BONUS_SUB` 29 -> 24,
+`HIST_BONUS_MAX` 2461 -> 2460, `HIST_GRAVITY` 12573 -> 10121,
+`CONT_HIST_GRAVITY` 14859 -> 13856, `CAPT_HIST_GRAVITY` 26137 -> 26639.
+Bench 1213141 -> 1107304. Not committed.
+
+**Result:** SPRT [0, 5] against 7.6 at 40+0.4, 2 at a time, killed by
+the owner at 540 games: +40 -55 =445, Elo -9.7 +/- 11.7, LLR -1.57, LOS
+5.3%. Pentanomial [0, 48, 192, 27, 3]. The other half (pruning values)
+stood at +9.7 +/- 11.7 over the same games and continues.
+
+**Prior:** 4/10.
+
+**Commentary:** these values wandered throughout the tune
+(`HIST_GRAVITY` 12573 -> 7011 at half-way -> 10121), the mark of SPSA
+following noise. They also change the scale of every history score,
+which history pruning, history LMR and move ordering read through
+thresholds that were not retuned with them. Likely the half that sank
+the full package.
+
+## Full 40+0.4 SPSA values (14), on 7.6 (Nov 2026)
+
+**Change:** 7.6 with the average of the last 1,000 of 6,000 pairs of the
+40+0.4 SPSA: `FUT_BASE` -3 -> 28, `LMP_BASE` 3 -> 5, `IMPROVING_RFP` 53
+-> 62, `SEE_QUIET_MARGIN` 10 -> 13, `HIST_BONUS_MUL` 323 -> 292,
+`HIST_BONUS_SUB` 29 -> 24, `HIST_BONUS_MAX` 2461 -> 2460, `HIST_GRAVITY`
+12573 -> 10121, `CONT_HIST_GRAVITY` 14859 -> 13856, `CAPT_HIST_GRAVITY`
+26137 -> 26639, `CAPT_LMR_BASE` 128 -> 133, `CAPT_LMR_HISTORY` 3825 ->
+4058, `ASP_DELTA` 16 -> 15 (`NULL_DEEP_DIV` unchanged at 3). Bench
+1213141 -> 1391371. Not committed (values in HANDOFF).
+
+**Result:** SPRT [0, 5] against 7.6 at 40+0.4, 4 at a time, killed by
+the owner at 1,020 games: +84 -101 =835, Elo -5.8 +/- 8.4, LLR -2.26,
+LOS 8.8%. Pentanomial [4, 75, 366, 64, 1].
+
+**Prior:** 5/10.
+
+**Commentary:** better than the half-way values (-10.5) but still
+negative. Many values ended back near 7.6; the ones that held (milder
+futility and late move pruning, lower history gravity) are what the
+engine plays with. A split test (pruning values vs history values) would
+show whether one group carries the loss.
+
+## Half-tuned 40+0.4 SPSA values (14), on 7.6 (Nov 2026)
+
+**Change:** 7.6 with 14 values from the 40+0.4 SPSA at about 2,260 of
+6,000 pairs (average of pairs 1,980-2,260): `FUT_BASE` -3 -> 30,
+`LMP_BASE` 3 -> 5, `IMPROVING_RFP` 53 -> 70, `SEE_QUIET_MARGIN` 10 -> 11,
+`HIST_BONUS_MUL` 323 -> 245, `HIST_BONUS_SUB` 29 -> 21, `HIST_BONUS_MAX`
+2461 -> 2390, `HIST_GRAVITY` 12573 -> 7011, `CONT_HIST_GRAVITY` 14859 ->
+17232, `CAPT_HIST_GRAVITY` 26137 -> 25231, `CAPT_LMR_BASE` 128 -> 136,
+`CAPT_LMR_HISTORY` 3825 -> 4474, `ASP_DELTA` 16 -> 22 (`NULL_DEEP_DIV`
+unchanged at 3). Bench 1213141 -> 1144160. Not committed: the values
+live only in `scripts/tune/laptop-sprt-76-spsa40-half.ps1` and the
+HANDOFF entry.
+
+**Result:** SPRT [0, 5] against 7.6 at 40+0.4, 4 at a time: **H0
+accepted** at 632 games, +37 -56 =539, Elo -10.5 +/- 9.3, LLR -2.95, LOS
+1.4%.
+
+**Prior:** 4/10.
+
+**Commentary:** a clear loss, not flat. Half-way SPSA values are still
+moving (`HIST_BONUS_SUB` swung between 0 and 40 in the averaged window),
+and the largest moves (`HIST_GRAVITY` -44%, `HIST_BONUS_MUL` -24%,
+`FUT_BASE` +33 cp) may be noise that the shrinking steps would undo. The
+full 6,000-pair result is still to be tested before dropping these
+values. Together with the 20+0.2 tune's failure (below in HANDOFF), SPSA
+on 7.6 has not yet found a gain at 40+0.4.
+
+## Improving-aware late move pruning, on 7.5 (Nov 2026)
+
+**Change:** at improving nodes (see `IMPROVING_RFP`), late move pruning
+keeps `LMP_IMPROVING_PCT` percent of its quiet-move count before pruning;
+other nodes unchanged. Tested at 150. Bench 1381697 -> 1183501 (14% fewer
+nodes). Now committed at 100 (off).
+
+**Result:** SPRT [0, 5] against 7.5 at 40+0.4, 4 at a time, killed by the
+owner at 1,060 games: +91 -95 =874, Elo -1.3 +/- 7.7, LLR -1.24, LOS
+36.9%. Pentanomial [4, 61, 401, 63, 1].
+
+**Prior:** 5/10.
+
+**Commentary:** the opposite of 2.10's version (fewer quiets when not
+improving, -12), and also flat: the late move pruning count looks about
+right as it is, in both directions. Improving nodes already get a milder
+futility margin and fewer reductions, so searching more of their late
+quiets adds little.
+
 ## Pawn history v3 (ordering only, own gravity), on 7.2 (Nov 2026)
 
 **Change** (`PAWN_HIST` 1, `PAWN_HIST_LMR` 0, `PAWN_HIST_GRAVITY` 8000

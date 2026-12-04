@@ -36,6 +36,12 @@ TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
 TUNE_PARAM(LMP_DEPTH, 5, 1, 10);
 TUNE_PARAM(LMP_BASE, 3, 0, 12);
 TUNE_PARAM(LMP_SCALE, 69, 25, 300);
+// Improving nodes (see IMPROVING_RFP) keep LMP_IMPROVING_PCT percent of
+// the late move pruning count before pruning: the position is getting
+// better, so late quiet moves are likelier to matter. 100 = off. (2.10's
+// version halved the count when not improving and lost; this one only
+// searches more.)
+TUNE_PARAM(LMP_IMPROVING_PCT, 100, 100, 300);  // 150 tested on 7.5: -1, off
 
 // SEE pruning: at depth <= SEE_PRUNE_DEPTH, moves that lose more than this
 // much material on their square (static exchange) are skipped. Quiet moves
@@ -72,13 +78,6 @@ TUNE_PARAM(TT_NOISY_LMR, 1, 0, 2);
 // Late quiet moves that give check are reduced too (1 on, 0 off: never
 // reduced), a ply less than other quiets.
 TUNE_PARAM(CHECK_LMR, 1, 0, 1);
-// A hash-table cutoff by a remembered quiet best move (score >= beta) gives
-// that move the history and continuation bonus a searched fail-high would
-// (1 on, 0 off), so the ordering keeps learning from cutoffs it skips.
-TUNE_PARAM(TT_CUT_HIST, 0, 0, 1);
-// Continuation history after our own move two turns ago (4 plies back) in
-// quiet move ordering and its updates, beside the 1- and 2-ply rows (1 on).
-TUNE_PARAM(CONT4_HIST, 1, 0, 1);
 // Null move: a ply more reduction per NULL_EVAL_DIV centipawns the static
 // evaluation is above beta, at most NULL_EVAL_MAX (0 = off; flat alone on
 // 2.2 + IIR as "stronger null move v3").
@@ -109,6 +108,19 @@ TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
 TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
 TUNE_PARAM(HIST_GRAVITY, 12573, 4000, 30000);
 TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
+// Continuation history four plies back (our own previous move): read in
+// ordering, history pruning and reductions next to the one- and two-ply
+// rows, updated the same way. 0 = off (8.0).
+TUNE_PARAM(CONT_PLY4, 2, 0, 2);  // 2: ordering and updates only, not history pruning or reductions
+// Eval-change history: when the opponent's last move was quiet, the
+// change in static evaluation it caused (its eval before, ours after)
+// trains the main history of that move: a quiet move that made the
+// position better for its side is tried earlier elsewhere. The bonus is
+// -EVAL_HIST_MUL / 10 times the sum of the two evaluations, clamped to
+// +/-EVAL_HIST_MAX, plus EVAL_HIST_OFFSET. EVAL_HIST_MUL 0 = off (8.0). On in 8.1.
+TUNE_PARAM(EVAL_HIST_MUL, 100, 0, 300);
+TUNE_PARAM(EVAL_HIST_MAX, 1800, 200, 4000);
+TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
@@ -201,6 +213,11 @@ TUNE_PARAM(CORR_NON_PAWN_RATE, 20, 5, 100);
 // even with it then; retried on a newer network as the owner suggested).
 TUNE_PARAM(CORR_CONT_RATE, 10, 2, 100);
 TUNE_PARAM(CORR_CONT_LIMIT_CP, 16, 4, 127);
+// The minor-piece and major-piece tables (each keyed by both sides' pieces
+// of that kind plus the kings) learn at CORR_MINMAJ_RATE percent, held
+// within +/-CORR_MINMAJ_LIMIT_CP. 0 = off.
+TUNE_PARAM(CORR_MINMAJ_RATE, 0, 0, 100);
+TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
 // far it beat the best score so far says how much that second search
@@ -317,6 +334,8 @@ std::string score_to_uci(int score) {
 
 }  // namespace
 
+bool SearchWorker::corr_minmaj_on() { return CORR_MINMAJ_RATE > 0; }
+
 void search_params_changed() {
   LMR = make_lmr();
   LMR100 = make_lmr100();
@@ -368,6 +387,8 @@ void SearchWorker::new_game() {
   std::fill(&corr_history_[0][0], &corr_history_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(&corr_non_pawn_[0][0][0], &corr_non_pawn_[0][0][0] + COLOR_NB * COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(corr_cont_.begin(), corr_cont_.end(), std::int16_t(0));
+  std::fill(&corr_minor_[0][0], &corr_minor_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
+  std::fill(&corr_major_[0][0], &corr_major_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   clear_eval_cache();
 }
 
@@ -562,21 +583,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (!pv_node && !excluding && tte.depth >= depth) {
       const int score = tt_score;
       if (tte.bound == BOUND_EXACT || (tte.bound == BOUND_LOWER && score >= beta) ||
-          (tte.bound == BOUND_UPPER && score <= alpha)) {
-        if (TT_CUT_HIST && score >= beta && tt_move && !tt_move.is_capture() && !tt_move.is_promotion()) {
-          const Piece piece = pos.piece_on(tt_move.from());
-          if (piece != NO_PIECE && color_of(piece) == pos.side_to_move()) {
-            const int bonus = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, HIST_BONUS_MAX);
-            int& h = history_[piece][tt_move.to()];
-            h += bonus - h * bonus / HIST_GRAVITY;
-            if (std::int16_t* const row = cont_row(ply, 1)) {
-              std::int16_t& c = row[piece * 64 + tt_move.to()];
-              c = std::int16_t(c + bonus - c * bonus / CONT_HIST_GRAVITY);
-            }
-          }
-        }
+          (tte.bound == BOUND_UPPER && score <= alpha))
         return score;
-      }
     }
   }
   // Tablebases: an exact result for this position. Off the root, only right
@@ -612,6 +620,15 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     static_eval = raw_eval + corr_entries(pos, ply).total() / CORR_GRAIN;
   }
   eval_stack_[ply] = in_check ? EVAL_NONE : static_eval;
+  if (EVAL_HIST_MUL && !in_check && !excluding && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0) {
+    const Move prev = pos.last_move();
+    if (prev && !prev.is_capture() && !prev.is_promotion()) {
+      const int sum = eval_stack_[ply - 1] + static_eval;
+      const int amount = std::clamp(-EVAL_HIST_MUL * sum / 10, -int(EVAL_HIST_MAX), int(EVAL_HIST_MAX)) + EVAL_HIST_OFFSET;
+      int& h = history_[ply_move_[ply - 1] / 64][ply_move_[ply - 1] % 64];
+      h += amount - h * std::abs(amount) / HIST_GRAVITY;
+    }
+  }
   const bool improving = !in_check && (ply < 2 || eval_stack_[ply - 2] == EVAL_NONE || static_eval > eval_stack_[ply - 2]);
   const int eval = static_eval;
   if (!in_check) {
@@ -679,7 +696,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
   const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * depth) <= alpha;
   const bool prune_late = !pv_node && !in_check && depth <= LMP_DEPTH;
-  const int lmp_quiets = LMP_BASE + depth * depth * LMP_SCALE / 100;
+  const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
+  const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
   const bool see_prune = !pv_node && !in_check && depth <= SEE_PRUNE_DEPTH;
   int quiets_tried = 0;
   int quiets_searched[MoveList::MAX_MOVES];  // piece * 64 + to of quiet moves tried
@@ -690,7 +708,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const Move killer1 = killers_[ply][0], killer2 = killers_[ply][1];
   std::int16_t* const cont1 = cont_row(ply, 1);
   std::int16_t* const cont2 = cont_row(ply, 2);
-  std::int16_t* const cont4 = CONT4_HIST ? cont_row(ply, 4) : nullptr;
+  std::int16_t* const cont4 = CONT_PLY4 ? cont_row(ply, 4) : nullptr;
   std::int16_t* const pawn_row =
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
@@ -730,7 +748,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // positions, near the leaves, once something has been searched.
       if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH && best_score > -(TB_WIN - MAX_PLY)) {
         const int index = piece * 64 + move.to();
-        const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0);
+        const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
+                            (CONT_PLY4 == 1 && cont4 ? cont4[index] : 0);
         if (history < -HIST_PRUNE_MARGIN * depth && !gives_check()) continue;
       }
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
@@ -788,7 +807,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         const int index = piece * 64 + move.to();
         const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
-                            (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
+                            (CONT_PLY4 == 1 && cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
         reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
         reduction = std::clamp(reduction, 0, depth - 2);
       } else if (depth >= 3 && legal > 2 && capt_entry && !in_check && !pos.in_check() && ply > 0) {
@@ -892,12 +911,12 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     const CorrEntries corr = corr_entries(pos, ply);
     const int weight = std::min(depth + 1, CORR_MAX_WEIGHT);
     const int error = (best_score - raw_eval) * CORR_GRAIN - corr.total();
-    for (int i = 0; i < 4; i++) {
+    for (int i = 0; i < CORR_TABLES; i++) {
       if (!corr.entry[i]) continue;
       std::int16_t& c = *corr.entry[i];
-      const std::int64_t rate = i == 0 ? 100 : i < 3 ? CORR_NON_PAWN_RATE : CORR_CONT_RATE;  // percent
+      const std::int64_t rate = i == 0 ? 100 : i < 3 ? CORR_NON_PAWN_RATE : i == 3 ? CORR_CONT_RATE : CORR_MINMAJ_RATE;  // percent
       const std::int64_t scale = std::int64_t(CORR_WEIGHT_SCALE) * 100;
-      const int limit = (i != 3 ? CORR_LIMIT_CP : CORR_CONT_LIMIT_CP) * CORR_GRAIN;
+      const int limit = (i < 3 ? CORR_LIMIT_CP : i == 3 ? CORR_CONT_LIMIT_CP : CORR_MINMAJ_LIMIT_CP) * CORR_GRAIN;
       c = std::int16_t(std::clamp<std::int64_t>((c * scale + std::int64_t(error) * weight * rate) / scale, -limit, limit));
     }
   }
