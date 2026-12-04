@@ -186,7 +186,15 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.0** (Nov 28) = 7.6 renamed, same code,
+**Current best: ChessMcEngineFace 8.1** (Dec 4) = 8.0 plus eval-change
+history (`EVAL_HIST_MUL` 100 in `src/search.cpp`): the static-evaluation
+change a quiet move causes trains its main history entry. **+3.9 +/- 4.7
+over 8.0 at 40+0.4** (3,300 games, LOS 95.0%, LLR 1.24; released by the
+owner before the SPRT finished, see CHANGELOG 8.1). Bench **1207041**.
+Baseline for SPRTs: build it (net `nets/engine-7.3.nnue`), copy to
+`~/matches/engine2-8.1`.
+
+**Before 8.1: ChessMcEngineFace 8.0** (Nov 28) = 7.6 renamed, same code,
 network and bench (**1213141**): the owner's mark for 8.0 was 3600 on CCRL
 Blitz, and 7.6 scored **-16.6 +/- 9.3 against Bread 4.0.0** (taken as
 3620) over 1,300 games at 40+0.4, about **3603** (`~/matches/76-bread4-ltc.log`;
@@ -509,6 +517,142 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
 - **Corrected-evaluation reductions** (`CORR_LMR_CP`, 0 = off):
   **rejected** at 40 vs 6.7, 848 games, -6 +/- 12
   (`FAILED_EXPERIMENTS.md`).
+- **Continuation history four plies back** (`CONT_PLY4` 1, 0 = off; on
+  8.0, bench 1213141 -> 1145115): our own previous move's continuation
+  row, read in ordering, history pruning and LMR and updated like the
+  one- and two-ply rows. SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a time,
+  stopped at 3,240 games (LLR -2.37, near H0) to test the bumper below:
+  +285 -284 =2671, **+0.1 +/- 4.4**, LOS 51.9%, pentanomial [5, 203,
+  1199, 212, 1] (`~/matches/cont4-80.log`, `matches/run-20261202-115342`).
+  Flat (`FAILED_EXPERIMENTS.md`).
+- **Bumper build of three flat ideas** (owner's call, Dec 3): on 8.0,
+  `CONT_PLY4` 1 + `PAWN_HIST` 1 (v3, ordering only; +0.1 over 4,606
+  games on 7.2) + `CORR_MINMAJ_RATE` 20 with `CORR_MINMAJ_LIMIT_CP` 45
+  (+1.1 over 3,240 games on 7.5), bench 1083516. Left out as slightly
+  negative: the pruning half of the 40s SPSA (-1.1) and
+  `LMP_IMPROVING_PCT` 150 (-1.3). SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a
+  time (`~/matches/bumper-80.log`, binary `~/matches/engine2-8.0-bumper`):
+  **H0 accepted** at 1,284 games, +115 -143 =1026, **-7.6 +/- 8.0**, LLR
+  -2.99, LOS 3.2%, pentanomial [7, 105, 442, 85, 3]. All three switched
+  back off (`FAILED_EXPERIMENTS.md`).
+- **Eval-change history** (`EVAL_HIST_MUL` 100, 0 = off; on 8.0, bench
+  1213141 -> 1207041, commit `e28da87`): when the opponent's last move was
+  quiet, the change in static evaluation it caused (its eval before plus
+  ours after, negated, x10, clamped to +/-`EVAL_HIST_MAX` 1800, plus
+  `EVAL_HIST_OFFSET` 600) trains that move's main history entry with the
+  usual gravity, as Stockfish does. SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a
+  time (`~/matches/evalhist-80.log`): **released as 8.1** by the owner at
+  3,300 games, +323 -286 =2691, +3.9 +/- 4.7, LOS 95.0%, LLR 1.24.
+- **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
+  `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
+  --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
+  Values: `LMR_BASE`, `LMR_DIV`, `LMR_HISTORY`, `SINGULAR_MARGIN`,
+  `DOUBLE_EXT_MARGIN`, `RESEARCH_DEEPER_CP` (never tuned), `RFP_MARGIN`,
+  `FUT_MARGIN`, `LMP_SCALE`, `SEE_CAPTURE_MARGIN`, `PROBCUT_MARGIN`,
+  `NULL_EVAL_DIV`, `HIST_PRUNE_MARGIN`: all last tuned at 8+0.08 (mostly
+  on 6.6), before the 7.1-7.3 networks changed the evaluation's scale.
+  `NULL_EVAL_DIV`'s step cut 30 -> 10 (set when it was 200, now 65).
+  **Done (Nov 28)**, tune games +1544 -1505 =8951. 7.6 / final / average
+  of the last 1,000 pairs (tested): `RFP_MARGIN` 72 / 61 / 61,
+  `FUT_MARGIN` 94 / 83 / 80, `LMP_SCALE` 69 / 81 / 79,
+  `SEE_CAPTURE_MARGIN` 67 / 83 / 80, `LMR_BASE` 64 / 139 / 126, `LMR_DIV`
+  280 / 339 / 339, `LMR_HISTORY` 5319 / 6459 / 6446, `NULL_EVAL_DIV` 65 /
+  23 / 22, `HIST_PRUNE_MARGIN` 6431 / 4830 / 4916, `SINGULAR_MARGIN` 12 /
+  14 / 12, `DOUBLE_EXT_MARGIN` 20 / 10 / 11, `PROBCUT_MARGIN` 190 / 148 /
+  139, `RESEARCH_DEEPER_CP` 40 / 48 / 46. Bench 1213141 -> 876266 (much
+  heavier reductions at shallow and middle depths). SPRT [0, 5] vs 7.6
+  at 40+0.4 on the laptop: `scripts/tune/laptop-sprt-76-spsa20.ps1`:
+  killed by the owner at 896 games, +91 -111 =694, **-7.8 +/- 9.4**, LLR
+  -2.25. Same build at 20+0.2 on the cloud (`~/matches/spsa20-76-20s.log`):
+  killed by the owner at 3,160 games, +322 -316 =2522, **+0.7 +/- 4.9**,
+  LLR -1.46 (+4.4 at 2,520, faded). **Split test** (laptop, 40+0.4, 6
+  at a time each, `scripts/tune/laptop-sprt-76-split.ps1`): the 3 LMR
+  values alone (bench 1098645): -1.0 +/- 7.2 at 1,700 games, LLR -1.31;
+  the other 10 alone (bench 1001913): +1.8 +/- 7.1 at 1,722 games, LLR
+  -0.26. Both stopped by the owner. **Dropped:** none of the 20+0.2
+  values gain at 40+0.4, together or split; 7.6's defaults stay.
+- **40+0.4 SPSA of 14 other values on 7.6 (owner's laptop, Nov 28):**
+  `scripts/tune/laptop-spsa-76-40s.ps1`, 6,000 pairs, 14 at a time, state
+  in `~\spsa-76-40s\` (paused by the owner at about 2,260 pairs; resume
+  with the same command and `-Pairs 6000`). Values: `HIST_BONUS_MUL`,
+  `HIST_BONUS_SUB`, `HIST_BONUS_MAX`, `HIST_GRAVITY`,
+  `CONT_HIST_GRAVITY`, `CAPT_HIST_GRAVITY`, `CAPT_LMR_BASE`,
+  `CAPT_LMR_HISTORY`, `ASP_DELTA`, `SEE_QUIET_MARGIN`, `IMPROVING_RFP`,
+  `FUT_BASE`, `LMP_BASE`, `NULL_DEEP_DIV`. **Half-way values** (average
+  of pairs 1,980-2,260; 7.6 -> tested): `FUT_BASE` -3 -> 30, `LMP_BASE`
+  3 -> 5, `IMPROVING_RFP` 53 -> 70, `SEE_QUIET_MARGIN` 10 -> 11,
+  `NULL_DEEP_DIV` 3 -> 3, `HIST_BONUS_MUL` 323 -> 245, `HIST_BONUS_SUB`
+  29 -> 21, `HIST_BONUS_MAX` 2461 -> 2390, `HIST_GRAVITY` 12573 -> 7011,
+  `CONT_HIST_GRAVITY` 14859 -> 17232, `CAPT_HIST_GRAVITY` 26137 -> 25231,
+  `CAPT_LMR_BASE` 128 -> 136, `CAPT_LMR_HISTORY` 3825 -> 4474,
+  `ASP_DELTA` 16 -> 22. Bench 1213141 -> 1144160. SPRT [0, 5] vs 7.6 at
+  40+0.4 on the cloud, 4 at a time (`~/matches/spsa40h-76-40s.log`):
+  **H0 accepted** at 632 games, +37 -56 =539, **-10.5 +/- 9.3**, LLR
+  -2.95, LOS 1.4% (`FAILED_EXPERIMENTS.md`). **Full result** (done Nov
+  30; average of the last 1,000 pairs, 7.6 -> tested): `FUT_BASE` -3 -> 28,
+  `LMP_BASE` 3 -> 5, `IMPROVING_RFP` 53 -> 62, `SEE_QUIET_MARGIN` 10 -> 13,
+  `NULL_DEEP_DIV` 3 -> 3, `HIST_BONUS_MUL` 323 -> 292, `HIST_BONUS_SUB` 29
+  -> 24, `HIST_BONUS_MAX` 2461 -> 2460, `HIST_GRAVITY` 12573 -> 10121,
+  `CONT_HIST_GRAVITY` 14859 -> 13856, `CAPT_HIST_GRAVITY` 26137 -> 26639,
+  `CAPT_LMR_BASE` 128 -> 133, `CAPT_LMR_HISTORY` 3825 -> 4058,
+  `ASP_DELTA` 16 -> 15. Bench 1213141 -> 1391371 (milder futility and
+  late move pruning). SPRT [0, 5] vs 7.6 at 40+0.4 on the cloud
+  (`~/matches/spsa40f-76-40s.log`): **killed by the owner** at 1,020
+  games, +84 -101 =835, **-5.8 +/- 8.4**, LLR -2.26, LOS 8.8%
+  (`FAILED_EXPERIMENTS.md`).
+  **Split** (Dec 1, owner's call; cloud, 40+0.4 vs 7.6, SPRT [0, 5]):
+  *prune* = `FUT_BASE` 28, `LMP_BASE` 5, `IMPROVING_RFP` 62,
+  `SEE_QUIET_MARGIN` 13, `CAPT_LMR_BASE` 133, `CAPT_LMR_HISTORY` 4058,
+  `ASP_DELTA` 15 (bench 1267805; `~/matches/engine2-7.6-spsa40-prune`,
+  `~/matches/spsa40-prune-76.log`, run dir `matches/run-20261201-104542`);
+  *hist* = `HIST_BONUS_MUL` 292, `HIST_BONUS_SUB` 24, `HIST_BONUS_MAX`
+  2460, `HIST_GRAVITY` 10121, `CONT_HIST_GRAVITY` 13856,
+  `CAPT_HIST_GRAVITY` 26639 (bench 1107304). 2 at a time each. *hist*
+  **killed by the owner** at 540 games: +40 -55 =445, **-9.7 +/- 11.7**,
+  LLR -1.57 (`FAILED_EXPERIMENTS.md`). *prune* at 540 games: +54 -39
+  =447, **+9.7 +/- 11.7**, LLR 1.00, LOS 94.7%; then 4 at a time:
+  **H0 accepted** at 2,960 games, +253 -262 =2445, **-1.1 +/- 4.8**, LLR
+  -2.97 (+14.8 at 400 games, faded; `FAILED_EXPERIMENTS.md`). **None of
+  the 40+0.4 SPSA values are kept**; 7.6's defaults stay. Three tunes of
+  7.6 (20+0.2 and 40+0.4, 27 values in all) found no gain at 40+0.4. Laptop SPRT script for these
+  values, unused: `scripts/tune/laptop-sprt-76-spsa40-half.ps1`.
+- **Minor-piece and major-piece correction histories** (`CORR_MINMAJ_RATE`
+  20, 0 = off; on 7.5, bench 1381697 -> 1232090): two more correction
+  tables, keyed by both sides' knights, bishops and kings and by both
+  sides' rooks, queens and kings, learning at the non-pawn tables' rate.
+  At 20 vs 7.5 at 40+0.4, paused by the owner at 3,240 games: +337 -327
+  =2576, +1.1 +/- 4.8, LLR -1.18 (resumable from
+  `matches/run-20261125-094216`). 400 games at 8+0.08 for a rough read
+  (`~/matches/corrmm-75-8s.log`): +51 -43 =306, +7 +/- 16. Rate 10
+  (bench 1174821) vs 7.5 at 40+0.4, killed by the owner at 560 games:
+  +53 -60 =447, -4.3 +/- 11.3, LLR -1.02. Now an SPSA (owner's call) of
+  `CORR_MINMAJ_RATE`, a new `CORR_MINMAJ_LIMIT_CP` (45, the new tables'
+  own cap), `CORR_NON_PAWN_RATE`, `CORR_LIMIT_CP` and `CORR_MAX_WEIGHT`:
+  3,000 pairs at 8+0.08, `--r-end 0.005 --c-scale 2`, 4 workers, from
+  20 / 45 / 20 / 45 / 15; state and log in `~/spsa-corrmm/` (resume with
+  `~/spsa-corrmm/run.sh`). **Done** (final 31 / 13 / 23 / 20 / 32); set
+  to the average of its last 500 pairs (owner's call): `CORR_LIMIT_CP` 31,
+  `CORR_MAX_WEIGHT` 14, `CORR_NON_PAWN_RATE` 22, `CORR_MINMAJ_RATE` 20,
+  `CORR_MINMAJ_LIMIT_CP` 32 (bench 1180660). SPRT [0, 5] vs 7.5 at 8+0.08
+  (`~/matches/corrmm-spsa-75-8s.log`): **failed** at 6,744 games, +871
+  -870 =5003, +0.0 +/- 4.0, LLR -2.98 (+12 early, faded). Now at 40+0.4
+  anyway (owner's call, `~/matches/corrmm-spsa-75.log`): killed by the
+  owner at 1,860 games once 7.6 was out: +152 -144 =1564, +1.5 +/- 5.8,
+  LLR -0.58. Restarted vs 7.6, then stopped by the owner at once: only
+  the laptop's 7.6 SPRT (20+0.2 values) runs now. The owner runs a
+  20+0.2 SPSA from these values on the laptop
+  (`scripts/tune/laptop-corrmm-20s.ps1`): done, last-500-pair average
+  29 / 15 / 21 / 11 / 31 (limit, weight, non-pawn rate, minmaj rate,
+  minmaj limit). **7.6 merged in (Nov 27):** with the new tables off the
+  branch benches 1213141 = 7.6; with the 8+0.08 values 1182555. The laptop
+  SPRT (`scripts/tune/laptop-sprt-corrmm-40s.ps1`) now builds 7.6 vs 7.6
+  + the 20+0.2 values.
+- **Improving-aware late move pruning** (`LMP_IMPROVING_PCT` 150, 100 =
+  off; on 7.5, bench 1381697 -> 1183501): improving nodes keep 50% more
+  quiet moves before late move pruning; others unchanged (2.10's version
+  halved the count when not improving, -12). **Rejected** vs 7.5 at
+  40+0.4, killed by the owner at 1,060 games: -1.3 +/- 7.7, LLR -1.24.
+  Committed off (`FAILED_EXPERIMENTS.md`).
 - **Cut-node negative extension** (`CUT_NEG_EXT` 1, 0 = off; on 7.3,
   bench 1290299 -> 1319906): when the singular test fails at a cut node
   and the table's score is below beta, the hash move is searched a ply
