@@ -72,6 +72,10 @@ TUNE_PARAM(TT_NOISY_LMR, 1, 0, 2);
 // Late quiet moves that give check are reduced too (1 on, 0 off: never
 // reduced), a ply less than other quiets.
 TUNE_PARAM(CHECK_LMR, 1, 0, 1);
+// A hash-table cutoff by a remembered quiet best move (score >= beta) gives
+// that move the history and continuation bonus a searched fail-high would
+// (1 on, 0 off), so the ordering keeps learning from cutoffs it skips.
+TUNE_PARAM(TT_CUT_HIST, 1, 0, 1);
 // Null move: a ply more reduction per NULL_EVAL_DIV centipawns the static
 // evaluation is above beta, at most NULL_EVAL_MAX (0 = off; flat alone on
 // 2.2 + IIR as "stronger null move v3").
@@ -555,8 +559,21 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (!pv_node && !excluding && tte.depth >= depth) {
       const int score = tt_score;
       if (tte.bound == BOUND_EXACT || (tte.bound == BOUND_LOWER && score >= beta) ||
-          (tte.bound == BOUND_UPPER && score <= alpha))
+          (tte.bound == BOUND_UPPER && score <= alpha)) {
+        if (TT_CUT_HIST && score >= beta && tt_move && !tt_move.is_capture() && !tt_move.is_promotion()) {
+          const Piece piece = pos.piece_on(tt_move.from());
+          if (piece != NO_PIECE && color_of(piece) == pos.side_to_move()) {
+            const int bonus = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, HIST_BONUS_MAX);
+            int& h = history_[piece][tt_move.to()];
+            h += bonus - h * bonus / HIST_GRAVITY;
+            if (std::int16_t* const row = cont_row(ply, 1)) {
+              std::int16_t& c = row[piece * 64 + tt_move.to()];
+              c = std::int16_t(c + bonus - c * bonus / CONT_HIST_GRAVITY);
+            }
+          }
+        }
         return score;
+      }
     }
   }
   // Tablebases: an exact result for this position. Off the root, only right
