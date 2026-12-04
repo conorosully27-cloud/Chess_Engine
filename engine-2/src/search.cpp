@@ -117,7 +117,7 @@ TUNE_PARAM(CONT_PLY4, 0, 0, 1);
 // trains the main history of that move: a quiet move that made the
 // position better for its side is tried earlier elsewhere. The bonus is
 // -EVAL_HIST_MUL / 10 times the sum of the two evaluations, clamped to
-// +/-EVAL_HIST_MAX, plus EVAL_HIST_OFFSET. EVAL_HIST_MUL 0 = off (8.0).
+// +/-EVAL_HIST_MAX, plus EVAL_HIST_OFFSET. EVAL_HIST_MUL 0 = off (8.0). On in 8.1.
 TUNE_PARAM(EVAL_HIST_MUL, 100, 0, 300);
 TUNE_PARAM(EVAL_HIST_MAX, 1800, 200, 4000);
 TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
