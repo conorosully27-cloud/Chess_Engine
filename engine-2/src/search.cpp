@@ -75,7 +75,10 @@ TUNE_PARAM(CHECK_LMR, 1, 0, 1);
 // A hash-table cutoff by a remembered quiet best move (score >= beta) gives
 // that move the history and continuation bonus a searched fail-high would
 // (1 on, 0 off), so the ordering keeps learning from cutoffs it skips.
-TUNE_PARAM(TT_CUT_HIST, 1, 0, 1);
+TUNE_PARAM(TT_CUT_HIST, 0, 0, 1);
+// Continuation history after our own move two turns ago (4 plies back) in
+// quiet move ordering and its updates, beside the 1- and 2-ply rows (1 on).
+TUNE_PARAM(CONT4_HIST, 1, 0, 1);
 // Null move: a ply more reduction per NULL_EVAL_DIV centipawns the static
 // evaluation is above beta, at most NULL_EVAL_MAX (0 = off; flat alone on
 // 2.2 + IIR as "stronger null move v3").
@@ -687,10 +690,11 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const Move killer1 = killers_[ply][0], killer2 = killers_[ply][1];
   std::int16_t* const cont1 = cont_row(ply, 1);
   std::int16_t* const cont2 = cont_row(ply, 2);
+  std::int16_t* const cont4 = CONT4_HIST ? cont_row(ply, 4) : nullptr;
   std::int16_t* const pawn_row =
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row);
+                    pawn_row, cont4);
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;
@@ -857,6 +861,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             h = gravity(h, bonus, HIST_GRAVITY);
             cont_add(cont1, piece * 64 + move.to(), bonus);
             cont_add(cont2, piece * 64 + move.to(), bonus);
+            cont_add(cont4, piece * 64 + move.to(), bonus);
             if (pawn_row) pawn_row[piece * 64 + move.to()] = std::int16_t(gravity(pawn_row[piece * 64 + move.to()], bonus, PAWN_HIST_GRAVITY));
             // The quiet moves tried before it failed here: count against them.
             for (int q = 0; q < quiets_count; q++) {
@@ -864,6 +869,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
               hq = gravity(hq, -bonus, HIST_GRAVITY);
               cont_add(cont1, quiets_searched[q], -bonus);
               cont_add(cont2, quiets_searched[q], -bonus);
+              cont_add(cont4, quiets_searched[q], -bonus);
               if (pawn_row) pawn_row[quiets_searched[q]] = std::int16_t(gravity(pawn_row[quiets_searched[q]], -bonus, PAWN_HIST_GRAVITY));
             }
           }
