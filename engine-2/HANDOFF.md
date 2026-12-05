@@ -189,8 +189,9 @@ positions) lost to 7.2.
 **Current best: ChessMcEngineFace 8.1** (Dec 4) = 8.0 plus eval-change
 history (`EVAL_HIST_MUL` 100 in `src/search.cpp`): the static-evaluation
 change a quiet move causes trains its main history entry. **+3.9 +/- 4.7
-over 8.0 at 40+0.4** (3,300 games, LOS 95.0%, LLR 1.24; released by the
-owner before the SPRT finished, see CHANGELOG 8.1). Bench **1207041**.
+over 8.0 at 40+0.4** at release (3,300 games, LOS 95.0%, LLR 1.24);
+final, continued for confidence: **+4.3 +/- 4.5 over 3,618 games**, +358
+-313 =2947, LOS 97.1%, LLR 1.75 (see CHANGELOG 8.1). Bench **1207041**.
 Baseline for SPRTs: build it (net `nets/engine-7.3.nnue`), copy to
 `~/matches/engine2-8.1`.
 
@@ -542,7 +543,9 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   `EVAL_HIST_OFFSET` 600) trains that move's main history entry with the
   usual gravity, as Stockfish does. SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a
   time (`~/matches/evalhist-80.log`): **released as 8.1** by the owner at
-  3,300 games, +323 -286 =2691, +3.9 +/- 4.7, LOS 95.0%, LLR 1.24.
+  3,300 games, +323 -286 =2691, +3.9 +/- 4.7, LOS 95.0%, LLR 1.24;
+  continued and stopped at 3,618 games: +358 -313 =2947, +4.3 +/- 4.5,
+  LOS 97.1%, LLR 1.75.
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.

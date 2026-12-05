@@ -19,7 +19,10 @@ tried earlier elsewhere. Same network (`nets/engine-7.3.nnue`). Bench
 **Against 8.0** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): released by
 the owner before the SPRT finished, at **3,300 games**, +323 -286 =2691,
 **+3.9 +/- 4.7**, LOS 95.0%, LLR 1.24 (42%), pentanomial [6, 211, 1180,
-246, 7] (`~/matches/evalhist-80.log`). It led for the whole run (peak
+246, 7] (`~/matches/evalhist-80.log`). Continued after release for
+confidence and stopped by the owner at **3,618 games**: +358 -313 =2947,
+**+4.3 +/- 4.5**, LOS 97.1%, LLR 1.75 (60%), pentanomial [6, 233, 1289,
+272, 9] (peak LLR 2.06, LOS 97.9% at 3,584). It led for the whole run (peak
 +7.5, LOS 98.3%, LLR 2.02 at 1,580 games), unlike the flat changes before
 it, whose early leads faded by 1,000 games. Comparable to 7.1's release
 (+6 +/- 6, LOS 96.5%, LLR 1.60 at 40+0.4).
