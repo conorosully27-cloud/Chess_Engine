@@ -5,6 +5,19 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.3: the same run, finished (epoch 10)
+
+8.2's code with run v17-1536-warm's **final net (epoch 10)** instead of
+its epoch 7: same 1,536 units, 4 king buckets, 660M + ~500M fresh
+positions; re-exported on 7.3's scale (x1.021), built in as
+`nets/engine-8.3.nnue`. Bench **990463** (8.2: 1083398).
+
+**Against 8.2** (cloud, 8+0.08, 4 at a time, SPRT [0, 5], both 8.2's
+code): released by the owner while the SPRT was still running, at
+**1080 games**: +164 -119 =797, **+14.5 +/- 9.4**, LOS 99.88%, LLR 2.62 (88.8%), pentanomial [1, 81, 336, 116, 6]. The last three epochs, at the lowest learning
+rate, added as much again as 8.2 had over 8.1: about +30 over 8.1 in all.
+Final SPRT figures to be added.
+
 ## 8.2: a 1536-unit network warm-started on fresh data
 
 8.1's code with a new network: **1,536 hidden units** (was 1,024), 4 king
