@@ -13,10 +13,11 @@ positions; re-exported on 7.3's scale (x1.021), built in as
 `nets/engine-8.3.nnue`. Bench **990463** (8.2: 1083398).
 
 **Against 8.2** (cloud, 8+0.08, 4 at a time, SPRT [0, 5], both 8.2's
-code): released by the owner while the SPRT was still running, at
-**1080 games**: +164 -119 =797, **+14.5 +/- 9.4**, LOS 99.88%, LLR 2.62 (88.8%), pentanomial [1, 81, 336, 116, 6]. The last three epochs, at the lowest learning
-rate, added as much again as 8.2 had over 8.1: about +30 over 8.1 in all.
-Final SPRT figures to be added.
+code): **H1 after 1,186 games**, +180 -129 =877, **+15.0 +/- 9.0**, LOS
+99.94%, LLR 2.95, pentanomial [2, 86, 371, 127, 7] (released by the owner
+at 1,080 games, +14.5, before the SPRT finished). The last three epochs,
+at the lowest learning rate, added as much again as 8.2 had over 8.1:
+about +30 over 8.1 in all.
 
 ## 8.2: a 1536-unit network warm-started on fresh data
 
