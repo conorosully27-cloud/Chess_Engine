@@ -1,7 +1,7 @@
 // NNUE evaluation: a small neural network trained on Engine 2's self-play
 // (scripts/nnue/train.py, which must match the sizes and scales here).
 //   768 inputs per side (piece kind x square, seen from that side)
-//   -> HIDDEN hidden units (accumulator.h; 1024 by default since 5.6, 512 before), clipped to [0, QA]
+//   -> HIDDEN hidden units (accumulator.h; 1536 by default since 8.2, 1024 from 5.6, 512 before), clipped to [0, QA]
 //   -> both sides' units, side to move first -> 1 output.
 // A network file may also ask for the clipped units to be squared (SCReLU),
 // for up to 8 output layers chosen by piece count, and for king buckets: up
@@ -15,7 +15,7 @@
 // updated from the position before rather than recomputed: each move only
 // adds and removes a few pieces.
 //
-// The engine carries a default network (nets/engine-7.3.nnue, built in by
+// The engine carries a default network (nets/engine-8.2.nnue, built in by
 // cmake/embed_net.cmake). The engine program loads it at startup; library
 // users (tests, tools) start with none, i.e. the hand-written evaluation.
 #pragma once
