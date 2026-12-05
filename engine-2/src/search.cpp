@@ -121,6 +121,11 @@ TUNE_PARAM(CONT_PLY4, 0, 0, 1);
 TUNE_PARAM(EVAL_HIST_MUL, 100, 0, 300);
 TUNE_PARAM(EVAL_HIST_MAX, 1800, 200, 4000);
 TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
+// Prior countermove bonus: when every move here fails low, the opponent's
+// quiet move that led here was strong; its main history entry and its
+// continuation entries (from the parent's view) get PRIOR_BONUS_PCT percent
+// of the usual cutoff bonus for this depth. 0 = off (8.1).
+TUNE_PARAM(PRIOR_BONUS_PCT, 100, 0, 300);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
@@ -904,6 +909,20 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (legal == 0) return excluding ? alpha : in_check ? -MATE + ply : 0;
 
   const Bound bound = best_score >= beta ? BOUND_LOWER : best_score > alpha_at_start ? BOUND_EXACT : BOUND_UPPER;
+  if (PRIOR_BONUS_PCT && bound == BOUND_UPPER && !excluding && ply >= 1 && ply_move_[ply - 1] >= 0) {
+    const Move prev = pos.last_move();
+    if (prev && !prev.is_capture() && !prev.is_promotion()) {
+      const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * PRIOR_BONUS_PCT / 100;
+      if (amount > 0) {
+        const int index = ply_move_[ply - 1];
+        int& h = history_[index / 64][index % 64];
+        h += amount - h * amount / HIST_GRAVITY;
+        for (int back = 1; back <= 2; back++)
+          if (std::int16_t* row = cont_row(ply - 1, back))
+            row[index] = std::int16_t(row[index] + amount - row[index] * amount / CONT_HIST_GRAVITY);
+      }
+    }
+  }
   // Correction history learns from quiet results that say something about
   // the evaluation: not a lower bound below it or an upper bound above it.
   if (!in_check && !excluding && !best_move.is_capture() && !best_move.is_promotion() && !is_mate_score(best_score) &&
