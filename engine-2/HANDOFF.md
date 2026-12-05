@@ -186,7 +186,17 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.1** (Dec 4) = 8.0 plus eval-change
+**Current best: ChessMcEngineFace 8.2** (Dec 5) = 8.1's code with a
+1,536-unit network (`nets/engine-8.2.nnue`, `NNUE_HIDDEN` 1536 by
+default): run v17-1536-warm's epoch 7, warm-started from v16-1536 on the
+old 660M plus about 500M fresh positions from 8.0, on 7.3's scale. **+15.2
++/- 11.6 over 8.1 at 8+0.08, H1 after 960 games** (cloud, SPRT 0 / 10).
+Bench **1083398**. Not yet measured at 40+0.4. Next: the run's epoch 10
+(owner: release as 8.2.1 if it is a slight improvement). Baseline for
+SPRTs: build it, copy to `~/matches/engine2-8.2`. A 1,536-unit build only
+loads 1,536-unit nets: older nets need `-DENGINE_NNUE_HIDDEN=1024`.
+
+**Before 8.2: ChessMcEngineFace 8.1** (Dec 4) = 8.0 plus eval-change
 history (`EVAL_HIST_MUL` 100 in `src/search.cpp`): the static-evaluation
 change a quiet move causes trains its main history entry. **+3.9 +/- 4.7
 over 8.0 at 40+0.4** (3,300 games, LOS 95.0%, LLR 1.24; released by the
