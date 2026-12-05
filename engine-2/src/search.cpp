@@ -124,8 +124,12 @@ TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
 // Prior countermove bonus: when every move here fails low, the opponent's
 // quiet move that led here was strong; its main history entry and its
 // continuation entries (from the parent's view) get PRIOR_BONUS_PCT percent
-// of the usual cutoff bonus for this depth. 0 = off (8.1).
-TUNE_PARAM(PRIOR_BONUS_PCT, 100, 0, 300);
+// of the usual cutoff bonus for this depth. 0 = off (8.1). 100 alone: flat
+// (-1.8 over 2,298 games, 21% fewer nodes). v2 rewards only surprises: none
+// when the move was the parent's first (already ordered first), double when
+// it came after PRIOR_LATE_MOVE others (ordering had it wrong).
+TUNE_PARAM(PRIOR_BONUS_PCT, 50, 0, 300);
+TUNE_PARAM(PRIOR_LATE_MOVE, 6, 1, 30);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
@@ -789,6 +793,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     double_exts_[ply + 1] = double_exts_[ply] + (extension == 2);
 
     ply_move_[ply] = piece * 64 + move.to();
+    move_number_[ply] = legal;
     const std::uint64_t nodes_before = nodes_;
     pos.make_move(move);
     if (new_depth > 0 || QS_TT) tt_.prefetch(pos.key());  // the child probes the table (quiescence only with QS_TT)
@@ -912,7 +917,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (PRIOR_BONUS_PCT && bound == BOUND_UPPER && !excluding && ply >= 1 && ply_move_[ply - 1] >= 0) {
     const Move prev = pos.last_move();
     if (prev && !prev.is_capture() && !prev.is_promotion()) {
-      const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * PRIOR_BONUS_PCT / 100;
+      const int surprise = move_number_[ply - 1] <= 1 ? 0 : move_number_[ply - 1] > PRIOR_LATE_MOVE ? 2 : 1;
+      const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * PRIOR_BONUS_PCT * surprise / 100;
       if (amount > 0) {
         const int index = ply_move_[ply - 1];
         int& h = history_[index / 64][index % 64];

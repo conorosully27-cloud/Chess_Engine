@@ -11,6 +11,26 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Prior countermove bonus, on 8.1 (Dec 2026)
+
+**Change:** when every move at a node fails low, the opponent's quiet
+move that led there gets the usual cutoff bonus for the depth in its main
+history and both continuation entries from the parent's view
+(`PRIOR_BONUS_PCT` 100, commit `6652a52`). Bench 1207041 -> 953059
+(-21%).
+
+**Result:** SPRT [0, 5] against 8.1 at 40+0.4, 4 at a time, killed by
+the owner at 2,298 games (LLR -2.75, near H0): +204 -216 =1878, Elo -1.8
++/- 5.5, LOS 25.8%. Pentanomial [2, 165, 830, 147, 5].
+
+**Prior:** 5/10.
+
+**Commentary:** flat. Most fail-low nodes follow the parent's first move
+(the hash move, which already orders first), so the full bonus mostly
+inflated scores that needed no help and made history pruning and
+reductions bite harder (-21% nodes). Followed by v2, which rewards only
+surprising refutations (HANDOFF).
+
 ## Bumper build of three flat ideas, on 8.0 (Dec 2026)
 
 **Change:** `CONT_PLY4` 1 + `PAWN_HIST` 1 (ordering only) +

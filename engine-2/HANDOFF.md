@@ -546,6 +546,14 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   3,300 games, +323 -286 =2691, +3.9 +/- 4.7, LOS 95.0%, LLR 1.24;
   continued and stopped at 3,618 games: +358 -313 =2947, +4.3 +/- 4.5,
   LOS 97.1%, LLR 1.75.
+- **Prior countermove bonus** (`PRIOR_BONUS_PCT`, 0 = off; on 8.1):
+  when every move fails low, the opponent's quiet move that led here gets
+  a history bonus. v1 (100, full cutoff bonus, bench 953059): flat, -1.8
+  +/- 5.5 over 2,298 games, killed near H0 (`FAILED_EXPERIMENTS.md`). v2
+  (50, none when the move was the parent's first, double after
+  `PRIOR_LATE_MOVE` 6 others; bench 1191846): SPRT [0, 5] vs 8.1 at
+  40+0.4 running (`~/matches/prior2-81.log`, binary
+  `~/matches/engine2-8.1-prior2`).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
