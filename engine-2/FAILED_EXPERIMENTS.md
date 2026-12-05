@@ -28,8 +28,15 @@ the owner at 2,298 games (LLR -2.75, near H0): +204 -216 =1878, Elo -1.8
 **Commentary:** flat. Most fail-low nodes follow the parent's first move
 (the hash move, which already orders first), so the full bonus mostly
 inflated scores that needed no help and made history pruning and
-reductions bite harder (-21% nodes). Followed by v2, which rewards only
-surprising refutations (HANDOFF).
+reductions bite harder (-21% nodes).
+
+**v2** (`PRIOR_BONUS_PCT` 50, `PRIOR_LATE_MOVE` 6, commit `a9f04d8`): no
+bonus when the move was the parent's first, double after 6 others; bench
+1191846 (-1.3%). SPRT [0, 5] against 8.1 at 40+0.4, killed by the owner
+at 602 games: +57 -60 =485, Elo -1.7 +/- 10.8, LLR -0.68, LOS 37.7%.
+Both versions now off (`PRIOR_BONUS_PCT` 0, bench 1207041 = 8.1). With
+eval-change history in 8.1 already rewarding the opponent's good quiet
+moves, a second signal about the same moves seems to add nothing.
 
 ## Bumper build of three flat ideas, on 8.0 (Dec 2026)
 

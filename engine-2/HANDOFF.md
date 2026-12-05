@@ -552,8 +552,9 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   +/- 5.5 over 2,298 games, killed near H0 (`FAILED_EXPERIMENTS.md`). v2
   (50, none when the move was the parent's first, double after
   `PRIOR_LATE_MOVE` 6 others; bench 1191846): SPRT [0, 5] vs 8.1 at
-  40+0.4 running (`~/matches/prior2-81.log`, binary
-  `~/matches/engine2-8.1-prior2`).
+  40+0.4, killed by the owner at 602 games: +57 -60 =485, -1.7 +/- 10.8,
+  LLR -0.68 (`~/matches/prior2-81.log`). Both off (`PRIOR_BONUS_PCT` 0,
+  bench 1207041 = 8.1).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.

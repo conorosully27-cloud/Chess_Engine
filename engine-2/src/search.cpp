@@ -128,7 +128,7 @@ TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
 // (-1.8 over 2,298 games, 21% fewer nodes). v2 rewards only surprises: none
 // when the move was the parent's first (already ordered first), double when
 // it came after PRIOR_LATE_MOVE others (ordering had it wrong).
-TUNE_PARAM(PRIOR_BONUS_PCT, 50, 0, 300);
+TUNE_PARAM(PRIOR_BONUS_PCT, 0, 0, 300);  // v2 at 50: -1.7 over 602 games, off
 TUNE_PARAM(PRIOR_LATE_MOVE, 6, 1, 30);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
