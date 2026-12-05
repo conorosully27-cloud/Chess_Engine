@@ -62,6 +62,8 @@ struct Network {
   int king_buckets = 1;
   bool mirror = false;
   std::uint8_t king_map[64] = {};
+  // king_state() for each side and king square (as it stands on the board).
+  std::uint8_t king_states[COLOR_NB][64] = {};
   // Extra layers (version 4): `layers` replaces out_weight / out_bias.
   // l1_weight is [bucket][pair of inputs][L1][2], so one pair's weights for
   // all 16 outputs are 64 consecutive bytes (the file has [bucket][L1][input]).
@@ -91,21 +93,29 @@ bool take(const unsigned char* data, std::size_t size, std::size_t& pos, void* d
 
 // The feature for a piece on a square, seen from White's or Black's side:
 // from Black's side the colors swap and the board flips.
-inline int feature(Piece pc, Square s, Color side) {
-  return side == WHITE ? pc * 64 + s : ((pc + 6) % 12) * 64 + (s ^ 56);
-}
+// Looked up (feature_table) rather than computed on every update.
+struct FeatureTable {
+  // [side][mirrored][piece][square]; mirrored flips the file (bits 0-2).
+  std::uint16_t f[2][2][12][64];
+  constexpr FeatureTable() : f() {
+    for (int side = 0; side < 2; side++)
+      for (int m = 0; m < 2; m++)
+        for (int pc = 0; pc < 12; pc++)
+          for (int sq = 0; sq < 64; sq++)
+            f[side][m][pc][sq] =
+                std::uint16_t((side == 0 ? pc * 64 + sq : ((pc + 6) % 12) * 64 + (sq ^ 56)) ^ (m ? 7 : 0));
+  }
+};
+constexpr FeatureTable feature_table;
 
 // The side's king state: its bucket times 2, plus 1 if the board is mirrored.
 // The inputs (and so the update) depend on it; while it stays the same the
-// side's accumulator is updated move by move.
-inline int king_state(Color side, Square king) {
-  const int rel = side == WHITE ? king : king ^ 56;
-  return net.king_map[rel] * 2 + (net.mirror && file_of(Square(rel)) >= 4);
-}
+// side's accumulator is updated move by move. A table filled when the
+// network loads.
+inline int king_state(Color side, Square king) { return net.king_states[side][king]; }
 
 inline const std::int16_t* weights(Piece pc, Square s, Color side, int state) {
-  const int f = feature(pc, s, side) ^ (state & 1 ? 7 : 0);  // mirrored: the file flips (bits 0-2 of the square)
-  return &net.ft_weight[std::size_t((state >> 1) * INPUTS + f) * HIDDEN];
+  return &net.ft_weight[std::size_t((state >> 1) * INPUTS + feature_table.f[side][state & 1][pc][s]) * HIDDEN];
 }
 
 // The update loops: out = in + the added rows - the removed rows. Sums wrap
@@ -802,6 +812,11 @@ bool load(const unsigned char* data, std::size_t size) {
   net.king_buckets = int(king_buckets);
   net.mirror = mirror == 1;
   std::memcpy(net.king_map, king_map, 64);
+  for (int side = 0; side < COLOR_NB; side++)
+    for (int sq = 0; sq < 64; sq++) {
+      const int rel = side == WHITE ? sq : sq ^ 56;
+      net.king_states[side][sq] = std::uint8_t(net.king_map[rel] * 2 + (net.mirror && file_of(Square(rel)) >= 4));
+    }
   if (++net_id == 0) net_id = 1;
   have_net = true;
   return true;

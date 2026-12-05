@@ -111,7 +111,7 @@ TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
 // Continuation history four plies back (our own previous move): read in
 // ordering, history pruning and reductions next to the one- and two-ply
 // rows, updated the same way. 0 = off (8.0).
-TUNE_PARAM(CONT_PLY4, 2, 0, 2);  // 2: ordering and updates only, not history pruning or reductions
+TUNE_PARAM(CONT_PLY4, 0, 0, 1);
 // Eval-change history: when the opponent's last move was quiet, the
 // change in static evaluation it caused (its eval before, ours after)
 // trains the main history of that move: a quiet move that made the
@@ -749,7 +749,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH && best_score > -(TB_WIN - MAX_PLY)) {
         const int index = piece * 64 + move.to();
         const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
-                            (CONT_PLY4 == 1 && cont4 ? cont4[index] : 0);
+                            (cont4 ? cont4[index] : 0);
         if (history < -HIST_PRUNE_MARGIN * depth && !gives_check()) continue;
       }
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
@@ -807,7 +807,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         const int index = piece * 64 + move.to();
         const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
-                            (CONT_PLY4 == 1 && cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
+                            (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
         reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
         reduction = std::clamp(reduction, 0, depth - 2);
       } else if (depth >= 3 && legal > 2 && capt_entry && !in_check && !pos.in_check() && ply > 0) {
