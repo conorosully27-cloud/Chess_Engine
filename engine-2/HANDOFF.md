@@ -1401,7 +1401,15 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
   <engine> <X00>` (Stockfish 18 at `UCI_Elo` X00, SPRT -10/+10, 10+0.1,
   `8moves_v3`). Changes that beat the previous version by SPRT in between
   get minor numbers (3.3, 3.4, ...).
-- **Phone app: ChessMcEngineFace 7.2** (Nov 20; WebAssembly rebuilt from
+- **Phone app: ChessMcEngineFace 8.3** (Dec 6; WebAssembly rebuilt from
+  8.3, Android `versionCode` 11 / `versionName` "8.3"). `node
+  scripts/wasm_bench.mjs`: 990463, the native bench. APK built in the cloud
+  with `npm run sync` then `./gradlew --max-workers=1 assembleDebug`
+  (Android SDK 36 installed into the session), 11.0 MB (the 1,536-unit
+  net), signed with `keys/debug.keystore` (SHA-256 `45c53a1f...a36bb`, the
+  installed app's key); checked in Chromium at phone size (labels
+  "ChessMcEngineFace 8.3", no console errors).
+- Before: **Phone app: ChessMcEngineFace 7.2** (Nov 20; WebAssembly rebuilt from
   7.2, Android `versionCode` 10 / `versionName` "7.2"). `node
   scripts/wasm_bench.mjs`: 1224793, the native bench. APK built with
   `npm run apk` (one Maven Central 429 on the first try, then fine with
