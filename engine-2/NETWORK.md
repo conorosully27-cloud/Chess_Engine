@@ -62,6 +62,7 @@ Contents:
 | 7.2.1 | withdrawn | 1024 | v14b: 4 king buckets, no factoriser (epoch 10) | 660M | 10 | +3 +/- 8 LTC (withdrawn) |
 | **7.3** | `engine-7.3.nnue` | 1024 | **4 king buckets + factoriser + bucket decay 1**, `--lr-end 0.01 --ema 0.25 --loss-power 2.5`, fine output, re-exported `--scale 1.061` (run v15) | 661.8M | 20 | **+39 STC, +17 LTC** over 7.2 |
 | **8.2** | `engine-8.2.nnue` | 1536 | 7.3's recipe at 1,536 units, warm-started from run v16-1536 (`--init-from`), 10 epochs; 8.2 is epoch 7, `--scale 1.028` (run v17-1536-warm) | 661.8M + ~500M fresh from 8.0 | 7 of 10 | **+15 STC** over 8.1 |
+| **8.3** | `engine-8.3.nnue` | 1536 | The same run (v17-1536-warm), final epoch 10, `--scale 1.021` | 661.8M + ~500M fresh from 8.0 | 10 | **+14 STC** over 8.2 (about +30 over 8.1) |
 
 The network files from 5.0 on are kept in `nets/`. Any of them loads with
 `setoption name EvalFile value nets/engine-X.nnue` (the hidden size must
