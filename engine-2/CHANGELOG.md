@@ -25,7 +25,10 @@ How it was trained (owner's laptop):
 **Against 8.1** (cloud, 8+0.08, 4 at a time, SPRT [0, 10], both 8.1's
 code): **H1 after 960 games**, +168 -126 =666, **+15.2 +/- 11.6**, LOS
 99.5%, LLR 2.96, pentanomial [5, 83, 272, 105, 15]. About 0.85x the
-nodes/s of the 1,024-unit net. Not yet measured at 40+0.4. The bigger net
+nodes/s of the 1,024-unit net. **At 40+0.4** (cloud, 3 at a time, SPRT
+[0, 5], stopped at 480 games to test the run's epoch 10): +59 -32 =389,
+**+19.6 +/- 12.4**, LOS 99.9%, LLR 2.14 (73%), pentanomial [0, 24, 167,
+47, 2]: the gain holds, larger, at the longer time control. The bigger net
 paid only once it had more data: the same size on the old data alone was
 flat. Epochs 8-10 of the run are still to be tested (a further gain would
 be 8.2.1).
