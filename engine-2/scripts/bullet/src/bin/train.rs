@@ -6,6 +6,7 @@
 //!
 //! Options (defaults in brackets):
 //!   --hidden N               hidden units per side [1536]
+//!   --king-buckets N         4 or 8 king buckets (train.py's KING_MAPS) [4]
 //!   --superbatches N         length of the run [200]
 //!   --superbatch-positions N positions per superbatch [100000000]
 //!   --batch N                batch size [16384]
@@ -20,7 +21,7 @@
 //! Each checkpoint `<out>/e2-<N>/raw.bin` holds the float weights; turn one
 //! into an engine network file with scripts/nnue/bullet_to_e2nn.py.
 //!
-//! The network is the engine's (src/nnue.cpp): 768 inputs per side x 4 king
+//! The network is the engine's (src/nnue.cpp): 768 inputs per side x 4 (or 8) king
 //! buckets (map below, mirrored when the side's own king is on files e-h),
 //! a factoriser (768 shared rows added to every bucket's), `hidden` units
 //! clipped to [0, 1] and squared, both sides concatenated side to move
@@ -46,7 +47,7 @@ use bullet::{
 /// files a-d; e-h mirror a-d): castled-short corner, centre or long-castled,
 /// the second rank, anywhere further up.
 #[rustfmt::skip]
-const KING_LAYOUT: [usize; 32] = [
+const KING_LAYOUT_4: [usize; 32] = [
     0, 0, 1, 1,
     2, 2, 2, 2,
     3, 3, 3, 3,
@@ -56,7 +57,19 @@ const KING_LAYOUT: [usize; 32] = [
     3, 3, 3, 3,
     3, 3, 3, 3,
 ];
-const KING_BUCKETS: usize = 4;
+/// train.py's KING_MAPS[8]: the corner, the centre, then rank 2 split the
+/// same way, rank 3, rank 4, ranks 5-6 and ranks 7-8.
+#[rustfmt::skip]
+const KING_LAYOUT_8: [usize; 32] = [
+    0, 0, 1, 1,
+    2, 2, 3, 3,
+    4, 4, 4, 4,
+    5, 5, 5, 5,
+    6, 6, 6, 6,
+    6, 6, 6, 6,
+    7, 7, 7, 7,
+    7, 7, 7, 7,
+];
 const OUTPUT_BUCKETS: usize = 8;
 /// train.py's --loss-power: the loss is |sigmoid(output) - target|^2.5
 /// (bullet needs the loss as a plain function, so this is fixed here).
@@ -71,6 +84,7 @@ struct Args {
     data: Vec<String>,
     out: String,
     hidden: usize,
+    king_buckets: usize,
     superbatches: usize,
     superbatch_positions: usize,
     batch: usize,
@@ -88,6 +102,7 @@ fn parse() -> Args {
         data: vec![],
         out: String::new(),
         hidden: 1536,
+        king_buckets: 4,
         superbatches: 200,
         superbatch_positions: 100_000_000,
         batch: 16_384,
@@ -108,6 +123,7 @@ fn parse() -> Args {
             "--data" => a.data.push(v),
             "--out" => a.out = v,
             "--hidden" => a.hidden = v.parse().unwrap(),
+            "--king-buckets" => a.king_buckets = v.parse().unwrap(),
             "--superbatches" => a.superbatches = v.parse().unwrap(),
             "--superbatch-positions" => a.superbatch_positions = v.parse().unwrap(),
             "--batch" => a.batch = v.parse().unwrap(),
@@ -123,18 +139,21 @@ fn parse() -> Args {
         i += 2;
     }
     assert!(!a.data.is_empty() && !a.out.is_empty(), "--data and --out are required");
+    assert!(a.king_buckets == 4 || a.king_buckets == 8, "--king-buckets must be 4 or 8");
     a
 }
 
 fn main() {
     let a = parse();
     let hidden = a.hidden;
-    let rows = 768 * KING_BUCKETS;
+    let king_buckets = a.king_buckets;
+    let layout = if king_buckets == 8 { KING_LAYOUT_8 } else { KING_LAYOUT_4 };
+    let rows = 768 * king_buckets;
 
     let mut trainer = ValueTrainerBuilder::default()
         .dual_perspective()
         .optimiser(AdamW)
-        .inputs(ChessBucketsMirrored::new(KING_LAYOUT))
+        .inputs(ChessBucketsMirrored::new(layout))
         .output_buckets(MaterialCount::<OUTPUT_BUCKETS>)
         // Float weights, unfolded and untransposed: bullet_to_e2nn.py folds,
         // quantises and writes the engine's file (and can rescale it).
@@ -154,7 +173,7 @@ fn main() {
             let l0f = builder.new_weights("l0f", Shape::new(hidden, 768), InitSettings::Normal { mean: 0.0, stdev: s768 });
             let l0w = builder.new_weights("l0w", Shape::new(hidden, rows), InitSettings::Zeroed);
             let l0b = builder.new_weights("l0b", Shape::new(hidden, 1), InitSettings::Normal { mean: 0.0, stdev: s768 });
-            let ft = |input| (l0w + l0f.repeat(KING_BUCKETS)).matmul(input) + l0b;
+            let ft = |input| (l0w + l0f.repeat(king_buckets)).matmul(input) + l0b;
 
             // Output layers: torch.nn.Linear(2 x hidden, 8)'s scale.
             let s_out = (1.0 / (2 * hidden) as f32).sqrt() / 3f32.sqrt();
