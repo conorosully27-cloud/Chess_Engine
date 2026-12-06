@@ -1,0 +1,31 @@
+[package]
+name = "e2-bullet"
+version = "0.1.0"
+edition = "2024"
+description = "Engine 2's NNUE training on bullet (https://github.com/jw1912/bullet): data converter and training recipe"
+publish = false
+
+# convert needs nothing but std; train needs bullet and a GPU backend:
+#   cargo run -r --bin convert -- ...
+#   cargo run -r --features cuda --bin train -- ...
+[dependencies]
+bullet = { git = "https://github.com/jw1912/bullet", package = "bullet_lib", rev = "d8a6bee", optional = true }
+
+[features]
+default = []
+gpu = ["dep:bullet"]
+cuda = ["gpu", "bullet/cuda"]
+rocm = ["gpu", "bullet/rocm"]
+metal = ["gpu", "bullet/metal"]
+
+[[bin]]
+name = "convert"
+path = "src/bin/convert.rs"
+
+[[bin]]
+name = "train"
+path = "src/bin/train.rs"
+required-features = ["gpu"]
+
+[profile.release]
+opt-level = 3
