@@ -6,7 +6,8 @@ weights), as train.py's export() would write it:
 
 raw.bin holds bullet's float weights in the order of the save format in
 scripts/bullet/src/bin/train.rs, each matrix column-major:
-    l0w  hidden x (768 x 4)   the buckets' own first-layer weights
+    l0w  hidden x (768 x K)   the buckets' own first-layer weights (K = 4 or 8,
+                              found from the file size, or --king-buckets)
     l0f  hidden x 768         the shared (factoriser) weights
     l0b  hidden
     l1w  8 x (2 x hidden)     output weights, side to move's units first
@@ -26,33 +27,40 @@ import numpy as np
 
 from train import INPUTS, KING_MAPS, QA, QB_FINE
 
-KING_BUCKETS = 4
 OUTPUT_BUCKETS = 8
 
 
-def read_raw(path, hidden):
+def read_raw(path, hidden, king_buckets=None):
     raw = np.fromfile(path, dtype="<f4")
-    sizes = {"l0w": hidden * INPUTS * KING_BUCKETS, "l0f": hidden * INPUTS, "l0b": hidden,
+    rest = hidden * INPUTS + hidden + OUTPUT_BUCKETS * 2 * hidden + OUTPUT_BUCKETS
+    if king_buckets is None:
+        king_buckets, extra = divmod(raw.size - rest, hidden * INPUTS)
+        if extra or king_buckets not in KING_MAPS:
+            raise SystemExit(f"{path}: {raw.size} floats fit no king-bucket count for --hidden {hidden} "
+                             f"(is --hidden right?)")
+    sizes = {"l0w": hidden * INPUTS * king_buckets, "l0f": hidden * INPUTS, "l0b": hidden,
              "l1w": OUTPUT_BUCKETS * 2 * hidden, "l1b": OUTPUT_BUCKETS}
     if raw.size != sum(sizes.values()):
         raise SystemExit(f"{path}: {raw.size} floats, expected {sum(sizes.values())} for --hidden {hidden} "
-                         f"(is --hidden right?)")
+                         f"and {king_buckets} king buckets")
     out, pos = {}, 0
     for name, n in sizes.items():
         out[name] = raw[pos:pos + n]
         pos += n
     return {
-        "own": out["l0w"].reshape(INPUTS * KING_BUCKETS, hidden),
+        "own": out["l0w"].reshape(INPUTS * king_buckets, hidden),
         "shared": out["l0f"].reshape(INPUTS, hidden),
         "bias": out["l0b"],
         "out_w": out["l1w"].reshape(2 * hidden, OUTPUT_BUCKETS).T,  # (8, 2 x hidden)
         "out_b": out["l1b"],
+        "king_buckets": king_buckets,
     }
 
 
 def write_e2nn(w, path, scale=1.0):
     hidden = w["bias"].size
-    folded = (w["own"].reshape(KING_BUCKETS, INPUTS, hidden) + w["shared"]).reshape(-1, hidden).astype(np.float32)
+    kb = w["king_buckets"]
+    folded = (w["own"].reshape(kb, INPUTS, hidden) + w["shared"]).reshape(-1, hidden).astype(np.float32)
     ft_w = np.round(folded * np.float32(QA))
     if np.abs(ft_w).max() > 32767 / 33:
         raise SystemExit("first-layer weights too large for the engine's 16-bit sums")
@@ -63,8 +71,8 @@ def write_e2nn(w, path, scale=1.0):
     out_b = np.round(w["out_b"].astype(np.float64) * scale * QA * QB_FINE)
     with open(path, "wb") as f:
         # version 3, hidden, activation 2 (SCReLU, fine output), output buckets, king buckets, mirror
-        f.write(b"E2NN" + struct.pack("<IIIIII", 3, hidden, 2, OUTPUT_BUCKETS, KING_BUCKETS, 1))
-        f.write(bytes(KING_MAPS[KING_BUCKETS]))
+        f.write(b"E2NN" + struct.pack("<IIIIII", 3, hidden, 2, OUTPUT_BUCKETS, kb, 1))
+        f.write(bytes(KING_MAPS[kb]))
         f.write(ft_w.astype("<i2").tobytes())
         f.write(ft_b.astype("<i2").tobytes())
         f.write(out_w.astype("<i2").tobytes())
@@ -77,9 +85,11 @@ def main():
     ap.add_argument("out", help="the engine network file to write")
     ap.add_argument("--hidden", type=int, default=1536)
     ap.add_argument("--scale", type=float, default=1.0, metavar="F", help="multiply every evaluation by F")
+    ap.add_argument("--king-buckets", type=int, choices=sorted(KING_MAPS), help="default: from the file size")
     args = ap.parse_args()
-    write_e2nn(read_raw(args.raw, args.hidden), args.out, args.scale)
-    print(f"{args.out}: {args.hidden} hidden units, 4 king buckets, 8 output buckets, fine output"
+    w = read_raw(args.raw, args.hidden, args.king_buckets)
+    write_e2nn(w, args.out, args.scale)
+    print(f"{args.out}: {args.hidden} hidden units, {w['king_buckets']} king buckets, 8 output buckets, fine output"
           f"{f', evaluations x{args.scale}' if args.scale != 1.0 else ''}")
 
 
