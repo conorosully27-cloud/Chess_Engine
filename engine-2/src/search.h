@@ -63,6 +63,13 @@ TimeBudget allocate_time(const SearchLimits& limits, Color us, int move_overhead
 // after changing one.
 void search_params_changed();
 
+// Searchless play (UCI option "Searchless", an experiment): 0 = normal
+// search; 1 = play every legal move and keep the one whose position the
+// static evaluation likes best (mate and stalemate recognised, nothing
+// else looked at); 2 = the same with each position's pending captures
+// settled first by the quiescence search.
+inline int searchless_mode = 0;
+
 struct SearchResult {
   Move best;
   int score = 0;

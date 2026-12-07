@@ -540,6 +540,26 @@ update and output loops are at their minimum for this design (one packus
 for both sides' clipping was tried: no fewer instructions). Further real
 gains would have to come from evaluating less often, or from the search.
 
+### The network with no search at all (Dec 2026, a curiosity)
+
+UCI option `Searchless` (default 0 = normal search): 1 plays every legal
+move and keeps the one whose position 8.3's network likes best (mate and
+stalemate recognised, nothing else looked at); 2 does the same after
+settling each position's pending captures (quiescence search only).
+Against Stockfish 18 with `UCI_LimitStrength` (`UCI_Elo` is on a CCRL
+Blitz-like scale), 10+0.1, 8moves_v3, cloud:
+
+| Mode | vs SF 1320 (100 games) | vs SF 1600 (200) | vs SF 1900 (200) | About |
+|---|---|---|---|---|
+| 1: one move, the network's word | 14% (-315 +/- 96) | | | **~1000** (below SF's lowest setting, extrapolated) |
+| 2: one move plus captures settled | 85% (+301 +/- 110) | 75% (+191 +/- 53) | **50% (0 +/- 50)** | **~1900** |
+
+- Settling captures is worth about 900 Elo here: the nets are trained only
+  on quiet positions (datagen skips checks and capture moves), so a
+  position with a piece hanging or a check pending is exactly where the
+  network alone is wrong. Mode 1 plays Qxf7+ hanging the queen.
+- Normal play is unchanged (bench 990463).
+
 ## 7. Next steps
 
 The owner's roadmap (one unproven network change per run):
