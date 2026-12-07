@@ -447,37 +447,6 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   result.best = legal[0];
   result.pv = {legal[0]};
 
-  if (searchless_mode) {
-    // One move deep and no further: score each move's position with the
-    // network (mode 2: after its captures settle), from our side.
-    int best = -INF;
-    for (int i = 0; i < legal.size(); i++) {
-      const Move m = legal[i];
-      pos.make_move(m);
-      MoveList replies;
-      generate_legal(pos, replies);
-      int score;
-      if (replies.size() == 0) score = pos.in_check() ? MATE - 1 : 0;
-      else if (pos.is_fifty_move() || pos.is_repetition()) score = 0;
-      else if (searchless_mode == 1) {
-        nodes_++;
-        score = -evaluate(pos);
-      } else {
-        score = -quiesce(-INF, INF, 1);
-      }
-      pos.unmake_move();
-      if (score > best) {
-        best = score;
-        result.best = m;
-      }
-    }
-    result.pv = {result.best};
-    result.score = best;
-    result.depth = 1;
-    if (on_info) on_info(info_line(1, best, false, result.pv));
-    return result;
-  }
-
   // In the tables: play their move (it keeps the result and, by distance
   // to zero, wins within the fifty-move rule), no search needed.
   Move tb_move;

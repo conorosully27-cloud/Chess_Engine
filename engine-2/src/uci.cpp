@@ -105,8 +105,6 @@ void set_option(std::istringstream& in, int& move_overhead, Searcher& searcher) 
     move_overhead = std::clamp(n, 0, 5000);
   } else if (name == "Hash") {
     searcher.set_hash_mb(std::size_t(std::clamp(n, 1, 65536)));
-  } else if (name == "Searchless") {
-    searchless_mode = std::clamp(n, 0, 2);
   } else {
 #ifdef ENGINE_TUNE
     for (const tune::Param& p : tune::params())
@@ -171,7 +169,6 @@ void uci_loop() {
       uci_send("option name Hash type spin default 64 min 1 max 65536");
       uci_send("option name Move Overhead type spin default 50 min 0 max 5000");
       uci_send("option name EvalFile type string default <empty>");
-      uci_send("option name Searchless type spin default 0 min 0 max 2");
 #ifdef ENGINE_SYZYGY
       uci_send("option name SyzygyPath type string default <empty>");
 #endif

@@ -542,7 +542,7 @@ gains would have to come from evaluating less often, or from the search.
 
 ### The network with no search at all (Dec 2026, a curiosity)
 
-UCI option `Searchless` (default 0 = normal search): 1 plays every legal
+A UCI option `Searchless` (commit `53e7994`, removed again after the test): 1 plays every legal
 move and keeps the one whose position 8.3's network likes best (mate and
 stalemate recognised, nothing else looked at); 2 does the same after
 settling each position's pending captures (quiescence search only).
@@ -558,7 +558,7 @@ Blitz-like scale), 10+0.1, 8moves_v3, cloud:
   on quiet positions (datagen skips checks and capture moves), so a
   position with a piece hanging or a check pending is exactly where the
   network alone is wrong. Mode 1 plays Qxf7+ hanging the queen.
-- Normal play is unchanged (bench 990463).
+- Not useful for the engine; the option was taken out again.
 
 ## 7. Next steps
 
