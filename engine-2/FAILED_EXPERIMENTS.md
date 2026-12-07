@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Bullet net from scratch, 8 king buckets, 1536 units (Dec 2026)
+
+The first net trained on bullet (scripts/bullet, 8.x's recipe): 8 king
+buckets (train.py's KING_MAPS[8]), 1536 hidden units, 250 superbatches of
+100M positions (about 21 passes over the 1.16B positions), cosine LR 1e-3 to
+1e-5, no EMA (bullet has none), from scratch. 13.5 h on the laptop's A2000
+(about 500k positions/s, 3.4x train.py).
+
+On 8.3's scale without rescaling (mean |eval| 147 cp for both; correlation
+0.965 with 8.3's evaluations), same speed in play.
+
+SPRT against 8.3, 8+0.08, bounds 0/5, stopped at 420 games:
++52 -75 =293, **-19.1 +/- 17.0 Elo**, LLR -1.36. Worse.
+
+Not settled by this: whether bullet, 8 buckets on this much data, the
+missing EMA, or starting from scratch (8.3 is the end of a chain of warm
+starts) costs the Elo. Next: the same run with 4 buckets, and warm starts
+from 8.3 (`train --init-from`, scripts/nnue/e2nn_to_bullet.py).
+
 ## Bumper build of three flat ideas, on 8.0 (Dec 2026)
 
 **Change:** `CONT_PLY4` 1 + `PAWN_HIST` 1 (ordering only) +
