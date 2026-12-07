@@ -15,7 +15,11 @@
 //!   --bucket-decay X         decoupled decay of the buckets' own first-layer weights [1.0]
 //!   --threads N              data-loading threads [4]
 //!   --save-rate N            checkpoint every N superbatches [10]
+//!   --king-buckets N         4 or 8 (train.py's KING_MAPS) [4]
 //!   --resume DIR             continue from a checkpoint directory (`<out>/e2-<N>`), at superbatch N + 1
+//!   --init-from FILE         warm start: begin with the weights in FILE (bullet's weights.bin format,
+//!                            from scripts/nnue/e2nn_to_bullet.py or a checkpoint's
+//!                            optimiser_state/weights.bin), with a fresh optimiser and LR schedule
 //!
 //! Each checkpoint `<out>/e2-<N>/raw.bin` holds the float weights; turn one
 //! into an engine network file with scripts/nnue/bullet_to_e2nn.py.
@@ -46,7 +50,7 @@ use bullet::{
 /// files a-d; e-h mirror a-d): castled-short corner, centre or long-castled,
 /// the second rank, anywhere further up.
 #[rustfmt::skip]
-const KING_LAYOUT: [usize; 32] = [
+const KING_LAYOUT_4: [usize; 32] = [
     0, 0, 1, 1,
     2, 2, 2, 2,
     3, 3, 3, 3,
@@ -56,7 +60,19 @@ const KING_LAYOUT: [usize; 32] = [
     3, 3, 3, 3,
     3, 3, 3, 3,
 ];
-const KING_BUCKETS: usize = 4;
+/// train.py's KING_MAPS[8]: the corner, the centre, then rank 2 split the
+/// same way, rank 3, rank 4, ranks 5-6 and ranks 7-8.
+#[rustfmt::skip]
+const KING_LAYOUT_8: [usize; 32] = [
+    0, 0, 1, 1,
+    2, 2, 3, 3,
+    4, 4, 4, 4,
+    5, 5, 5, 5,
+    6, 6, 6, 6,
+    6, 6, 6, 6,
+    7, 7, 7, 7,
+    7, 7, 7, 7,
+];
 const OUTPUT_BUCKETS: usize = 8;
 /// train.py's --loss-power: the loss is |sigmoid(output) - target|^2.5
 /// (bullet needs the loss as a plain function, so this is fixed here).
@@ -81,6 +97,8 @@ struct Args {
     threads: usize,
     save_rate: usize,
     resume: Option<String>,
+    king_buckets: usize,
+    init_from: Option<String>,
 }
 
 fn parse() -> Args {
@@ -98,6 +116,8 @@ fn parse() -> Args {
         threads: 4,
         save_rate: 10,
         resume: None,
+        king_buckets: 4,
+        init_from: None,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
@@ -118,23 +138,29 @@ fn parse() -> Args {
             "--threads" => a.threads = v.parse().unwrap(),
             "--save-rate" => a.save_rate = v.parse().unwrap(),
             "--resume" => a.resume = Some(v),
+            "--king-buckets" => a.king_buckets = v.parse().unwrap(),
+            "--init-from" => a.init_from = Some(v),
             other => panic!("unknown option {other} (see the comment at the top of src/bin/train.rs)"),
         }
         i += 2;
     }
     assert!(!a.data.is_empty() && !a.out.is_empty(), "--data and --out are required");
+    assert!(a.king_buckets == 4 || a.king_buckets == 8, "--king-buckets must be 4 or 8");
+    assert!(a.resume.is_none() || a.init_from.is_none(), "--resume and --init-from do not go together");
     a
 }
 
 fn main() {
     let a = parse();
     let hidden = a.hidden;
-    let rows = 768 * KING_BUCKETS;
+    let king_buckets = a.king_buckets;
+    let layout = if king_buckets == 8 { KING_LAYOUT_8 } else { KING_LAYOUT_4 };
+    let rows = 768 * king_buckets;
 
     let mut trainer = ValueTrainerBuilder::default()
         .dual_perspective()
         .optimiser(AdamW)
-        .inputs(ChessBucketsMirrored::new(KING_LAYOUT))
+        .inputs(ChessBucketsMirrored::new(layout))
         .output_buckets(MaterialCount::<OUTPUT_BUCKETS>)
         // Float weights, unfolded and untransposed: bullet_to_e2nn.py folds,
         // quantises and writes the engine's file (and can rescale it).
@@ -154,7 +180,7 @@ fn main() {
             let l0f = builder.new_weights("l0f", Shape::new(hidden, 768), InitSettings::Normal { mean: 0.0, stdev: s768 });
             let l0w = builder.new_weights("l0w", Shape::new(hidden, rows), InitSettings::Zeroed);
             let l0b = builder.new_weights("l0b", Shape::new(hidden, 1), InitSettings::Normal { mean: 0.0, stdev: s768 });
-            let ft = |input| (l0w + l0f.repeat(KING_BUCKETS)).matmul(input) + l0b;
+            let ft = |input| (l0w + l0f.repeat(king_buckets)).matmul(input) + l0b;
 
             // Output layers: torch.nn.Linear(2 x hidden, 8)'s scale.
             let s_out = (1.0 / (2 * hidden) as f32).sqrt() / 3f32.sqrt();
@@ -180,6 +206,13 @@ fn main() {
     );
 
     let mut start = 1;
+    if let Some(file) = &a.init_from {
+        // Only the weights named in the file are replaced (all five from
+        // e2nn_to_bullet.py); a size mismatch (hidden units, king buckets)
+        // stops here.
+        trainer.optimiser.load_weights_from_file(file).expect("--init-from: could not load the weights");
+        println!("Warm start from {file}");
+    }
     if let Some(dir) = &a.resume {
         trainer.load_from_checkpoint(dir);
         start = dir.rsplit('-').next().and_then(|n| n.parse::<usize>().ok()).expect("--resume <out>/e2-<N>") + 1;
