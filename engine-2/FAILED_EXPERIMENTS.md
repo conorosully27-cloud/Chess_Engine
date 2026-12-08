@@ -11,6 +11,24 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Table-cutoff history, on 8.3 (Dec 2026)
+
+**Change** (`TT_CUT_BONUS_PCT` 100, commit `54742b6`; from Stockfish):
+when the table's lower bound cuts off a non-PV node and its move is
+quiet, that move gets the usual cutoff bonus in its main history and both
+continuation entries, as if searched. Bench 990463 -> 1078479.
+
+**Result:** SPRT [0, 5] against 8.3 at 40+0.4, 4 at a time, killed by
+the owner at 1,340 games: +105 -107 =1128, **Elo -0.5 +/- 6.6**, LOS
+43.9%, LLR -1.31. Pentanomial [1, 82, 506, 80, 1]
+(`~/matches/ttcut-83.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** flat. A table cutoff mostly repeats a cutoff the move
+was already rewarded for when it was searched, so the extra bonus
+double-counts. Off (`TT_CUT_BONUS_PCT` 0, bench 990463 = 8.3).
+
 ## Net-accuracy margin scale, on 8.3 (Dec 2026)
 
 **Change** (`NET_MARGIN_PCT` 83, commit `cda2fc0`): reverse futility and

@@ -119,7 +119,8 @@ TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
 // node and its move is quiet, that move gets TT_CUT_BONUS_PCT percent of
 // the usual cutoff bonus in its main and continuation histories, as if
 // it had been searched and cut off (Stockfish does the same). 0 = off.
-TUNE_PARAM(TT_CUT_BONUS_PCT, 100, 0, 300);
+// 100 was flat on 8.3 (-0.5 over 1,340 games at 40+0.4), off.
+TUNE_PARAM(TT_CUT_BONUS_PCT, 0, 0, 300);
 TUNE_PARAM(HIST_GRAVITY, 12573, 4000, 30000);
 TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
 // Continuation history four plies back (our own previous move): read in

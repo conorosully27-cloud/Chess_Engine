@@ -571,6 +571,11 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   40+0.4, killed by the owner at 602 games: +57 -60 =485, -1.7 +/- 10.8,
   LLR -0.68 (`~/matches/prior2-81.log`). Both off (`PRIOR_BONUS_PCT` 0,
   bench 1207041 = 8.1).
+- **Table-cutoff history** (`TT_CUT_BONUS_PCT`, 0 = off; on 8.3): a
+  quiet hash move that cuts off from the table gets the cutoff bonus.
+  SPRT [0, 5] vs 8.3 at 40+0.4, killed by the owner at 1,340 games: +105
+  -107 =1128, -0.5 +/- 6.6, LLR -1.31 (`~/matches/ttcut-83.log`). Off
+  (bench 990463 = 8.3).
 - **Net-accuracy margin scale** (`NET_MARGIN_PCT`, 100 = off; on 8.3):
   reverse futility and futility margins x0.83, because 8.3's net has
   about 20% less shallow eval error than 7.3's. SPRT [0, 5] vs 8.3 at
