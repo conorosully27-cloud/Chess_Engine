@@ -30,6 +30,12 @@ missing EMA, or starting from scratch (8.3 is the end of a chain of warm
 starts) costs the Elo. Next: the same run with 4 buckets, and warm starts
 from 8.3 (`train --init-from`, scripts/nnue/e2nn_to_bullet.py).
 
+**4 buckets, same run otherwise** (v19-k4): on 8.3's scale (mean |eval| 145
+vs 147 cp), stopped at 740 games: +95 -114 =531, **-8.9 +/- 12.0 Elo**,
+LLR about -1.5. Bullet from scratch comes within a few Elo of train.py's
+chain (likely the missing EMA), so most of the 8-bucket net's -19 was the
+extra buckets on 1.16B positions. Bullet is fit for the bigger runs.
+
 ## Bumper build of three flat ideas, on 8.0 (Dec 2026)
 
 **Change:** `CONT_PLY4` 1 + `PAWN_HIST` 1 (ordering only) +
