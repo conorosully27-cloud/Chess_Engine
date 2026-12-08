@@ -106,6 +106,9 @@ TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
 TUNE_PARAM(HIST_BONUS_MUL, 323, 50, 600);
 TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
 TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
+// A cutoff that beats beta by more than this margin (cp) counts as a ply
+// deeper for the history bonus: a clear refutation. 0: off.
+TUNE_PARAM(HIST_BONUS_MARGIN, 80, 0, 300);
 TUNE_PARAM(HIST_GRAVITY, 12573, 4000, 30000);
 TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
 // Continuation history four plies back (our own previous move): read in
@@ -859,7 +862,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           // History gravity: each update moves an entry toward +/-the
           // limit by a share of the bonus that shrinks as it nears it, so
           // entries saturate smoothly and recent results still count.
-          const int bonus = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, HIST_BONUS_MAX);
+          const int bonus_depth = depth + (HIST_BONUS_MARGIN && score > beta + HIST_BONUS_MARGIN);
+          const int bonus = std::min(HIST_BONUS_MUL * bonus_depth - HIST_BONUS_SUB, HIST_BONUS_MAX);
           const auto gravity = [](int value, int amount, int limit) {
             return value + amount - value * std::abs(amount) / limit;
           };
