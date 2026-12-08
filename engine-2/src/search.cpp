@@ -34,8 +34,9 @@ TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
 // were tuned on the 1,024-unit 7.3 net. Over bench the 8.3 net's static
 // eval misses the depth 1-3 search result by 80 cp after correction
 // against 100 for 7.3's (52 against 63 at depth 4-7): about 20% less
-// error, so these margins can be about 17% tighter. 100 = off.
-TUNE_PARAM(NET_MARGIN_PCT, 83, 50, 150);
+// error, so these margins can be about 17% tighter. 100 = off. 83 was
+// flat on 8.3 (+0.1 over 2,400 games at 40+0.4), off.
+TUNE_PARAM(NET_MARGIN_PCT, 100, 50, 150);
 
 // Late move pruning: at depth <= LMP_DEPTH, after LMP_BASE + depth^2 *
 // LMP_SCALE / 100 quiet moves have been tried, the remaining ones are

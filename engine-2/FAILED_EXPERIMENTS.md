@@ -11,6 +11,28 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Net-accuracy margin scale, on 8.3 (Dec 2026)
+
+**Change** (`NET_MARGIN_PCT` 83, commit `cda2fc0`): reverse futility and
+futility margins x0.83 (72 -> 59 and 94 -> 78 per ply). Measured over
+bench, 8.3's 1,536-unit net misses the search result by about 20% less
+than 7.3's 1,024-unit net (80 against 100 cp after correction at depth
+1-3; 52 against 63 at depth 4-7), so margins tuned on the older net
+looked too wide. Bench 990463 -> 1049848.
+
+**Result:** SPRT [0, 5] against 8.3 at 40+0.4, 4 at a time, killed by
+the owner at 2,400 games: +190 -189 =2021, **Elo +0.1 +/- 4.9**, LOS
+52.3%, LLR -1.84. Pentanomial [2, 142, 912, 141, 3]
+(`~/matches/netmargin-83.log`). It started at -20 over the first 278
+games, which was noise.
+
+**Prior:** 5/10.
+
+**Commentary:** exactly flat. The average error is smaller, but the
+margins guard the tail of the error distribution, not its mean, and the
+correction history already narrows it per position. Off
+(`NET_MARGIN_PCT` 100, bench 990463 = 8.3).
+
 ## Prior countermove bonus, on 8.1 (Dec 2026)
 
 **Change:** when every move at a node fails low, the opponent's quiet
