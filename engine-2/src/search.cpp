@@ -114,6 +114,12 @@ TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
 TUNE_PARAM(HIST_BONUS_MUL, 323, 50, 600);
 TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
 TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
+
+// Table-cutoff history: when the table's lower bound cuts off a non-PV
+// node and its move is quiet, that move gets TT_CUT_BONUS_PCT percent of
+// the usual cutoff bonus in its main and continuation histories, as if
+// it had been searched and cut off (Stockfish does the same). 0 = off.
+TUNE_PARAM(TT_CUT_BONUS_PCT, 100, 0, 300);
 TUNE_PARAM(HIST_GRAVITY, 12573, 4000, 30000);
 TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
 // Continuation history four plies back (our own previous move): read in
@@ -600,8 +606,23 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (!pv_node && !excluding && tte.depth >= depth) {
       const int score = tt_score;
       if (tte.bound == BOUND_EXACT || (tte.bound == BOUND_LOWER && score >= beta) ||
-          (tte.bound == BOUND_UPPER && score <= alpha))
+          (tte.bound == BOUND_UPPER && score <= alpha)) {
+        if (TT_CUT_BONUS_PCT && score >= beta && tt_move && !tt_move.is_capture() && !tt_move.is_promotion()) {
+          const Piece pc = pos.piece_on(tt_move.from());
+          if (pc != NO_PIECE && color_of(pc) == pos.side_to_move()) {
+            const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * TT_CUT_BONUS_PCT / 100;
+            if (amount > 0) {
+              const int index = pc * 64 + tt_move.to();
+              int& h = history_[pc][tt_move.to()];
+              h += amount - h * amount / HIST_GRAVITY;
+              for (int back = 1; back <= 2; back++)
+                if (std::int16_t* row = cont_row(ply, back))
+                  row[index] = std::int16_t(row[index] + amount - row[index] * amount / CONT_HIST_GRAVITY);
+            }
+          }
+        }
         return score;
+      }
     }
   }
   // Tablebases: an exact result for this position. Off the root, only right
