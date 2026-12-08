@@ -296,6 +296,13 @@ TUNE_PARAM(TM_OPEN_PCT, 100, 100, 150);
 // QS_TT: quiescence probes the table and stores its results at depth 0.
 // On since 6.4 (+3 +/- 9 alone on 6.3).
 TUNE_PARAM(QS_TT, 1, 0, 1);
+
+// Quiescence stand-pat softening: when the corrected static evaluation
+// alone beats beta (outside a mate score), return the average of it and
+// beta instead, as Stockfish does: a stand pat far above beta is an
+// estimate, not a proven margin. The main search's version (fail-high
+// softening, 7.0) was flat; this one was never tried. 0 = off.
+TUNE_PARAM(QS_STANDPAT_SOFT, 1, 0, 1);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
@@ -1023,7 +1030,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   } else {
     raw_eval = evaluate_lazy(pos, alpha, beta);
     best_score = raw_eval + corr_entries(pos, ply).total() / CORR_GRAIN;
-    if (best_score >= beta) return best_score;
+    if (best_score >= beta) return QS_STANDPAT_SOFT && !is_mate_score(beta) && !is_mate_score(best_score) ? (best_score + beta) / 2 : best_score;
     if (best_score > alpha) alpha = best_score;
   }
 
