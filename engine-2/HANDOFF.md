@@ -571,6 +571,16 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   40+0.4, killed by the owner at 602 games: +57 -60 =485, -1.7 +/- 10.8,
   LLR -0.68 (`~/matches/prior2-81.log`). Both off (`PRIOR_BONUS_PCT` 0,
   bench 1207041 = 8.1).
+- **Quiescence stand-pat softening** (`QS_STANDPAT_SOFT` 1, 0 = off; on
+  8.3, commit `9f8d210`, bench 990463 -> 1003661): a quiescence stand pat
+  at or above beta (not a mate score) returns (eval + beta) / 2, as
+  Stockfish. **H1 accepted**: SPRT [0, 5] vs 8.3 at 40+0.4, 4 at a time,
+  1,982 games, +175 -135 =1672, **+7.0 +/- 5.4**, LOS 99.4%, LLR 2.96,
+  pentanomial [1, 99, 753, 135, 3] (`~/matches/qssoft-83-run2.log`). A
+  first run, lost to a container replacement, stood at 3,020 games,
+  +238 -214 =2568, +2.8 +/- 4.4, LOS 89.3%; both together 4,900 games,
+  +403 -347 =4150, about +4.0 +/- 3.8. On in the branch: candidate for
+  8.3.1 (owner's call).
 - **Table-cutoff history** (`TT_CUT_BONUS_PCT`, 0 = off; on 8.3): a
   quiet hash move that cuts off from the table gets the cutoff bonus.
   SPRT [0, 5] vs 8.3 at 40+0.4, killed by the owner at 1,340 games: +105

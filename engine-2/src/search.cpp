@@ -301,7 +301,9 @@ TUNE_PARAM(QS_TT, 1, 0, 1);
 // alone beats beta (outside a mate score), return the average of it and
 // beta instead, as Stockfish does: a stand pat far above beta is an
 // estimate, not a proven margin. The main search's version (fail-high
-// softening, 7.0) was flat; this one was never tried. 0 = off.
+// softening, 7.0) was flat; this one passed on 8.3: H1, +7.0 +/- 5.4
+// over 1,982 games at 40+0.4 (with an earlier, cut-short run, about +4
+// over 4,900). 0 = off.
 TUNE_PARAM(QS_STANDPAT_SOFT, 1, 0, 1);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
