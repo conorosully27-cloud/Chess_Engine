@@ -186,11 +186,19 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
+**Current best: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
+quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
+`src/search.cpp`: a stand pat at or above beta returns (eval + beta) /
+2). **+7.0 +/- 5.4 over 8.3 at 40+0.4, H1 after 1,982 games** (LOS
+99.4%); with an earlier cut-short run, about +4 over 4,900 games. Same
+network as 8.3. Bench **1003661**. Baseline for SPRTs: build it, copy to
+`~/matches/engine2-8.3.1`.
+
+**Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
 v17-1536-warm's final net (epoch 10, `nets/engine-8.3.nnue`, x1.021 to
 7.3's scale). **+15.0 +/- 9.0 over 8.2 at 8+0.08, H1 after 1,186 games** (LOS 99.94%;
 released by the owner at 1,080 games while the SPRT ran). Bench **990463**.
-Baseline for SPRTs: build it, copy to `~/matches/engine2-8.3`.
+Baseline for SPRTs then: `~/matches/engine2-8.3`.
 
 **Before 8.3: ChessMcEngineFace 8.2** (Dec 5) = 8.1's code with a
 1,536-unit network (`nets/engine-8.2.nnue`, `NNUE_HIDDEN` 1536 by
@@ -205,8 +213,9 @@ loads 1,536-unit nets: older nets need `-DENGINE_NNUE_HIDDEN=1024`.
 **Before 8.2: ChessMcEngineFace 8.1** (Dec 4) = 8.0 plus eval-change
 history (`EVAL_HIST_MUL` 100 in `src/search.cpp`): the static-evaluation
 change a quiet move causes trains its main history entry. **+3.9 +/- 4.7
-over 8.0 at 40+0.4** (3,300 games, LOS 95.0%, LLR 1.24; released by the
-owner before the SPRT finished, see CHANGELOG 8.1). Bench **1207041**.
+over 8.0 at 40+0.4** at release (3,300 games, LOS 95.0%, LLR 1.24);
+final, continued for confidence: **+4.3 +/- 4.5 over 3,618 games**, +358
+-313 =2947, LOS 97.1%, LLR 1.75 (see CHANGELOG 8.1). Bench **1207041**.
 Baseline for SPRTs: build it (net `nets/engine-7.3.nnue`), copy to
 `~/matches/engine2-8.1`.
 
@@ -558,7 +567,38 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   `EVAL_HIST_OFFSET` 600) trains that move's main history entry with the
   usual gravity, as Stockfish does. SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a
   time (`~/matches/evalhist-80.log`): **released as 8.1** by the owner at
-  3,300 games, +323 -286 =2691, +3.9 +/- 4.7, LOS 95.0%, LLR 1.24.
+  3,300 games, +323 -286 =2691, +3.9 +/- 4.7, LOS 95.0%, LLR 1.24;
+  continued and stopped at 3,618 games: +358 -313 =2947, +4.3 +/- 4.5,
+  LOS 97.1%, LLR 1.75.
+- **Prior countermove bonus** (`PRIOR_BONUS_PCT`, 0 = off; on 8.1):
+  when every move fails low, the opponent's quiet move that led here gets
+  a history bonus. v1 (100, full cutoff bonus, bench 953059): flat, -1.8
+  +/- 5.5 over 2,298 games, killed near H0 (`FAILED_EXPERIMENTS.md`). v2
+  (50, none when the move was the parent's first, double after
+  `PRIOR_LATE_MOVE` 6 others; bench 1191846): SPRT [0, 5] vs 8.1 at
+  40+0.4, killed by the owner at 602 games: +57 -60 =485, -1.7 +/- 10.8,
+  LLR -0.68 (`~/matches/prior2-81.log`). Both off (`PRIOR_BONUS_PCT` 0,
+  bench 1207041 = 8.1).
+- **Quiescence stand-pat softening** (`QS_STANDPAT_SOFT` 1, 0 = off; on
+  8.3, commit `9f8d210`, bench 990463 -> 1003661): a quiescence stand pat
+  at or above beta (not a mate score) returns (eval + beta) / 2, as
+  Stockfish. **H1 accepted**: SPRT [0, 5] vs 8.3 at 40+0.4, 4 at a time,
+  1,982 games, +175 -135 =1672, **+7.0 +/- 5.4**, LOS 99.4%, LLR 2.96,
+  pentanomial [1, 99, 753, 135, 3] (`~/matches/qssoft-83-run2.log`). A
+  first run, lost to a container replacement, stood at 3,020 games,
+  +238 -214 =2568, +2.8 +/- 4.4, LOS 89.3%; both together 4,900 games,
+  +403 -347 =4150, about +4.0 +/- 3.8. On in the branch: candidate for
+  8.3.1 (owner's call).
+- **Table-cutoff history** (`TT_CUT_BONUS_PCT`, 0 = off; on 8.3): a
+  quiet hash move that cuts off from the table gets the cutoff bonus.
+  SPRT [0, 5] vs 8.3 at 40+0.4, killed by the owner at 1,340 games: +105
+  -107 =1128, -0.5 +/- 6.6, LLR -1.31 (`~/matches/ttcut-83.log`). Off
+  (bench 990463 = 8.3).
+- **Net-accuracy margin scale** (`NET_MARGIN_PCT`, 100 = off; on 8.3):
+  reverse futility and futility margins x0.83, because 8.3's net has
+  about 20% less shallow eval error than 7.3's. SPRT [0, 5] vs 8.3 at
+  40+0.4, killed by the owner at 2,400 games: +190 -189 =2021, +0.1 +/-
+  4.9, LLR -1.84 (`~/matches/netmargin-83.log`). Off (bench 990463 = 8.3).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
