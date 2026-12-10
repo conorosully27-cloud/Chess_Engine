@@ -5,6 +5,23 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.3.1: quiescence stand-pat softening
+
+8.3 plus one search change (`QS_STANDPAT_SOFT` 1 in `src/search.cpp`):
+when quiescence search stands pat at or above beta (outside mate
+scores), it returns the average of the corrected static evaluation and
+beta instead of the evaluation itself, as Stockfish does. A stand pat
+far above beta is an estimate, not a proven margin. (Fail-high softening
+in the main search was flat on 7.0; quiescence was never tried.) Same
+network as 8.3. Bench **1003661** (8.3: 990463).
+
+**Against 8.3** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): **H1 after
+1,982 games**, +175 -135 =1672, **+7.0 +/- 5.4**, LOS 99.4%, LLR 2.96,
+pentanomial [1, 99, 753, 135, 3]. An earlier run of the same build, cut
+short at 3,020 games when the container was replaced, stood at +238 -214
+=2568, +2.8 +/- 4.4, LOS 89.3%; both together: 4,900 games, +403 -347
+=4150, about **+4.0 +/- 3.8**.
+
 ## 8.3: the same run, finished (epoch 10)
 
 8.2's code with run v17-1536-warm's **final net (epoch 10)** instead of

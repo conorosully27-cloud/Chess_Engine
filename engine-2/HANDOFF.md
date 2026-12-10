@@ -186,11 +186,19 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
+**Current best: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
+quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
+`src/search.cpp`: a stand pat at or above beta returns (eval + beta) /
+2). **+7.0 +/- 5.4 over 8.3 at 40+0.4, H1 after 1,982 games** (LOS
+99.4%); with an earlier cut-short run, about +4 over 4,900 games. Same
+network as 8.3. Bench **1003661**. Baseline for SPRTs: build it, copy to
+`~/matches/engine2-8.3.1`.
+
+**Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
 v17-1536-warm's final net (epoch 10, `nets/engine-8.3.nnue`, x1.021 to
 7.3's scale). **+15.0 +/- 9.0 over 8.2 at 8+0.08, H1 after 1,186 games** (LOS 99.94%;
 released by the owner at 1,080 games while the SPRT ran). Bench **990463**.
-Baseline for SPRTs: build it, copy to `~/matches/engine2-8.3`.
+Baseline for SPRTs then: `~/matches/engine2-8.3`.
 
 **Before 8.3: ChessMcEngineFace 8.2** (Dec 5) = 8.1's code with a
 1,536-unit network (`nets/engine-8.2.nnue`, `NNUE_HIDDEN` 1536 by
