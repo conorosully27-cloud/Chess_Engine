@@ -191,7 +191,9 @@ quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
 `src/search.cpp`: a stand pat at or above beta returns (eval + beta) /
 2). **+7.0 +/- 5.4 over 8.3 at 40+0.4, H1 after 1,982 games** (LOS
 99.4%); with an earlier cut-short run, about +4 over 4,900 games. Same
-network as 8.3. Bench **1003661**. Baseline for SPRTs: build it, copy to
+network as 8.3. At 8+0.08 it was also ahead: +10.9 +/- 12.0 over 800
+games (+112 -87 =601, LOS 96.2%, LLR 1.09), stopped by the owner as
+enough evidence (`~/matches/831-vs-83-8s.log`). Bench **1003661**. Baseline for SPRTs: build it, copy to
 `~/matches/engine2-8.3.1`.
 
 **Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run

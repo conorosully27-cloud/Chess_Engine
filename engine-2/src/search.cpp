@@ -305,6 +305,9 @@ TUNE_PARAM(QS_TT, 1, 0, 1);
 // over 1,982 games at 40+0.4 (with an earlier, cut-short run, about +4
 // over 4,900). 0 = off.
 TUNE_PARAM(QS_STANDPAT_SOFT, 1, 0, 1);
+// Quiescence capture fail-high softening: a capture that beats beta returns
+// (score + beta) / 2, as the stand-pat already does (8.3.1). 0 = off.
+TUNE_PARAM(QS_FH_SOFT, 1, 0, 1);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
@@ -1072,6 +1075,8 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
     }
   }
   if (in_check && legal == 0) return -MATE + ply;
+  if (QS_FH_SOFT && best_score >= beta && !is_mate_score(best_score) && !is_mate_score(beta))
+    best_score = (best_score + beta) / 2;
   // Stored only over an empty slot or another quiescence result: a main
   // search entry is worth more than this one.
   if (tte && (tte->bound == BOUND_NONE || tte->depth <= 0)) {
