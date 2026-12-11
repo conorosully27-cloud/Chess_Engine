@@ -134,8 +134,6 @@ TUNE_PARAM(PAWN_HIST_GRAVITY, 8000, 2000, 30000);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
-// Stale-hash IIR: see the internal iterative reduction. 0: off.
-TUNE_PARAM(IIR_STALE, 5, 0, 12);
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -611,9 +609,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
   // Internal iterative reduction: with no remembered best move the ordering
   // here is poor, so a full-depth search is mostly wasted; go a ply shallower.
-  // Also when the remembered move comes from a much shallower search
-  // (IIR_STALE plies or more): that ordering is a guess too.
-  if (ply > 0 && depth >= 4 && (!tt_move || (IIR_STALE && tt_depth + IIR_STALE <= depth))) depth--;
+  if (ply > 0 && depth >= 4 && !tt_move) depth--;
 
   int raw_eval = 0, static_eval = 0;
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
