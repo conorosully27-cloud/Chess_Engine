@@ -110,7 +110,13 @@ Move MovePicker::next() {
       [[fallthrough]];
     case GEN_QUIETS:
       generate<QUIETS>(pos_, quiets_);
-      if (!skip_quiets_) score_moves(pos_, quiets_, quiet_scores_, Move(), killer1_, killer2_, history_, cont1_, cont2_, pawn_, cont4_);
+      if (!skip_quiets_) {
+        score_moves(pos_, quiets_, quiet_scores_, Move(), killer1_, killer2_, history_, cont1_, cont2_, pawn_, cont4_);
+        if (threat_sq_ != NO_SQUARE)
+          for (int i = 0; i < quiets_.count; i++)
+            if (quiets_.moves[i].from() == threat_sq_ && quiet_scores_[i] < KILLER2_SCORE)
+              quiet_scores_[i] = std::min(quiet_scores_[i] + threat_bonus_, KILLER2_SCORE - 1);
+      }
       stage_ = QUIET_MOVES;
       [[fallthrough]];
     case QUIET_MOVES:

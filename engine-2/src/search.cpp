@@ -134,6 +134,10 @@ TUNE_PARAM(PAWN_HIST_GRAVITY, 8000, 2000, 30000);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
+// Threat evasion ordering: when the null move showed that the opponent
+// threatens to capture one of our pieces, that piece's quiet moves get
+// this much added to their ordering score (history units). 0: off.
+TUNE_PARAM(THREAT_ORDER, 8000, 0, 30000);
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -713,6 +717,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
                     pawn_row, cont4);
+  if (THREAT_ORDER && threat_sq != NO_SQUARE) picker.set_threat(threat_sq, THREAT_ORDER);
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;

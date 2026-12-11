@@ -84,6 +84,12 @@ class MovePicker {
   // The search will prune every remaining quiet move that doesn't give
   // check: hand them out as generated, without scoring or sorting them.
   void skip_quiets() { skip_quiets_ = true; }
+  // Quiet moves of the piece on sq (the one the opponent threatens) get
+  // bonus added to their ordering score.
+  void set_threat(Square sq, int bonus) {
+    threat_sq_ = sq;
+    threat_bonus_ = bonus;
+  }
 
  private:
   enum Stage { HASH_MOVE, GEN_CAPTURES, GOOD_CAPTURES, KILLERS, GEN_QUIETS, QUIET_MOVES, BAD_CAPTURES, DONE };
@@ -102,6 +108,8 @@ class MovePicker {
   int next_killer_ = 0;
   bool killers_first_ = false;  // the killers were tried before the quiet moves
   bool skip_quiets_ = false;
+  Square threat_sq_ = NO_SQUARE;
+  int threat_bonus_ = 0;
 };
 
 }  // namespace chess
