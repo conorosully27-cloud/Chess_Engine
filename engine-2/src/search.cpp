@@ -312,6 +312,10 @@ TUNE_PARAM(TM_OPEN_PCT, 100, 100, 150);
 // QS_TT: quiescence probes the table and stores its results at depth 0.
 // On since 6.4 (+3 +/- 9 alone on 6.3).
 TUNE_PARAM(QS_TT, 1, 0, 1);
+// QS_TT_MOVE: quiescence stores the capture that raised alpha in the table
+// (it stored none) and tries the table's move first when it is a capture
+// or promotion (or any move in check). 0 = off (8.3.1).
+TUNE_PARAM(QS_TT_MOVE, 0, 0, 1);
 
 // Quiescence stand-pat softening: when the corrected static evaluation
 // alone beats beta (outside a mate score), return the average of it and
@@ -1086,9 +1090,11 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   TTEntry* tte = nullptr;
   std::uint32_t check = 0;
   const int alpha_at_start = alpha;
+  Move tt_move;
   if (QS_TT) {
     tte = &tt_.entry(pos.key());
     check = TranspositionTable::check(pos.key());
+    if (QS_TT_MOVE && tte->key == check && tte->bound != BOUND_NONE) tt_move = Move::from_raw(tte->move);
     if (beta - alpha == 1 && tte->bound != BOUND_NONE && tte->key == check) {
       const int score = from_tt(tte->score, ply);
       if (tte->bound == BOUND_EXACT || (tte->bound == BOUND_LOWER && score >= beta) ||
@@ -1116,6 +1122,10 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
     score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_, nullptr, nullptr, nullptr,
                 nullptr, enemy_attacks(pos));
   else score_tactical(pos, moves, scores, &capt_history_);
+  if (tt_move)
+    for (int i = 0; i < moves.count; i++)
+      if (moves.moves[i] == tt_move) scores[i] = TT_MOVE_SCORE;
+  Move best_move;
 
   int legal = 0;
   for (int i = 0; i < moves.count; i++) {
@@ -1140,6 +1150,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       best_score = score;
       if (score > alpha) {
         alpha = score;
+        best_move = move;
         update_pv(ply, move);
         if (score >= beta) break;
       }
@@ -1149,7 +1160,8 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   // Stored only over an empty slot or another quiescence result: a main
   // search entry is worth more than this one.
   if (tte && (tte->bound == BOUND_NONE || tte->depth <= 0)) {
-    if (tte->key != check) tte->move = 0;
+    if (QS_TT_MOVE && best_move) tte->move = best_move.raw();
+    else if (tte->key != check) tte->move = 0;
     tte->key = check;
     tte->score = std::int16_t(to_tt(best_score, ply));
     tte->depth = 0;
