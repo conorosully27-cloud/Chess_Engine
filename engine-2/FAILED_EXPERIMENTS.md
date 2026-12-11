@@ -11,6 +11,73 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Table-cutoff history, on 8.3 (Dec 2026)
+
+**Change** (`TT_CUT_BONUS_PCT` 100, commit `54742b6`; from Stockfish):
+when the table's lower bound cuts off a non-PV node and its move is
+quiet, that move gets the usual cutoff bonus in its main history and both
+continuation entries, as if searched. Bench 990463 -> 1078479.
+
+**Result:** SPRT [0, 5] against 8.3 at 40+0.4, 4 at a time, killed by
+the owner at 1,340 games: +105 -107 =1128, **Elo -0.5 +/- 6.6**, LOS
+43.9%, LLR -1.31. Pentanomial [1, 82, 506, 80, 1]
+(`~/matches/ttcut-83.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** flat. A table cutoff mostly repeats a cutoff the move
+was already rewarded for when it was searched, so the extra bonus
+double-counts. Off (`TT_CUT_BONUS_PCT` 0, bench 990463 = 8.3).
+
+## Net-accuracy margin scale, on 8.3 (Dec 2026)
+
+**Change** (`NET_MARGIN_PCT` 83, commit `cda2fc0`): reverse futility and
+futility margins x0.83 (72 -> 59 and 94 -> 78 per ply). Measured over
+bench, 8.3's 1,536-unit net misses the search result by about 20% less
+than 7.3's 1,024-unit net (80 against 100 cp after correction at depth
+1-3; 52 against 63 at depth 4-7), so margins tuned on the older net
+looked too wide. Bench 990463 -> 1049848.
+
+**Result:** SPRT [0, 5] against 8.3 at 40+0.4, 4 at a time, killed by
+the owner at 2,400 games: +190 -189 =2021, **Elo +0.1 +/- 4.9**, LOS
+52.3%, LLR -1.84. Pentanomial [2, 142, 912, 141, 3]
+(`~/matches/netmargin-83.log`). It started at -20 over the first 278
+games, which was noise.
+
+**Prior:** 5/10.
+
+**Commentary:** exactly flat. The average error is smaller, but the
+margins guard the tail of the error distribution, not its mean, and the
+correction history already narrows it per position. Off
+(`NET_MARGIN_PCT` 100, bench 990463 = 8.3).
+
+## Prior countermove bonus, on 8.1 (Dec 2026)
+
+**Change:** when every move at a node fails low, the opponent's quiet
+move that led there gets the usual cutoff bonus for the depth in its main
+history and both continuation entries from the parent's view
+(`PRIOR_BONUS_PCT` 100, commit `6652a52`). Bench 1207041 -> 953059
+(-21%).
+
+**Result:** SPRT [0, 5] against 8.1 at 40+0.4, 4 at a time, killed by
+the owner at 2,298 games (LLR -2.75, near H0): +204 -216 =1878, Elo -1.8
++/- 5.5, LOS 25.8%. Pentanomial [2, 165, 830, 147, 5].
+
+**Prior:** 5/10.
+
+**Commentary:** flat. Most fail-low nodes follow the parent's first move
+(the hash move, which already orders first), so the full bonus mostly
+inflated scores that needed no help and made history pruning and
+reductions bite harder (-21% nodes).
+
+**v2** (`PRIOR_BONUS_PCT` 50, `PRIOR_LATE_MOVE` 6, commit `a9f04d8`): no
+bonus when the move was the parent's first, double after 6 others; bench
+1191846 (-1.3%). SPRT [0, 5] against 8.1 at 40+0.4, killed by the owner
+at 602 games: +57 -60 =485, Elo -1.7 +/- 10.8, LLR -0.68, LOS 37.7%.
+Both versions now off (`PRIOR_BONUS_PCT` 0, bench 1207041 = 8.1). With
+eval-change history in 8.1 already rewarding the opponent's good quiet
+moves, a second signal about the same moves seems to add nothing.
+
 ## Bumper build of three flat ideas, on 8.0 (Dec 2026)
 
 **Change:** `CONT_PLY4` 1 + `PAWN_HIST` 1 (ordering only) +

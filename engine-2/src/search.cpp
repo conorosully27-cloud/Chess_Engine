@@ -30,6 +30,14 @@ TUNE_PARAM(FUT_DEPTH, 6, 1, 8);
 TUNE_PARAM(FUT_BASE, -3, -100, 300);
 TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
 
+// Net-accuracy margin scale (percent) on RFP_MARGIN and FUT_MARGIN, which
+// were tuned on the 1,024-unit 7.3 net. Over bench the 8.3 net's static
+// eval misses the depth 1-3 search result by 80 cp after correction
+// against 100 for 7.3's (52 against 63 at depth 4-7): about 20% less
+// error, so these margins can be about 17% tighter. 100 = off. 83 was
+// flat on 8.3 (+0.1 over 2,400 games at 40+0.4), off.
+TUNE_PARAM(NET_MARGIN_PCT, 100, 50, 150);
+
 // Late move pruning: at depth <= LMP_DEPTH, after LMP_BASE + depth^2 *
 // LMP_SCALE / 100 quiet moves have been tried, the remaining ones are
 // skipped (4, 7, 12 at depths 1-3).
@@ -106,6 +114,13 @@ TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
 TUNE_PARAM(HIST_BONUS_MUL, 323, 50, 600);
 TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
 TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
+
+// Table-cutoff history: when the table's lower bound cuts off a non-PV
+// node and its move is quiet, that move gets TT_CUT_BONUS_PCT percent of
+// the usual cutoff bonus in its main and continuation histories, as if
+// it had been searched and cut off (Stockfish does the same). 0 = off.
+// 100 was flat on 8.3 (-0.5 over 1,340 games at 40+0.4), off.
+TUNE_PARAM(TT_CUT_BONUS_PCT, 0, 0, 300);
 TUNE_PARAM(HIST_GRAVITY, 12573, 4000, 30000);
 TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
 // Continuation history four plies back (our own previous move): read in
@@ -121,6 +136,15 @@ TUNE_PARAM(CONT_PLY4, 0, 0, 1);
 TUNE_PARAM(EVAL_HIST_MUL, 100, 0, 300);
 TUNE_PARAM(EVAL_HIST_MAX, 1800, 200, 4000);
 TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
+// Prior countermove bonus: when every move here fails low, the opponent's
+// quiet move that led here was strong; its main history entry and its
+// continuation entries (from the parent's view) get PRIOR_BONUS_PCT percent
+// of the usual cutoff bonus for this depth. 0 = off (8.1). 100 alone: flat
+// (-1.8 over 2,298 games, 21% fewer nodes). v2 rewards only surprises: none
+// when the move was the parent's first (already ordered first), double when
+// it came after PRIOR_LATE_MOVE others (ordering had it wrong).
+TUNE_PARAM(PRIOR_BONUS_PCT, 0, 0, 300);  // v2 at 50: -1.7 over 602 games, off
+TUNE_PARAM(PRIOR_LATE_MOVE, 6, 1, 30);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
@@ -272,6 +296,15 @@ TUNE_PARAM(TM_OPEN_PCT, 100, 100, 150);
 // QS_TT: quiescence probes the table and stores its results at depth 0.
 // On since 6.4 (+3 +/- 9 alone on 6.3).
 TUNE_PARAM(QS_TT, 1, 0, 1);
+
+// Quiescence stand-pat softening: when the corrected static evaluation
+// alone beats beta (outside a mate score), return the average of it and
+// beta instead, as Stockfish does: a stand pat far above beta is an
+// estimate, not a proven margin. The main search's version (fail-high
+// softening, 7.0) was flat; this one passed on 8.3: H1, +7.0 +/- 5.4
+// over 1,982 games at 40+0.4 (with an earlier, cut-short run, about +4
+// over 4,900). 0 = off.
+TUNE_PARAM(QS_STANDPAT_SOFT, 1, 0, 1);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
@@ -583,8 +616,23 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (!pv_node && !excluding && tte.depth >= depth) {
       const int score = tt_score;
       if (tte.bound == BOUND_EXACT || (tte.bound == BOUND_LOWER && score >= beta) ||
-          (tte.bound == BOUND_UPPER && score <= alpha))
+          (tte.bound == BOUND_UPPER && score <= alpha)) {
+        if (TT_CUT_BONUS_PCT && score >= beta && tt_move && !tt_move.is_capture() && !tt_move.is_promotion()) {
+          const Piece pc = pos.piece_on(tt_move.from());
+          if (pc != NO_PIECE && color_of(pc) == pos.side_to_move()) {
+            const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * TT_CUT_BONUS_PCT / 100;
+            if (amount > 0) {
+              const int index = pc * 64 + tt_move.to();
+              int& h = history_[pc][tt_move.to()];
+              h += amount - h * amount / HIST_GRAVITY;
+              for (int back = 1; back <= 2; back++)
+                if (std::int16_t* row = cont_row(ply, back))
+                  row[index] = std::int16_t(row[index] + amount - row[index] * amount / CONT_HIST_GRAVITY);
+            }
+          }
+        }
         return score;
+      }
     }
   }
   // Tablebases: an exact result for this position. Off the root, only right
@@ -635,7 +683,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (!pv_node && !excluding && !is_mate_score(beta)) {
       // Reverse futility: so far ahead that a shallow search won't change it
       // (a little sooner when the position is getting better).
-      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta) return eval;
+      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta) return eval;
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
       if (!after_null && depth >= 3 && eval >= beta && has_pieces(pos)) {
@@ -694,7 +742,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   }
 
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
-  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * depth) <= alpha;
+  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth) <= alpha;
   const bool prune_late = !pv_node && !in_check && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
   const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
@@ -784,6 +832,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     double_exts_[ply + 1] = double_exts_[ply] + (extension == 2);
 
     ply_move_[ply] = piece * 64 + move.to();
+    move_number_[ply] = legal;
     const std::uint64_t nodes_before = nodes_;
     pos.make_move(move);
     if (new_depth > 0 || QS_TT) tt_.prefetch(pos.key());  // the child probes the table (quiescence only with QS_TT)
@@ -904,6 +953,21 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (legal == 0) return excluding ? alpha : in_check ? -MATE + ply : 0;
 
   const Bound bound = best_score >= beta ? BOUND_LOWER : best_score > alpha_at_start ? BOUND_EXACT : BOUND_UPPER;
+  if (PRIOR_BONUS_PCT && bound == BOUND_UPPER && !excluding && ply >= 1 && ply_move_[ply - 1] >= 0) {
+    const Move prev = pos.last_move();
+    if (prev && !prev.is_capture() && !prev.is_promotion()) {
+      const int surprise = move_number_[ply - 1] <= 1 ? 0 : move_number_[ply - 1] > PRIOR_LATE_MOVE ? 2 : 1;
+      const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * PRIOR_BONUS_PCT * surprise / 100;
+      if (amount > 0) {
+        const int index = ply_move_[ply - 1];
+        int& h = history_[index / 64][index % 64];
+        h += amount - h * amount / HIST_GRAVITY;
+        for (int back = 1; back <= 2; back++)
+          if (std::int16_t* row = cont_row(ply - 1, back))
+            row[index] = std::int16_t(row[index] + amount - row[index] * amount / CONT_HIST_GRAVITY);
+      }
+    }
+  }
   // Correction history learns from quiet results that say something about
   // the evaluation: not a lower bound below it or an upper bound above it.
   if (!in_check && !excluding && !best_move.is_capture() && !best_move.is_promotion() && !is_mate_score(best_score) &&
@@ -968,7 +1032,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   } else {
     raw_eval = evaluate_lazy(pos, alpha, beta);
     best_score = raw_eval + corr_entries(pos, ply).total() / CORR_GRAIN;
-    if (best_score >= beta) return best_score;
+    if (best_score >= beta) return QS_STANDPAT_SOFT && !is_mate_score(beta) && !is_mate_score(best_score) ? (best_score + beta) / 2 : best_score;
     if (best_score > alpha) alpha = best_score;
   }
 

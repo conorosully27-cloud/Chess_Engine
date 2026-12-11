@@ -5,6 +5,23 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.3.1: quiescence stand-pat softening
+
+8.3 plus one search change (`QS_STANDPAT_SOFT` 1 in `src/search.cpp`):
+when quiescence search stands pat at or above beta (outside mate
+scores), it returns the average of the corrected static evaluation and
+beta instead of the evaluation itself, as Stockfish does. A stand pat
+far above beta is an estimate, not a proven margin. (Fail-high softening
+in the main search was flat on 7.0; quiescence was never tried.) Same
+network as 8.3. Bench **1003661** (8.3: 990463).
+
+**Against 8.3** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): **H1 after
+1,982 games**, +175 -135 =1672, **+7.0 +/- 5.4**, LOS 99.4%, LLR 2.96,
+pentanomial [1, 99, 753, 135, 3]. An earlier run of the same build, cut
+short at 3,020 games when the container was replaced, stood at +238 -214
+=2568, +2.8 +/- 4.4, LOS 89.3%; both together: 4,900 games, +403 -347
+=4150, about **+4.0 +/- 3.8**.
+
 ## 8.3: the same run, finished (epoch 10)
 
 8.2's code with run v17-1536-warm's **final net (epoch 10)** instead of
@@ -61,7 +78,10 @@ tried earlier elsewhere. Same network (`nets/engine-7.3.nnue`). Bench
 **Against 8.0** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): released by
 the owner before the SPRT finished, at **3,300 games**, +323 -286 =2691,
 **+3.9 +/- 4.7**, LOS 95.0%, LLR 1.24 (42%), pentanomial [6, 211, 1180,
-246, 7] (`~/matches/evalhist-80.log`). It led for the whole run (peak
+246, 7] (`~/matches/evalhist-80.log`). Continued after release for
+confidence and stopped by the owner at **3,618 games**: +358 -313 =2947,
+**+4.3 +/- 4.5**, LOS 97.1%, LLR 1.75 (60%), pentanomial [6, 233, 1289,
+272, 9] (peak LLR 2.06, LOS 97.9% at 3,584). It led for the whole run (peak
 +7.5, LOS 98.3%, LLR 2.02 at 1,580 games), unlike the flat changes before
 it, whose early leads faded by 1,000 games. Comparable to 7.1's release
 (+6 +/- 6, LOS 96.5%, LLR 1.60 at 40+0.4).
