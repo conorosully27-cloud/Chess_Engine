@@ -134,11 +134,6 @@ TUNE_PARAM(PAWN_HIST_GRAVITY, 8000, 2000, 30000);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
-// Futility spares proven moves: a quiet move whose history (main plus the
-// two continuation rows) is at least FUT_HIST_KEEP is searched even in a
-// futile node. Quiet moves come in history order, so the first one below
-// it ends them all, as before. 0: off.
-TUNE_PARAM(FUT_HIST_KEEP, 12000, 0, 40000);
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -741,12 +736,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // Once one quiet move is pruned by these two rules, every later one is
       // too unless it gives check: the picker stops sorting them.
       if (futile && quiet && !gives_check()) {
-        const int index = piece * 64 + move.to();
-        const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0);
-        if (!FUT_HIST_KEEP || history < FUT_HIST_KEEP || move == killer1 || move == killer2) {
-          picker.skip_quiets();
-          continue;
-        }
+        picker.skip_quiets();
+        continue;
       }
       // Late move pruning: moves ordered this late almost never matter here.
       if (prune_late && quiet && !gives_check() && ++quiets_tried > lmp_quiets) {
