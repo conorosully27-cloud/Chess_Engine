@@ -97,6 +97,10 @@ TUNE_PARAM(NULL_DEEP_START, 7, 6, 30);
 TUNE_PARAM(NULL_DEEP_DIV, 3, 1, 12);
 TUNE_PARAM(NULL_EVAL_DIV, 65, 0, 1000);
 TUNE_PARAM(NULL_EVAL_MAX, 3, 0, 6);
+// Null-move table guard: no null move when the table holds an upper bound
+// below beta for this position (a search already found nothing reaching
+// beta here, so passing is unlikely to). 0 = off (8.3.1).
+TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);
 // Threat-aware reductions: when the null move fails, the reply that refuted
 // it is the opponent's threat. If it captures one of our pieces, moves of
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
@@ -313,6 +317,12 @@ TUNE_PARAM(QS_STANDPAT_SOFT, 1, 0, 1);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
+// ASP_FH_REDUCE: each fail high of an aspiration window re-searches a ply
+// shallower (down to depth - 3), as Stockfish does: a fail high usually
+// means a better move was found, which a shallower search confirms faster.
+// A fail low resets it and also pulls beta to the middle of the old window.
+// 0 = off (8.3.1).
+TUNE_PARAM(ASP_FH_REDUCE, 0, 0, 1);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -528,19 +538,26 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
       // Aspiration window: expect a score near the last one, widen if wrong.
       int delta = ASP_DELTA;
       int alpha = previous - delta, beta = previous + delta;
+      int fail_highs = 0;
       for (;;) {
-        score = negamax(depth, alpha, beta, 0, false, false);
+        root_depth_ = std::max(1, depth - fail_highs);
+        score = negamax(root_depth_, alpha, beta, 0, false, false);
         if (stopped_) break;
         if (score <= alpha) {
+          beta = ASP_FH_REDUCE ? (alpha + beta) / 2 : beta;
           alpha = std::max(-INF, alpha - delta);
+          fail_highs = 0;
           root_prev_searched_ = false;  // the re-search must reach the old best move again
-        } else if (score >= beta) beta = std::min(INF, beta + delta);
-        else break;
+        } else if (score >= beta) {
+          beta = std::min(INF, beta + delta);
+          if (ASP_FH_REDUCE) fail_highs = std::min(fail_highs + 1, 3);
+        } else break;
         delta *= 2;
       }
     } else {
       score = negamax(depth, -INF, INF, 0, false, false);
     }
+    root_depth_ = depth;
     if (stopped_) {
       // An unfinished depth can't be trusted, except for a move that beat
       // the previous depth's best move after that one was searched.
@@ -707,7 +724,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta) return eval;
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
-      if (!after_null && depth >= 3 && eval >= beta && has_pieces(pos)) {
+      if (!after_null && depth >= 3 && eval >= beta && has_pieces(pos) &&
+          !(NULL_TT_GUARD && tt_bound == BOUND_UPPER && tt_score < beta)) {
         const int reduction = (depth >= 7 ? 3 : 2) + (depth >= NULL_DEEP_START ? 1 + (depth - NULL_DEEP_START) / NULL_DEEP_DIV : 0) +
                               (NULL_EVAL_DIV > 0 ? std::min((eval - beta) / std::max(int(NULL_EVAL_DIV), 1), int(NULL_EVAL_MAX)) : 0);
         ply_move_[ply] = -1;
