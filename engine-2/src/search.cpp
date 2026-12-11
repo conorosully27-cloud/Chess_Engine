@@ -330,6 +330,11 @@ TUNE_PARAM(ASP_DELTA, 16, 5, 100);
 // A fail low resets it and also pulls beta to the middle of the old window.
 // 0 = off (8.3.1).
 TUNE_PARAM(ASP_FH_REDUCE, 0, 0, 1);
+// ASP_TREND_PCT (new): the aspiration window is centred not on the last
+// depth's score but ahead of it along the trend of the last two depths, by
+// this percentage of the change between them, at most the window's
+// half-width: a score that keeps rising usually rises again. 0 = off.
+TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -544,6 +549,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
 
   const int max_depth = limits.depth > 0 ? std::min(limits.depth, MAX_PLY - 1) : MAX_PLY - 1;
   int previous = 0;
+  int before_previous = 0;
   int stable_depths = 0;  // depths the best move has stayed the same
   for (int depth = 1; depth <= max_depth; depth++) {
     root_depth_ = depth;
@@ -553,7 +559,8 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     if (depth >= 5 && !is_mate_score(previous)) {
       // Aspiration window: expect a score near the last one, widen if wrong.
       int delta = ASP_DELTA;
-      int alpha = previous - delta, beta = previous + delta;
+      const int centre = previous + std::clamp((previous - before_previous) * int(ASP_TREND_PCT) / 100, -delta, delta);
+      int alpha = centre - delta, beta = centre + delta;
       int fail_highs = 0;
       for (;;) {
         root_depth_ = std::max(1, depth - fail_highs);
@@ -589,6 +596,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     can_stop_ = true;
 
     const int drop = depth > 1 ? previous - score : 0;
+    before_previous = depth > 1 ? previous : score;
     previous = score;
     const Move last_best = result.best;
     if (pv_length_[0] > 0) {
