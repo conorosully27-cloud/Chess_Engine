@@ -23,6 +23,10 @@ namespace {
 // evaluation beats beta by RFP_MARGIN per ply.
 TUNE_PARAM(RFP_DEPTH, 4, 1, 12);
 TUNE_PARAM(RFP_MARGIN, 72, 20, 250);
+// Reverse futility softening: return (eval + beta) / 2 instead of eval, as
+// 8.3.1 does for the quiescence stand pat (both cut on the net's guess
+// alone). 0 = off.
+TUNE_PARAM(RFP_SOFT, 1, 0, 1);
 
 // Futility: at depth <= FUT_DEPTH, skip quiet moves when the static
 // evaluation plus FUT_BASE + FUT_MARGIN per ply can't reach alpha.
@@ -686,7 +690,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (!pv_node && !excluding && !is_mate_score(beta)) {
       // Reverse futility: so far ahead that a shallow search won't change it
       // (a little sooner when the position is getting better).
-      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta) return eval;
+      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta)
+        return RFP_SOFT && !is_mate_score(eval) ? (eval + beta) / 2 : eval;
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
       if (!after_null && depth >= 3 && eval >= beta && has_pieces(pos)) {
