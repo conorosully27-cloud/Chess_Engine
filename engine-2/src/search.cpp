@@ -134,6 +134,11 @@ TUNE_PARAM(PAWN_HIST_GRAVITY, 8000, 2000, 30000);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
+// Mate threat: when passing gets us mated, the position is sharp. No
+// futility or late move pruning here, and quiet moves reduce MATE_THREAT_LMR
+// plies less. 0: off.
+TUNE_PARAM(MATE_THREAT, 1, 0, 1);
+TUNE_PARAM(MATE_THREAT_LMR, 1, 0, 3);
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -613,6 +618,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
   int raw_eval = 0, static_eval = 0;
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
+  bool mate_threat = false;  // passing gets us mated
   if (!in_check) {
     // The table keeps the static evaluation: reuse it rather than evaluate again.
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
@@ -647,6 +653,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         pos.unmake_null_move();
         if (stopped_) return 0;
         if (score >= beta) return is_mate_score(score) ? beta : score;
+        if (MATE_THREAT && score <= -MATE + MAX_PLY) mate_threat = true;
         // The child's PV starts with its refutation of the pass: the threat.
         if (pv_length_[ply + 1] > ply + 1) {
           const Move threat = pv_table_[ply + 1][ply + 1];
@@ -694,8 +701,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   }
 
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
-  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * depth) <= alpha;
-  const bool prune_late = !pv_node && !in_check && depth <= LMP_DEPTH;
+  const bool futile = !pv_node && !in_check && !mate_threat && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * depth) <= alpha;
+  const bool prune_late = !pv_node && !in_check && !mate_threat && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
   const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
   const bool see_prune = !pv_node && !in_check && depth <= SEE_PRUNE_DEPTH;
@@ -804,6 +811,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
+        if (mate_threat) reduction -= MATE_THREAT_LMR;  // a sharp position: look closer
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         const int index = piece * 64 + move.to();
         const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
