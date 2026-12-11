@@ -601,6 +601,11 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   about 20% less shallow eval error than 7.3's. SPRT [0, 5] vs 8.3 at
   40+0.4, killed by the owner at 2,400 games: +190 -189 =2021, +0.1 +/-
   4.9, LLR -1.84 (`~/matches/netmargin-83.log`). Off (bench 990463 = 8.3).
+- **Quiescence capture fail-high softening** (`QS_FH_SOFT`, 0 = off; on
+  8.3.1, bench 1003661 -> 915524): a capture at or above beta in
+  quiescence returns (score + beta) / 2. SPRT [0, 5] vs 8.3.1 at
+  40+0.4, killed by the owner at 4,420 games: +362 -355 =3703, +0.5 +/-
+  3.8, LLR -2.61 (`~/matches/qsfh-831.log`). Off (bench 1003661 = 8.3.1).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.

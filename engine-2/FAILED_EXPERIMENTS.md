@@ -11,6 +11,29 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Quiescence capture fail-high softening, on 8.3.1 (Dec 2026)
+
+**Change** (`QS_FH_SOFT` 1, commit `7ea6594`; as Stockfish): the
+sister of 8.3.1's stand-pat softening. When a capture in quiescence
+ends at or above beta (no mate scores), the node returns (score + beta)
+/ 2, and that is also what the table stores. Bench 1003661 -> 915524
+(9% fewer nodes).
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, killed by
+the owner at 4,420 games with LLR -2.61 (89% of the way to H0): +362
+-355 =3703, **Elo +0.5 +/- 3.8**, LOS 61.2%. Pentanomial [4, 279, 1639,
+282, 6] (`~/matches/qsfh-831.log`). It led by +4 at 258 games, was -3 at
+540 and then sat between 0 and +2 for 3,000+ games.
+
+**Prior:** 4/10.
+
+**Commentary:** flat. A capture's score is real search evidence, not
+the net's stand-pat guess, so halving its overshoot throws away
+information. Whatever overshoot problem existed in quiescence, the
+stand pat was where it lived. Like main-search fail-high softening on
+7.0, the node saving did not turn into strength. Off (`QS_FH_SOFT` 0,
+bench 1003661 = 8.3.1).
+
 ## Table-cutoff history, on 8.3 (Dec 2026)
 
 **Change** (`TT_CUT_BONUS_PCT` 100, commit `54742b6`; from Stockfish):

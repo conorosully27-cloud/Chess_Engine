@@ -307,7 +307,7 @@ TUNE_PARAM(QS_TT, 1, 0, 1);
 TUNE_PARAM(QS_STANDPAT_SOFT, 1, 0, 1);
 // Quiescence capture fail-high softening: a capture that beats beta returns
 // (score + beta) / 2, as the stand-pat already does (8.3.1). 0 = off.
-TUNE_PARAM(QS_FH_SOFT, 1, 0, 1);
+TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
