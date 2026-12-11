@@ -121,6 +121,11 @@ TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
 // it had been searched and cut off (Stockfish does the same). 0 = off.
 // 100 was flat on 8.3 (-0.5 over 1,340 games at 40+0.4), off.
 TUNE_PARAM(TT_CUT_BONUS_PCT, 0, 0, 300);
+// Threat history: the main history is kept in four tables by whether the
+// move's start and target squares are attacked by the opponent
+// (src/movepick.h: hist_bucket), as Ethereal and Berserk do. 0 = off (one
+// table, 8.3.1).
+TUNE_PARAM(THREAT_HIST, 1, 0, 1);
 TUNE_PARAM(HIST_GRAVITY, 12573, 4000, 30000);
 TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
 // Continuation history four plies back (our own previous move): read in
@@ -353,6 +358,21 @@ bool tb_applies(const Position& pos) {
 }
 
 // Does the side to move have anything besides pawns and its king?
+// Every square the side not to move attacks (for threat history), or 0
+// when threat history is off.
+Bitboard enemy_attacks(const Position& pos) {
+  if (!THREAT_HIST) return 0;
+  const Color them = ~pos.side_to_move();
+  const Bitboard occ = pos.pieces();
+  const Bitboard pawns = pos.pieces(them, PAWN);
+  Bitboard att = them == WHITE ? shift<9>(pawns) | shift<7>(pawns) : shift<-7>(pawns) | shift<-9>(pawns);
+  for (Bitboard b = pos.pieces(them, KNIGHT); b;) att |= KnightAttacks[pop_lsb(b)];
+  for (Bitboard b = pos.pieces(them, BISHOP, QUEEN); b;) att |= bishop_attacks(pop_lsb(b), occ);
+  for (Bitboard b = pos.pieces(them, ROOK, QUEEN); b;) att |= rook_attacks(pop_lsb(b), occ);
+  att |= KingAttacks[lsb(pos.pieces(them, KING))];
+  return att;
+}
+
 bool has_pieces(const Position& pos) {
   const Color us = pos.side_to_move();
   return pos.pieces(us) & ~pos.pieces(us, PAWN) & ~pos.pieces(us, KING);
@@ -413,7 +433,7 @@ TimeBudget allocate_time(const SearchLimits& limits, Color us, int move_overhead
 // ------------------------------------------------------------- the search
 
 void SearchWorker::new_game() {
-  std::fill(&history_[0][0], &history_[0][0] + PIECE_NB * 64, 0);
+  std::fill(&history_[0][0][0], &history_[0][0][0] + 4 * PIECE_NB * 64, 0);
   std::fill(&capt_history_[0][0][0], &capt_history_[0][0][0] + PIECE_NB * 64 * 6, std::int16_t(0));
   std::fill(cont_history_.begin(), cont_history_.end(), std::int16_t(0));
   std::fill(pawn_history_.begin(), pawn_history_.end(), std::int16_t(0));
@@ -462,8 +482,9 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   max_nodes_ = limits.nodes;
   start_ = budget.start;
   for (auto& k : killers_) k[0] = k[1] = Move();
-  for (auto& row : history_)
-    for (int& h : row) h >>= HIST_DECAY_SHIFT;  // as Engine 1.6: an arithmetic shift, rounding down
+  for (auto& table : history_)
+    for (auto& row : table)
+      for (int& h : row) h >>= HIST_DECAY_SHIFT;  // as Engine 1.6: an arithmetic shift, rounding down
   for (std::int16_t& h : cont_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
   for (std::int16_t& h : pawn_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
   for (auto& by_piece : capt_history_)
@@ -623,7 +644,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * TT_CUT_BONUS_PCT / 100;
             if (amount > 0) {
               const int index = pc * 64 + tt_move.to();
-              int& h = history_[pc][tt_move.to()];
+              int& h = history_[hist_bucket(enemy_attacks(pos), tt_move)][pc][tt_move.to()];
               h += amount - h * amount / HIST_GRAVITY;
               for (int back = 1; back <= 2; back++)
                 if (std::int16_t* row = cont_row(ply, back))
@@ -673,7 +694,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (prev && !prev.is_capture() && !prev.is_promotion()) {
       const int sum = eval_stack_[ply - 1] + static_eval;
       const int amount = std::clamp(-EVAL_HIST_MUL * sum / 10, -int(EVAL_HIST_MAX), int(EVAL_HIST_MAX)) + EVAL_HIST_OFFSET;
-      int& h = history_[ply_move_[ply - 1] / 64][ply_move_[ply - 1] % 64];
+      int& h = history_[ply_bucket_[ply - 1]][ply_move_[ply - 1] / 64][ply_move_[ply - 1] % 64];
       h += amount - h * std::abs(amount) / HIST_GRAVITY;
     }
   }
@@ -749,6 +770,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const bool see_prune = !pv_node && !in_check && depth <= SEE_PRUNE_DEPTH;
   int quiets_tried = 0;
   int quiets_searched[MoveList::MAX_MOVES];  // piece * 64 + to of quiet moves tried
+  int quiets_bucket[MoveList::MAX_MOVES];  // ... and their threat buckets
   std::int16_t* captures_searched[MoveList::MAX_MOVES];  // capture history entries of captures tried
   int captures_count = 0;
   int quiets_count = 0;
@@ -759,8 +781,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   std::int16_t* const cont4 = CONT_PLY4 ? cont_row(ply, 4) : nullptr;
   std::int16_t* const pawn_row =
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
+  const Bitboard threats = enemy_attacks(pos);
   MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row, cont4);
+                    pawn_row, cont4, threats);
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;
@@ -770,6 +793,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (move == excluded || !pos.legal(move)) continue;
     const bool quiet = !move.is_capture() && !move.is_promotion();
     const Piece piece = pos.piece_on(move.from());
+    const int bucket = hist_bucket(threats, move);
     std::int16_t* const capt_entry = move.is_capture() ? &capt_history_[piece][move.to()][captured_type(pos, move)] : nullptr;
     legal++;
 
@@ -796,7 +820,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // positions, near the leaves, once something has been searched.
       if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH && best_score > -(TB_WIN - MAX_PLY)) {
         const int index = piece * 64 + move.to();
-        const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
+        const int history = history_[bucket][piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0);
         if (history < -HIST_PRUNE_MARGIN * depth && !gives_check()) continue;
       }
@@ -832,6 +856,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     double_exts_[ply + 1] = double_exts_[ply] + (extension == 2);
 
     ply_move_[ply] = piece * 64 + move.to();
+    ply_bucket_[ply] = bucket;
     move_number_[ply] = legal;
     const std::uint64_t nodes_before = nodes_;
     pos.make_move(move);
@@ -855,7 +880,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         const int index = piece * 64 + move.to();
-        const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
+        const int history = history_[bucket][piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
         reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
         reduction = std::clamp(reduction, 0, depth - 2);
@@ -925,7 +950,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             const auto cont_add = [&](std::int16_t* row, int index, int amount) {
               if (row) row[index] = std::int16_t(gravity(row[index], amount, CONT_HIST_GRAVITY));
             };
-            int& h = history_[piece][move.to()];
+            int& h = history_[bucket][piece][move.to()];
             h = gravity(h, bonus, HIST_GRAVITY);
             cont_add(cont1, piece * 64 + move.to(), bonus);
             cont_add(cont2, piece * 64 + move.to(), bonus);
@@ -933,7 +958,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             if (pawn_row) pawn_row[piece * 64 + move.to()] = std::int16_t(gravity(pawn_row[piece * 64 + move.to()], bonus, PAWN_HIST_GRAVITY));
             // The quiet moves tried before it failed here: count against them.
             for (int q = 0; q < quiets_count; q++) {
-              int& hq = history_[quiets_searched[q] / 64][quiets_searched[q] % 64];
+              int& hq = history_[quiets_bucket[q]][quiets_searched[q] / 64][quiets_searched[q] % 64];
               hq = gravity(hq, -bonus, HIST_GRAVITY);
               cont_add(cont1, quiets_searched[q], -bonus);
               cont_add(cont2, quiets_searched[q], -bonus);
@@ -945,7 +970,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
       }
     }
-    if (quiet) quiets_searched[quiets_count++] = piece * 64 + move.to();
+    if (quiet) {
+      quiets_bucket[quiets_count] = bucket;
+      quiets_searched[quiets_count++] = piece * 64 + move.to();
+    }
     else if (capt_entry) captures_searched[captures_count++] = capt_entry;
   }
 
@@ -960,7 +988,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * PRIOR_BONUS_PCT * surprise / 100;
       if (amount > 0) {
         const int index = ply_move_[ply - 1];
-        int& h = history_[index / 64][index % 64];
+        int& h = history_[ply_bucket_[ply - 1]][index / 64][index % 64];
         h += amount - h * amount / HIST_GRAVITY;
         for (int back = 1; back <= 2; back++)
           if (std::int16_t* row = cont_row(ply - 1, back))
@@ -1040,7 +1068,9 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   generate_pseudo_legal(pos, moves, !in_check);
   int scores[MoveList::MAX_MOVES];
   // Captures: SEE only for those reached (below); evasions: the full ordering.
-  if (in_check) score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_);
+  if (in_check)
+    score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_, nullptr, nullptr, nullptr,
+                nullptr, enemy_attacks(pos));
   else score_tactical(pos, moves, scores, &capt_history_);
 
   int legal = 0;

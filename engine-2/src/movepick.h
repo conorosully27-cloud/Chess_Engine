@@ -22,7 +22,17 @@ constexpr int HISTORY_LIMIT = 500000;
 // within +/-HISTORY_LIMIT).
 constexpr int BAD_CAPTURE_SCORE = -2000000;
 
-using HistoryTable = int[PIECE_NB][64];
+// Main history, by threat bucket (src/search.cpp: hist_bucket): whether the
+// move's start and target squares are attacked by the opponent, then piece
+// and target square. A move that escapes an attack and one that walks into
+// one are learned apart. Bucket 0 only when threat history is off.
+using HistoryTable = int[4][PIECE_NB][64];
+
+// The threat bucket of a move: 2 if its start square is attacked by the
+// opponent, plus 1 if its target square is.
+inline int hist_bucket(Bitboard threats, Move m) {
+  return int((threats >> m.from()) & 1) * 2 + int((threats >> m.to()) & 1);
+}
 
 // Continuation history: how well a quiet move (piece * 64 + to) did right
 // after a given earlier move, one row per earlier move. Kept to 16 bits to
@@ -51,7 +61,7 @@ inline PieceType captured_type(const Position& pos, Move m) {
 // move) from cont4.
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr,
-                 ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr);
+                 ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0);
 
 // Scores captures and promotions as score_moves does, but without SEE for
 // captures that aren't promotions, which is left until one is reached:
@@ -76,9 +86,9 @@ class MovePicker {
  public:
   MovePicker(const Position& pos, Move tt_move, Move killer1, Move killer2, const HistoryTable& history,
              ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr, const CaptureHistory* capt = nullptr,
-             ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr)
+             ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0)
       : pos_(pos), tt_move_(tt_move), killer1_(killer1), killer2_(killer2), history_(history), cont1_(cont1),
-        cont2_(cont2), cont4_(cont4), pawn_(pawn), capt_(capt) {}
+        cont2_(cont2), cont4_(cont4), pawn_(pawn), capt_(capt), threats_(threats) {}
 
   Move next();
   // The search will prune every remaining quiet move that doesn't give
@@ -94,6 +104,7 @@ class MovePicker {
   const ContHistoryRow cont1_, cont2_, cont4_;
   const ContHistoryRow pawn_;  // pawn history row for this pawn structure, or nullptr
   const CaptureHistory* const capt_;
+  const Bitboard threats_;  // squares the opponent attacks (bucket 0 for all when 0)
   Stage stage_ = HASH_MOVE;
   MoveList captures_, quiets_, bad_captures_;  // bad_captures_: those SEE failed, in the order reached
   int capture_scores_[MoveList::MAX_MOVES];
