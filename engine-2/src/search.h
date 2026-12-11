@@ -136,8 +136,14 @@ class SearchWorker {
   // pieces and kings (entries 4 and 5; null when CORR_MINMAJ_ON is off).
   std::int16_t corr_minor_[COLOR_NB][CORR_SIZE] = {};
   std::int16_t corr_major_[COLOR_NB][CORR_SIZE] = {};
-  static constexpr int CORR_TABLES = 6;
+  // Keyed by which of the side to move's pieces are attacked (entry 6; null
+  // when off): threat_key_[ply], set by set_threat_key before each use.
+  std::int16_t corr_threat_[COLOR_NB][CORR_SIZE] = {};
+  std::uint32_t threat_key_[MAX_PLY + 1] = {};
+  void set_threat_key(const Position& pos, int ply);
+  static constexpr int CORR_TABLES = 7;
   static bool corr_minmaj_on();  // search.cpp: CORR_MINMAJ_RATE > 0
+  static bool corr_threat_on();  // search.cpp: CORR_THREAT_RATE > 0
   struct CorrEntries {
     std::int16_t* entry[CORR_TABLES];
     int total() const {
@@ -156,7 +162,8 @@ class SearchWorker {
              &corr_non_pawn_[us][WHITE][pos.non_pawn_key(WHITE) & (CORR_SIZE - 1)],
              &corr_non_pawn_[us][BLACK][pos.non_pawn_key(BLACK) & (CORR_SIZE - 1)], cont,
              corr_minmaj_on() ? &corr_minor_[us][pos.minor_key() & (CORR_SIZE - 1)] : nullptr,
-             corr_minmaj_on() ? &corr_major_[us][pos.major_key() & (CORR_SIZE - 1)] : nullptr}};
+             corr_minmaj_on() ? &corr_major_[us][pos.major_key() & (CORR_SIZE - 1)] : nullptr,
+             corr_threat_on() ? &corr_threat_[us][threat_key_[ply]] : nullptr}};
   }
   Move pv_table_[MAX_PLY][MAX_PLY] = {};
   int pv_length_[MAX_PLY] = {};

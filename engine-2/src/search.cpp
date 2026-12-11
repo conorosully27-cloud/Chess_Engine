@@ -251,6 +251,13 @@ TUNE_PARAM(CORR_CONT_LIMIT_CP, 16, 4, 127);
 // within +/-CORR_MINMAJ_LIMIT_CP. 0 = off.
 TUNE_PARAM(CORR_MINMAJ_RATE, 0, 0, 100);
 TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
+// Threat correction history (new): a seventh table keyed by which of the
+// side to move's pieces (not pawns) the opponent attacks, by square. The
+// network's estimate is least reliable with pieces en prise, and which
+// ones are hanging is a pattern it can learn to correct. Learns at
+// CORR_THREAT_RATE percent, held within +/-CORR_THREAT_LIMIT_CP. 0 = off.
+TUNE_PARAM(CORR_THREAT_RATE, 0, 0, 100);
+TUNE_PARAM(CORR_THREAT_LIMIT_CP, 32, 8, 127);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
 // far it beat the best score so far says how much that second search
@@ -370,8 +377,7 @@ bool tb_applies(const Position& pos) {
 // Does the side to move have anything besides pawns and its king?
 // Every square the side not to move attacks (for threat history), or 0
 // when threat history is off.
-Bitboard enemy_attacks(const Position& pos) {
-  if (!THREAT_HIST) return 0;
+Bitboard attacks_by_them(const Position& pos) {
   const Color them = ~pos.side_to_move();
   const Bitboard occ = pos.pieces();
   const Bitboard pawns = pos.pieces(them, PAWN);
@@ -382,6 +388,7 @@ Bitboard enemy_attacks(const Position& pos) {
   att |= KingAttacks[lsb(pos.pieces(them, KING))];
   return att;
 }
+Bitboard enemy_attacks(const Position& pos) { return THREAT_HIST ? attacks_by_them(pos) : 0; }
 
 bool has_pieces(const Position& pos) {
   const Color us = pos.side_to_move();
@@ -398,6 +405,14 @@ std::string score_to_uci(int score) {
 }  // namespace
 
 bool SearchWorker::corr_minmaj_on() { return CORR_MINMAJ_RATE > 0; }
+bool SearchWorker::corr_threat_on() { return CORR_THREAT_RATE > 0; }
+
+void SearchWorker::set_threat_key(const Position& pos, int ply) {
+  if (!corr_threat_on()) return;
+  const Color us = pos.side_to_move();
+  const Bitboard hanging = attacks_by_them(pos) & pos.pieces(us) & ~pos.pieces(us, PAWN) & ~pos.pieces(us, KING);
+  threat_key_[ply] = (hanging * 0x9E3779B97F4A7C15ULL) >> 50;  // 14 bits: CORR_SIZE
+}
 
 void search_params_changed() {
   LMR = make_lmr();
@@ -452,6 +467,7 @@ void SearchWorker::new_game() {
   std::fill(corr_cont_.begin(), corr_cont_.end(), std::int16_t(0));
   std::fill(&corr_minor_[0][0], &corr_minor_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(&corr_major_[0][0], &corr_major_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
+  std::fill(&corr_threat_[0][0], &corr_threat_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   clear_eval_cache();
 }
 
@@ -702,6 +718,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (!in_check) {
     // The table keeps the static evaluation: reuse it rather than evaluate again.
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
+    set_threat_key(pos, ply);
     // Corrected by what searches of this pawn structure have found.
     static_eval = raw_eval + corr_entries(pos, ply).total() / CORR_GRAIN;
   }
@@ -1024,9 +1041,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     for (int i = 0; i < CORR_TABLES; i++) {
       if (!corr.entry[i]) continue;
       std::int16_t& c = *corr.entry[i];
-      const std::int64_t rate = i == 0 ? 100 : i < 3 ? CORR_NON_PAWN_RATE : i == 3 ? CORR_CONT_RATE : CORR_MINMAJ_RATE;  // percent
+      const std::int64_t rate = i == 0 ? 100 : i < 3 ? CORR_NON_PAWN_RATE : i == 3 ? CORR_CONT_RATE : i < 6 ? CORR_MINMAJ_RATE : CORR_THREAT_RATE;  // percent
       const std::int64_t scale = std::int64_t(CORR_WEIGHT_SCALE) * 100;
-      const int limit = (i < 3 ? CORR_LIMIT_CP : i == 3 ? CORR_CONT_LIMIT_CP : CORR_MINMAJ_LIMIT_CP) * CORR_GRAIN;
+      const int limit = (i < 3 ? CORR_LIMIT_CP : i == 3 ? CORR_CONT_LIMIT_CP : i < 6 ? CORR_MINMAJ_LIMIT_CP : CORR_THREAT_LIMIT_CP) * CORR_GRAIN;
       c = std::int16_t(std::clamp<std::int64_t>((c * scale + std::int64_t(error) * weight * rate) / scale, -limit, limit));
     }
   }
@@ -1077,6 +1094,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
     best_score = -MATE + ply;
   } else {
     raw_eval = evaluate_lazy(pos, alpha, beta);
+    set_threat_key(pos, ply);
     best_score = raw_eval + corr_entries(pos, ply).total() / CORR_GRAIN;
     if (best_score >= beta) return QS_STANDPAT_SOFT && !is_mate_score(beta) && !is_mate_score(best_score) ? (best_score + beta) / 2 : best_score;
     if (best_score > alpha) alpha = best_score;
