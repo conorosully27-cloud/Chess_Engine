@@ -115,6 +115,7 @@ class SearchWorker {
   int eval_stack_[MAX_PLY + 2] = {};  // each ply's static evaluation (EVAL_NONE in check), for "improving"
   int double_exts_[MAX_PLY + 2] = {};  // double extensions on the line from the root to each ply
   int ply_move_[MAX_PLY + 1] = {};  // piece * 64 + to of the move made at each ply; -1 for a null move
+  int move_num_[MAX_PLY + 1] = {};  // that move's place in its node's move order (1 = first); 0 for ProbCut
   // The continuation history row after the move made `back` plies before
   // ply, or nullptr if there was none (before the root, a null move).
   std::int16_t* cont_row(int ply, int back) {

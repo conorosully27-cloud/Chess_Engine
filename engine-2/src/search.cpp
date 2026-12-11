@@ -134,6 +134,11 @@ TUNE_PARAM(PAWN_HIST_GRAVITY, 8000, 2000, 30000);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
+// Prior-move bonus: when every move here fails low, the opponent's quiet
+// move that led here was a good one. If it was ordered late (after
+// PRIOR_LATE moves), its history gets PRIOR_PCT% of the usual bonus. 0: off.
+TUNE_PARAM(PRIOR_PCT, 50, 0, 100);
+TUNE_PARAM(PRIOR_LATE, 3, 0, 20);
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -670,6 +675,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           const Move move = pick_next(captures, scores, i);
           if (!pos.see_ge(move, probcut_beta - static_eval) || !pos.legal(move)) continue;
           ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();
+          move_num_[ply] = 0;
           pos.make_move(move);
           // A quiescence search first, which is cheap; the real test only if it passes.
           int score = -quiesce(-probcut_beta, -probcut_beta + 1, ply + 1);
@@ -784,6 +790,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     double_exts_[ply + 1] = double_exts_[ply] + (extension == 2);
 
     ply_move_[ply] = piece * 64 + move.to();
+    move_num_[ply] = legal;
     const std::uint64_t nodes_before = nodes_;
     pos.make_move(move);
     if (new_depth > 0 || QS_TT) tt_.prefetch(pos.key());  // the child probes the table (quiescence only with QS_TT)
@@ -904,6 +911,18 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (legal == 0) return excluding ? alpha : in_check ? -MATE + ply : 0;
 
   const Bound bound = best_score >= beta ? BOUND_LOWER : best_score > alpha_at_start ? BOUND_EXACT : BOUND_UPPER;
+  if (PRIOR_PCT && bound == BOUND_UPPER && !excluding && ply > 0 && ply_move_[ply - 1] >= 0 &&
+      move_num_[ply - 1] > PRIOR_LATE) {
+    const Move prev = pos.last_move();
+    if (prev && !prev.is_capture() && !prev.is_promotion()) {
+      const int idx = ply_move_[ply - 1];
+      const int bonus = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, HIST_BONUS_MAX) * PRIOR_PCT / 100;
+      int& h = history_[idx / 64][idx % 64];
+      h += bonus - h * bonus / HIST_GRAVITY;
+      if (std::int16_t* row = cont_row(ply - 1, 1))
+        row[idx] = std::int16_t(row[idx] + bonus - row[idx] * bonus / CONT_HIST_GRAVITY);
+    }
+  }
   // Correction history learns from quiet results that say something about
   // the evaluation: not a lower bound below it or an upper bound above it.
   if (!in_check && !excluding && !best_move.is_capture() && !best_move.is_promotion() && !is_mate_score(best_score) &&
