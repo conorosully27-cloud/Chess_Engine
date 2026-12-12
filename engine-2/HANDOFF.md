@@ -622,6 +622,11 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   among its moves, and stores its own best move. SPRT [0, 5] vs 8.3.1 at
   40+0.4, stopped by the owner at 1,482 games: +117 -128 =1237, -2.6 +/-
   6.8, LLR -2.09 (`~/matches/qstt-831.log`). Off (bench 1003661 = 8.3.1).
+- **Fresher table entries** (`TT_FRESH_MARGIN` 3, 0 = off; on 8.3.1,
+  bench 1003661 -> 968350): a result for a position already in the table
+  replaces it when its depth is at least the stored depth minus 3 (was:
+  only equal or deeper, or exact). SPRT [0, 5] vs 8.3.1 at 40+0.4,
+  running (`~/matches/ttfresh-831.log`).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
