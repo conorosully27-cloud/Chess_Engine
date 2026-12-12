@@ -321,7 +321,7 @@ TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
 // Hash move in quiescence: the table's move, when it is among this
 // node's moves, is tried first; a quiescence result stores its best move.
 // 0 = off.
-TUNE_PARAM(QS_TT_MOVE, 1, 0, 1);
+TUNE_PARAM(QS_TT_MOVE, 0, 0, 1);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
