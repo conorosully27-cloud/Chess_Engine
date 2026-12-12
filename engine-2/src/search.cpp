@@ -165,6 +165,11 @@ TUNE_PARAM(PAWN_HIST, 0, 0, 1);
 // are updated far more often than a continuation entry.
 TUNE_PARAM(PAWN_HIST_LMR, 0, 0, 1);
 TUNE_PARAM(PAWN_HIST_GRAVITY, 8000, 2000, 30000);
+// Low-ply history (as Stockfish's lowPlyHistory): a quiet-move table per
+// ply for the first plies from the root, cleared at each new search and
+// trained by the same bonus and malus; added to quiet ordering at
+// LOW_PLY_HIST / (ply + 1) percent. 0 = off (8.3.1).
+TUNE_PARAM(LOW_PLY_HIST, 200, 0, 800);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
@@ -479,6 +484,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   max_nodes_ = limits.nodes;
   start_ = budget.start;
   for (auto& k : killers_) k[0] = k[1] = Move();
+  std::fill(&low_ply_history_[0][0], &low_ply_history_[0][0] + LOW_PLY_N * CONT_INDEX, std::int16_t(0));
   for (auto& row : history_)
     for (int& h : row) h >>= HIST_DECAY_SHIFT;  // as Engine 1.6: an arithmetic shift, rounding down
   for (std::int16_t& h : cont_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
@@ -777,8 +783,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   std::int16_t* const cont4 = CONT_PLY4 ? cont_row(ply, 4) : nullptr;
   std::int16_t* const pawn_row =
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
+  std::int16_t* const low_ply_row = LOW_PLY_HIST && ply < LOW_PLY_N ? low_ply_history_[ply] : nullptr;
   MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row, cont4);
+                    pawn_row, cont4, low_ply_row, LOW_PLY_HIST / (ply + 1));
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;
@@ -950,6 +957,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             cont_add(cont2, piece * 64 + move.to(), bonus);
             cont_add(cont4, piece * 64 + move.to(), bonus);
             if (pawn_row) pawn_row[piece * 64 + move.to()] = std::int16_t(gravity(pawn_row[piece * 64 + move.to()], bonus, PAWN_HIST_GRAVITY));
+            cont_add(low_ply_row, piece * 64 + move.to(), bonus);
             // The quiet moves tried before it failed here: count against them.
             for (int q = 0; q < quiets_count; q++) {
               int& hq = history_[quiets_searched[q] / 64][quiets_searched[q] % 64];
@@ -958,6 +966,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
               cont_add(cont2, quiets_searched[q], -bonus);
               cont_add(cont4, quiets_searched[q], -bonus);
               if (pawn_row) pawn_row[quiets_searched[q]] = std::int16_t(gravity(pawn_row[quiets_searched[q]], -bonus, PAWN_HIST_GRAVITY));
+              cont_add(low_ply_row, quiets_searched[q], -bonus);
             }
           }
           break;

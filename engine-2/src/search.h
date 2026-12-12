@@ -110,6 +110,10 @@ class SearchWorker {
   // Pawn history: quiet-move history by pawn structure, [pawn key slot][piece * 64 + to].
   static constexpr int PAWN_HIST_SIZE = 1024;
   std::vector<std::int16_t> pawn_history_ = std::vector<std::int16_t>(PAWN_HIST_SIZE * CONT_INDEX);
+  // Low-ply history: quiet-move history for the first LOW_PLY_N plies from
+  // the root, [ply][piece * 64 + to], cleared at the start of each search.
+  static constexpr int LOW_PLY_N = 5;
+  std::int16_t low_ply_history_[LOW_PLY_N][CONT_INDEX] = {};
   std::uint64_t tbhits_ = 0;
   std::array<std::uint64_t, 64 * 64> root_move_nodes_{};  // nodes spent under each root move (from * 64 + to)  // tablebase probes that found the position
   int eval_stack_[MAX_PLY + 2] = {};  // each ply's static evaluation (EVAL_NONE in check), for "improving"
