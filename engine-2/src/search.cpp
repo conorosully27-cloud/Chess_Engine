@@ -1,6 +1,7 @@
 #include "search.h"
 
 #include <algorithm>
+#include <limits>
 #include <array>
 #include <cmath>
 
@@ -317,6 +318,10 @@ TUNE_PARAM(QS_STANDPAT_SOFT, 1, 0, 1);
 // Quiescence capture fail-high softening: a capture that beats beta returns
 // (score + beta) / 2, as the stand-pat already does (8.3.1). 0 = off.
 TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
+// Hash move in quiescence: the table's move, when it is among this
+// node's moves, is tried first; a quiescence result stores its best move.
+// 0 = off.
+TUNE_PARAM(QS_TT_MOVE, 1, 0, 1);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
@@ -1054,10 +1059,17 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   generate_pseudo_legal(pos, moves, !in_check);
   int scores[MoveList::MAX_MOVES];
   // Captures: SEE only for those reached (below); evasions: the full ordering.
-  if (in_check) score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_);
-  else score_tactical(pos, moves, scores, &capt_history_);
+  const Move qs_tt_move = QS_TT_MOVE && tte && tte->key == check ? Move::from_raw(tte->move) : Move();
+  if (in_check) score_moves(pos, moves, scores, qs_tt_move, killers_[ply][0], killers_[ply][1], history_);
+  else {
+    score_tactical(pos, moves, scores, &capt_history_);
+    if (qs_tt_move)
+      for (int i = 0; i < moves.count; i++)
+        if (moves.moves[i] == qs_tt_move) scores[i] = std::numeric_limits<int>::max();
+  }
 
   int legal = 0;
+  Move qs_best;
   for (int i = 0; i < moves.count; i++) {
     const Move move = pick_next(moves, scores, i);
     if (!in_check && !move.is_promotion()) {
@@ -1080,6 +1092,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       best_score = score;
       if (score > alpha) {
         alpha = score;
+        qs_best = move;
         update_pv(ply, move);
         if (score >= beta) break;
       }
@@ -1092,6 +1105,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   // search entry is worth more than this one.
   if (tte && (tte->bound == BOUND_NONE || tte->depth <= 0)) {
     if (tte->key != check) tte->move = 0;
+    if (QS_TT_MOVE && qs_best) tte->move = qs_best.raw();
     tte->key = check;
     tte->score = std::int16_t(to_tt(best_score, ply));
     tte->depth = 0;
