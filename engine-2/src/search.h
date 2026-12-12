@@ -163,6 +163,8 @@ class SearchWorker {
   std::uint64_t nodes_ = 0;
   std::uint64_t max_nodes_ = 0;
   std::int64_t hard_ms_ = -1;
+  int last_search_ply_ = -1;   // game ply of the last timed search (-1: none)
+  int last_search_score_ = 0;  // its final score, for the next move's clock
   std::int64_t hard_fail_low_ms_ = -1;  // hard_ms_ once the best move has failed low at the root
   int root_depth_ = 0;  // the iteration in progress
   Move root_prev_best_;  // the best move of the last finished depth

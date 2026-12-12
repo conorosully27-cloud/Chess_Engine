@@ -229,6 +229,13 @@ TUNE_PARAM(TM_NODE_MUL, 100, 0, 250);
 // reply, by TM_SURPRISE_PCT. Off (100 / 100): -10 on 5.2.
 TUNE_PARAM(TM_EXPECTED_PCT, 100, 30, 150);
 TUNE_PARAM(TM_SURPRISE_PCT, 100, 50, 200);
+// Score drop since our last move: the plan grows TM_MOVE_DROP_PER_CP percent
+// per centipawn this depth's score is below our previous search's final
+// score (two plies ago, same side), at most TM_MOVE_DROP_MAX; a rise saves
+// as much, at most TM_MOVE_RISE_MAX (as Stockfish's falling eval). 0 = off.
+TUNE_PARAM(TM_MOVE_DROP_PER_CP, 1, 0, 5);
+TUNE_PARAM(TM_MOVE_DROP_MAX, 40, 0, 150);
+TUNE_PARAM(TM_MOVE_RISE_MAX, 20, 0, 80);
 
 // Correction history entries are in 1/CORR_GRAIN centipawns, each within
 // +/-CORR_LIMIT_CP; each update moves every table's entry by depth + 1
@@ -440,6 +447,7 @@ void SearchWorker::new_game() {
   std::fill(&corr_minor_[0][0], &corr_minor_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(&corr_major_[0][0], &corr_major_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   clear_eval_cache();
+  last_search_ply_ = -1;
 }
 
 std::int64_t SearchWorker::elapsed_ms() const {
@@ -575,6 +583,12 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
         const int stability = TM_STABLE_BASE - TM_STABLE_STEP * std::min(stable_depths, int(TM_STABLE_DEPTHS));
         const int falling = std::clamp(drop * TM_DROP_PER_CP, 0, int(TM_DROP_MAX));
         soft = soft * stability / 100 * (100 + falling) / 100;
+        if (TM_MOVE_DROP_PER_CP && last_search_ply_ >= 0 && pos.game_ply() == last_search_ply_ + 2 &&
+            !is_mate_score(score)) {
+          const int move_drop = std::clamp((last_search_score_ - score) * int(TM_MOVE_DROP_PER_CP),
+                                           -int(TM_MOVE_RISE_MAX), int(TM_MOVE_DROP_MAX));
+          soft = soft * (100 + move_drop) / 100;
+        }
         const int state_pct = std::abs(score) >= TM_DECIDED_CP ? int(TM_DECIDED_PCT)
                               : std::abs(score) <= TM_DRAWISH_CP && pos.game_ply() >= TM_DRAWISH_PLY ? int(TM_DRAWISH_PCT)
                               : int(TM_OPEN_PCT);
@@ -589,6 +603,9 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     if (stop && stop->load(std::memory_order_relaxed)) break;
   }
   result.nodes = nodes_;
+  // For the next move's clock: our final score here, if it was a timed search.
+  last_search_ply_ = budget.adaptive && result.depth > 0 && !is_mate_score(result.score) ? pos.game_ply() : -1;
+  last_search_score_ = result.score;
   return result;
 }
 
