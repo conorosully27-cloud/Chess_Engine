@@ -614,7 +614,9 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
 - **Big-cutoff history bonus** (`HIST_BIG_CUT` 1, 0 = off; on 8.3.1,
   bench 1003661 -> 1015640): when a cutoff beats beta by more than
   `HIST_BIG_CUT_CP` (80), the history bonus is the one for a ply deeper.
-  SPRT [0, 5] vs 8.3.1 at 40+0.4, running (`~/matches/bigcut-831.log`).
+  SPRT [0, 5] vs 8.3.1 at 40+0.4, killed by the owner at 400 games: +32
+  -45 =323, -11.3 +/- 12.8, LLR -1.52 (`~/matches/bigcut-831.log`). Off
+  (bench 1003661 = 8.3.1).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.

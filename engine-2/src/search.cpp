@@ -121,7 +121,7 @@ TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
 // Big-cutoff bonus: when the cutoff beats beta by more than
 // HIST_BIG_CUT_CP, the history bonus is the one for a ply deeper (as
 // Stockfish). 0 = off.
-TUNE_PARAM(HIST_BIG_CUT, 1, 0, 1);
+TUNE_PARAM(HIST_BIG_CUT, 0, 0, 1);  // lost on 8.3.1
 TUNE_PARAM(HIST_BIG_CUT_CP, 80, 20, 300);
 
 // Table-cutoff history: when the table's lower bound cuts off a non-PV

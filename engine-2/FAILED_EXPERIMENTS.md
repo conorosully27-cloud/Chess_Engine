@@ -11,6 +11,28 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Big-cutoff history bonus, on 8.3.1 (Dec 2026)
+
+**Change** (`HIST_BIG_CUT` 1, commit `bc00fb8`; as Stockfish): when the
+move that cuts off beats beta by more than `HIST_BIG_CUT_CP` (80 cp),
+every history update at that cutoff (main, continuation, capture, and
+the maluses for the moves tried before it) uses the bonus for one ply
+deeper. Bench 1003661 -> 1015640.
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, killed by
+the owner at 400 games: +32 -45 =323, **Elo -11.3 +/- 12.8**, LOS 4.1%,
+LLR -1.52. Pentanomial [1, 31, 149, 18, 1]
+(`~/matches/bigcut-831.log`).
+
+**Prior:** 4/10.
+
+**Commentary:** a loss. The bigger bonus also made the maluses bigger,
+so quiet moves tried before a big cutoff were punished harder, though
+they had nothing to do with its size. The bonus size was SPSA-tuned on
+the current scale; a step of one ply is a 13% jump at depth 8 and more
+at low depth, where most cutoffs are. Off (`HIST_BIG_CUT` 0, bench
+1003661 = 8.3.1).
+
 ## Reverse futility softening, on 8.3.1 (Dec 2026)
 
 **Change** (`RFP_SOFT` 1, commit `d297c77`; Stockfish does a version):
