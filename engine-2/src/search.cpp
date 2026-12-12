@@ -26,7 +26,7 @@ TUNE_PARAM(RFP_MARGIN, 72, 20, 250);
 // Reverse futility softening: return (eval + beta) / 2 instead of eval, as
 // 8.3.1 does for the quiescence stand pat (both cut on the net's guess
 // alone). 0 = off.
-TUNE_PARAM(RFP_SOFT, 1, 0, 1);
+TUNE_PARAM(RFP_SOFT, 0, 0, 1);  // H0 on 8.3.1
 
 // Futility: at depth <= FUT_DEPTH, skip quiet moves when the static
 // evaluation plus FUT_BASE + FUT_MARGIN per ply can't reach alpha.

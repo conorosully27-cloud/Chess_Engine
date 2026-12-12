@@ -11,6 +11,30 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Reverse futility softening, on 8.3.1 (Dec 2026)
+
+**Change** (`RFP_SOFT` 1, commit `d297c77`; Stockfish does a version):
+reverse futility returns (eval + beta) / 2 instead of eval (no mate
+scores). The idea was that it is 8.3.1's stand pat in the main search:
+both cut on the net's guess alone. Bench 1003661 -> 957214 (5% fewer
+nodes).
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, **H0
+accepted at 1,314 games**: +95 -112 =1107, **Elo -4.5 +/- 6.8**, LOS
+9.7%, LLR -2.95. Pentanomial [4, 82, 498, 73, 0]
+(`~/matches/rfpsoft-831.log`). It sat near 0 to 840 games, then slid.
+
+**Prior:** 5/10.
+
+**Commentary:** a mild loss. Reverse futility's margin already demands
+the eval clear beta by 72 cp a ply, so the overshoot it returns is
+mostly real; halving it makes the parent see a narrower refutation and
+spend more effort near beta. In quiescence the stand pat has no margin,
+which is why softening helped there and not here. Third softening idea
+after 8.3.1 to fail (with quiescence captures, and fail-high softening
+on 7.0); the stand pat looks like the only place it pays. Off
+(`RFP_SOFT` 0, bench 1003661 = 8.3.1).
+
 ## Quiescence capture fail-high softening, on 8.3.1 (Dec 2026)
 
 **Change** (`QS_FH_SOFT` 1, commit `7ea6594`; as Stockfish): the

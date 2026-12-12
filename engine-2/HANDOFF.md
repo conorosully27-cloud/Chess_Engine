@@ -606,6 +606,11 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   quiescence returns (score + beta) / 2. SPRT [0, 5] vs 8.3.1 at
   40+0.4, killed by the owner at 4,420 games: +362 -355 =3703, +0.5 +/-
   3.8, LLR -2.61 (`~/matches/qsfh-831.log`). Off (bench 1003661 = 8.3.1).
+- **Reverse futility softening** (`RFP_SOFT`, 0 = off; on 8.3.1, bench
+  1003661 -> 957214): reverse futility returns (eval + beta) / 2. SPRT
+  [0, 5] vs 8.3.1 at 40+0.4, **H0 at 1,314 games**: +95 -112 =1107,
+  -4.5 +/- 6.8, LLR -2.95 (`~/matches/rfpsoft-831.log`). Off (bench
+  1003661 = 8.3.1).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
