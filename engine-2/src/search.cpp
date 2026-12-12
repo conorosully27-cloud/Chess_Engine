@@ -118,6 +118,11 @@ TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
 TUNE_PARAM(HIST_BONUS_MUL, 323, 50, 600);
 TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
 TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
+// Big-cutoff bonus: when the cutoff beats beta by more than
+// HIST_BIG_CUT_CP, the history bonus is the one for a ply deeper (as
+// Stockfish). 0 = off.
+TUNE_PARAM(HIST_BIG_CUT, 1, 0, 1);
+TUNE_PARAM(HIST_BIG_CUT_CP, 80, 20, 300);
 
 // Table-cutoff history: when the table's lower bound cuts off a non-PV
 // node and its move is quiet, that move gets TT_CUT_BONUS_PCT percent of
@@ -916,7 +921,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           // History gravity: each update moves an entry toward +/-the
           // limit by a share of the bonus that shrinks as it nears it, so
           // entries saturate smoothly and recent results still count.
-          const int bonus = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, HIST_BONUS_MAX);
+          const int bonus_depth = depth + (HIST_BIG_CUT && score > beta + HIST_BIG_CUT_CP ? 1 : 0);
+          const int bonus = std::min(HIST_BONUS_MUL * bonus_depth - HIST_BONUS_SUB, HIST_BONUS_MAX);
           const auto gravity = [](int value, int amount, int limit) {
             return value + amount - value * std::abs(amount) / limit;
           };

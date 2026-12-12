@@ -611,6 +611,10 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   [0, 5] vs 8.3.1 at 40+0.4, **H0 at 1,314 games**: +95 -112 =1107,
   -4.5 +/- 6.8, LLR -2.95 (`~/matches/rfpsoft-831.log`). Off (bench
   1003661 = 8.3.1).
+- **Big-cutoff history bonus** (`HIST_BIG_CUT` 1, 0 = off; on 8.3.1,
+  bench 1003661 -> 1015640): when a cutoff beats beta by more than
+  `HIST_BIG_CUT_CP` (80), the history bonus is the one for a ply deeper.
+  SPRT [0, 5] vs 8.3.1 at 40+0.4, running (`~/matches/bigcut-831.log`).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
@@ -1446,6 +1450,9 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
   The cautious version resumed: exactly even at 800 games (0 +/- 15).
   **Owner: a good candidate to come back to** (longer time control, new
   network, or a coarser key).
+- **Keep going (owner's rule, Dec 2026):** when an experiment fails (H0,
+  or killed as flat), log it, switch it off, push, and start the next
+  idea straight away without asking.
 - **Version numbering (owner's rule, Oct 2026):** a new major version
   each time a hundred mark on Stockfish's scale is passed: **4.0** for the
   first version stronger than 3100, 5.0 at 3200, and so on (3.0 was the
