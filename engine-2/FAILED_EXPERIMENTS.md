@@ -11,6 +11,27 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Hash move in quiescence, on 8.3.1 (Dec 2026)
+
+**Change** (`QS_TT_MOVE` 1, commit `4dbd393`): quiescence put the
+table's move first when it was among its moves (captures and promotions,
+or every move in check), and stored its own best move in the table
+instead of none. Bench 1003661 -> 1099075.
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, stopped by
+the owner at 1,482 games: +117 -128 =1237, **Elo -2.6 +/- 6.8**, LOS
+23.0%, LLR -2.09. Pentanomial [5, 99, 541, 94, 2]
+(`~/matches/qstt-831.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** flat to slightly negative, with 9% more nodes in the
+bench. Most-valuable-victim ordering already finds the best capture
+first nearly every time in quiescence, so the table move rarely changed
+the order; storing quiescence moves may instead have overwritten nothing
+useful while costing table probes and a sort pass. Off (`QS_TT_MOVE` 0,
+bench 1003661 = 8.3.1).
+
 ## Big-cutoff history bonus, on 8.3.1 (Dec 2026)
 
 **Change** (`HIST_BIG_CUT` 1, commit `bc00fb8`; as Stockfish): when the
