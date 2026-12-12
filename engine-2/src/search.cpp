@@ -81,6 +81,11 @@ TUNE_PARAM(LMR_DIV, 280, 100, 500);
 // a ply off the reduction per LMR_HISTORY of score, or adds one per
 // LMR_HISTORY below zero, at most two either way.
 TUNE_PARAM(LMR_HISTORY, 5319, 500, 12000);
+// Fractional quiet reductions: the table value (in hundredths) and the
+// history term (a continuous LMR_HISTORY per ply, still at most two) are
+// added before rounding down once, instead of each rounded on its own.
+// 0 = off (whole plies each).
+TUNE_PARAM(LMR_FRAC, 1, 0, 1);
 // Extra late move reduction at cut nodes (null-window nodes expected to
 // fail high).
 TUNE_PARAM(CUT_NODE_LMR, 1, 0, 3);
@@ -875,7 +880,16 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         const int index = piece * 64 + move.to();
         const int history = history_[piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
-        reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
+        if (LMR_FRAC) {
+          // reduction so far: the table's whole plies plus adjustments; swap
+          // in the table's hundredths and a continuous history term.
+          const int r100 = LMR100[std::min(depth, 63)][std::min(legal, 63)] +
+                           100 * (reduction - LMR[std::min(depth, 63)][std::min(legal, 63)]) -
+                           std::clamp(history * 100 / LMR_HISTORY, -200, 200);
+          reduction = (r100 + 10000) / 100 - 100;  // rounded down
+        } else {
+          reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
+        }
         reduction = std::clamp(reduction, 0, depth - 2);
       } else if (depth >= 3 && legal > 2 && capt_entry && !in_check && !pos.in_check() && ply > 0) {
         // Captures ordered late (losing ones, or ones that did badly before)
