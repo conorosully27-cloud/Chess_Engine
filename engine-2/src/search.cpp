@@ -353,7 +353,7 @@ TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
 // an equal or deeper search, or an exact score, replaces).
-TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);
+TUNE_PARAM(TT_FRESH_MARGIN, 0, 0, 8);  // not in 8.4 (being re-tested elsewhere)
 // TT_PV_FRESH: extra slack for a PV node's result to replace a deeper
 // entry of the same position (Stockfish adds 2), since PV results matter
 // most. 0 = off.
