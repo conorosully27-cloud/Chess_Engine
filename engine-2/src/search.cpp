@@ -72,6 +72,13 @@ TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
 TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
 TUNE_PARAM(SEE_CAPTURE_MARGIN, 67, 20, 300);
+// Capture futility: at depth <= CAP_FUT_DEPTH off the main line, a
+// capture is skipped when the static evaluation plus the captured piece,
+// CAP_FUT_BASE + CAP_FUT_MARGIN per ply and its capture history / 64
+// still can't reach alpha (as Stockfish). 0 = off (8.4).
+TUNE_PARAM(CAP_FUT_DEPTH, 5, 0, 10);
+TUNE_PARAM(CAP_FUT_BASE, 150, 0, 500);
+TUNE_PARAM(CAP_FUT_MARGIN, 110, 30, 300);
 
 // Late move reductions by depth and move number, in hundredths of a ply:
 // LMR_BASE + ln(depth) ln(move) * 100 / LMR_DIV (before tuning: 1 + ... / 2).
@@ -105,7 +112,7 @@ TUNE_PARAM(NULL_EVAL_MAX, 3, 0, 6);
 // Null-move table guard: no null move when the table holds an upper bound
 // below beta for this position (a search already found nothing reaching
 // beta here, so passing is unlikely to). 0 = off (8.3.1).
-TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);
+TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);  // H0 vs 8.4; +3.9 at 2,500 vs 8.3.1
 // Threat-aware reductions: when the null move fails, the reply that refuted
 // it is the opponent's threat. If it captures one of our pieces, moves of
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
@@ -342,7 +349,7 @@ TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
 // an equal or deeper search, or an exact score, replaces).
-TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);
+TUNE_PARAM(TT_FRESH_MARGIN, 0, 0, 8);  // 3 = 8.3.2; being re-tested vs 8.4 elsewhere
 // TT_PV_FRESH: extra slack for a PV node's result to replace a deeper
 // entry of the same position (Stockfish adds 2), since PV results matter
 // most. 0 = off.
@@ -896,6 +903,12 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
       if (see_prune && !pos.see_ge(move, quiet ? -SEE_QUIET_MARGIN * depth * depth : -SEE_CAPTURE_MARGIN * depth) &&
+          !gives_check())
+        continue;
+      // Capture futility: even winning this piece with room to spare can't reach alpha.
+      if (!pv_node && !in_check && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
+          best_score > -(TB_WIN - MAX_PLY) &&
+          static_eval + CAP_FUT_BASE + CAP_FUT_MARGIN * depth + SEE_VALUE[captured_type(pos, move)] + *capt_entry / 64 <= alpha &&
           !gives_check())
         continue;
     }

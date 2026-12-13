@@ -11,6 +11,35 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Null-move table guard, on 8.3.1 / 8.3.2 (Dec 2026)
+
+**Change** (`NULL_TT_GUARD` 1, commit `b88b3b9` on
+`claude/swarm-pruning`): no null move when the table entry for the
+position is an upper bound below beta. The same idea was tested
+separately against 8.4 (entry "Null-move table guard" further down,
+commit `aecf972`). Bench 1003661 -> 1145880 on 8.3.1, 968350 -> 1011959
+on 8.3.2.
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, stopped
+at 2,500 games when 8.3.2 was released: +229 -201 =2070, **Elo +3.9 +/-
+5.1**, LOS 93.3%, LLR 1.03, pentanomial [3, 147, 924, 171, 5]
+(`~/matches/nmpguard-831.log`). It peaked at +12.6 (LLR 2.75) after 880
+games and drifted down from there. Restarted against 8.3.2, stopped
+after 80 games (+8 -4 =68, LLR 0.40; `~/matches/nmpguard-832.log`) when
+8.4 turned out to be the current best. Against 8.4 (other session): H0
+after 1,050 games, -7.0 +/- 7.8, LLR -2.95.
+
+**Prior:** 5/10.
+
+**Commentary:** mildly positive on 8.3.1 but never reached H1 in 2,500
+games, and clearly negative on 8.4, whose threat history changes move
+ordering and so which positions fail low. The guard blocks null moves
+using upper bounds of any depth; with more nodes in the bench (+14% on
+8.3.1, +19% on 8.4) it gives back about what it gains. A depth-limited
+version (only bounds at least as deep as the null search) would be a
+different twist, but the evidence across two baselines is weak. Off
+(`NULL_TT_GUARD` 0).
+
 ## Hash move in quiescence, on 8.3.1 (Dec 2026)
 
 **Change** (`QS_TT_MOVE` 1, commit `4dbd393`): quiescence put the
