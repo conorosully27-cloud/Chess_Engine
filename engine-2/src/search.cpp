@@ -308,6 +308,9 @@ TUNE_PARAM(QS_STANDPAT_SOFT, 1, 0, 1);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
+// ADAPT_ASP: the first window also widens by a share (percent) of how much
+// the score moved at the last depth, so swingy positions fail high/low less.
+TUNE_PARAM(ADAPT_ASP_PCT, 25, 0, 100);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -498,6 +501,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   const int max_depth = limits.depth > 0 ? std::min(limits.depth, MAX_PLY - 1) : MAX_PLY - 1;
   int previous = 0;
   int stable_depths = 0;  // depths the best move has stayed the same
+  int last_swing = 0;     // |score change| at the last finished depth
   for (int depth = 1; depth <= max_depth; depth++) {
     root_depth_ = depth;
     root_prev_best_ = result.best;
@@ -505,7 +509,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     int score;
     if (depth >= 5 && !is_mate_score(previous)) {
       // Aspiration window: expect a score near the last one, widen if wrong.
-      int delta = ASP_DELTA;
+      int delta = ASP_DELTA + std::min(last_swing, 200) * ADAPT_ASP_PCT / 100;
       int alpha = previous - delta, beta = previous + delta;
       for (;;) {
         score = negamax(depth, alpha, beta, 0, false, false);
@@ -535,6 +539,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     can_stop_ = true;
 
     const int drop = depth > 1 ? previous - score : 0;
+    last_swing = std::abs(drop);
     previous = score;
     const Move last_best = result.best;
     if (pv_length_[0] > 0) {
