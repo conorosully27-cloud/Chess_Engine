@@ -84,8 +84,10 @@ void test_picker(const std::vector<Position>& positions) {
     MoveList all;
     generate<ALL>(pos, all);
     for (int trial = 0; trial < 4; trial++) {
-      for (auto& row : history)
-        for (int& h : row) h = int(rng() % 2001) - 1000;
+      for (auto& table : history)
+        for (auto& row : table)
+          for (int& h : row) h = int(rng() % 2001) - 1000;
+      const Bitboard threats = trial < 2 ? 0 : rng() & rng();  // threat buckets, random
       // Hash move and killers: real moves, or junk that may not be legal here.
       const auto any_move = [&] {
         return rng() % 4 == 0 || all.size() == 0 ? Move::from_raw(std::uint16_t(rng())) : all[rng() % all.size()];
@@ -94,9 +96,9 @@ void test_picker(const std::vector<Position>& positions) {
       const Move killer1 = any_move(), killer2 = any_move();
 
       int scores[MoveList::MAX_MOVES];
-      score_moves(pos, all, scores, tt_move, killer1, killer2, history);
+      score_moves(pos, all, scores, tt_move, killer1, killer2, history, nullptr, nullptr, nullptr, nullptr, threats);
       std::vector<Move> got;
-      MovePicker picker(pos, tt_move, killer1, killer2, history);
+      MovePicker picker(pos, tt_move, killer1, killer2, history, nullptr, nullptr, nullptr, nullptr, nullptr, threats);
       while (const Move m = picker.next()) got.push_back(m);
 
       // The same moves, once each...
