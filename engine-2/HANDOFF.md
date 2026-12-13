@@ -186,7 +186,16 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
+**Current best: ChessMcEngineFace 8.3.2** (Dec 13) = 8.3.1 plus
+fresher table entries (`TT_FRESH_MARGIN` 3 in `src/search.cpp`: a result
+for a position already in the table replaces it when its depth is at
+least the stored depth minus 3). **+7.2 +/- 5.5 over 8.3.1 at 40+0.4,
+H1 after 2,182 games** (+206 -161 =1815, LLR 3.01, LOS 99.5%, ptnml
+[2, 121, 802, 162, 4]; `~/matches/ttfresh-831.log`). Same network.
+Bench **968350**. Baseline for SPRTs: build it, copy to
+`~/matches/engine2-8.3.2`.
+
+**Before 8.3.2: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
 quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
 `src/search.cpp`: a stand pat at or above beta returns (eval + beta) /
 2). **+7.0 +/- 5.4 over 8.3 at 40+0.4, H1 after 1,982 games** (LOS
@@ -620,7 +629,14 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
 - **Hash move in quiescence** (`QS_TT_MOVE` 1, 0 = off; on 8.3.1, bench
   1003661 -> 1099075): quiescence tries the table's move first when it is
   among its moves, and stores its own best move. SPRT [0, 5] vs 8.3.1 at
-  40+0.4, running (`~/matches/qstt-831.log`).
+  40+0.4, stopped by the owner at 1,482 games: +117 -128 =1237, -2.6 +/-
+  6.8, LLR -2.09 (`~/matches/qstt-831.log`). Off (bench 1003661 = 8.3.1).
+- **Fresher table entries** (`TT_FRESH_MARGIN` 3, 0 = off; on 8.3.1,
+  bench 1003661 -> 968350): a result for a position already in the table
+  replaces it when its depth is at least the stored depth minus 3 (was:
+  only equal or deeper, or exact). SPRT [0, 5] vs 8.3.1 at 40+0.4,
+  **H1 at 2,182 games**: +206 -161 =1815, +7.2 +/- 5.5, LLR 3.01
+  (`~/matches/ttfresh-831.log`). **Released as 8.3.2.**
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
@@ -1459,6 +1475,14 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
 - **Keep going (owner's rule, Dec 2026):** when an experiment fails (H0,
   or killed as flat), log it, switch it off, push, and start the next
   idea straight away without asking.
+- **Releasing from helper sessions (owner's rule, Dec 2026):** any
+  session (including the `chess-swarm` helpers) may push a new version to
+  `claude/clever-hamilton-9d52iy` when its SPRT passes, but only against
+  the latest version there: fetch before each SPRT and before pushing. A
+  pass against an older version must be merged onto the newest version
+  and pass an SPRT against it too. Never force-push. Every 2 hours the
+  main session checks that all tests are still running and restarts any
+  that stopped.
 - **Version numbering (owner's rule, Oct 2026):** a new major version
   each time a hundred mark on Stockfish's scale is passed: **4.0** for the
   first version stronger than 3100, 5.0 at 3200, and so on (3.0 was the
