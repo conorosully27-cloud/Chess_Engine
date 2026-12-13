@@ -7,7 +7,7 @@ namespace chess {
 
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2, ContHistoryRow pawn,
-                 ContHistoryRow cont4, ContHistoryRow low_ply, int low_ply_pct) {
+                 ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct) {
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
     const int promo = m.is_promotion() ? ORDER_VALUE[m.promotion_type()] : 0;
@@ -21,7 +21,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
     else if (m == killer2) score = KILLER2_SCORE;
     else {
       const int index = pos.piece_on(m.from()) * 64 + m.to();
-      score = history[index / 64][index % 64];
+      score = history[hist_bucket(threats, m)][index / 64][index % 64];
       if (cont1) score += cont1[index];
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
@@ -112,7 +112,7 @@ Move MovePicker::next() {
     case GEN_QUIETS:
       generate<QUIETS>(pos_, quiets_);
       if (!skip_quiets_) score_moves(pos_, quiets_, quiet_scores_, Move(), killer1_, killer2_, history_, cont1_, cont2_, pawn_, cont4_,
-                                   low_ply_, low_ply_pct_);
+                                   threats_, low_ply_, low_ply_pct_);
       stage_ = QUIET_MOVES;
       [[fallthrough]];
     case QUIET_MOVES:
