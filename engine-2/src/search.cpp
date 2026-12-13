@@ -242,7 +242,7 @@ TUNE_PARAM(TM_SURPRISE_PCT, 100, 50, 200);
 // per centipawn this depth's score is below our previous search's final
 // score (two plies ago, same side), at most TM_MOVE_DROP_MAX; a rise saves
 // as much, at most TM_MOVE_RISE_MAX (as Stockfish's falling eval). 0 = off.
-TUNE_PARAM(TM_MOVE_DROP_PER_CP, 1, 0, 5);
+TUNE_PARAM(TM_MOVE_DROP_PER_CP, 0, 0, 5);
 TUNE_PARAM(TM_MOVE_DROP_MAX, 40, 0, 150);
 TUNE_PARAM(TM_MOVE_RISE_MAX, 20, 0, 80);
 
