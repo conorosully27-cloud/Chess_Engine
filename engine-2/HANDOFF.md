@@ -186,7 +186,16 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
+**Current best: ChessMcEngineFace 8.3.2** (Dec 13) = 8.3.1 plus
+fresher table entries (`TT_FRESH_MARGIN` 3 in `src/search.cpp`: a result
+for a position already in the table replaces it when its depth is at
+least the stored depth minus 3). **+7.2 +/- 5.5 over 8.3.1 at 40+0.4,
+H1 after 2,182 games** (+206 -161 =1815, LLR 3.01, LOS 99.5%, ptnml
+[2, 121, 802, 162, 4]; `~/matches/ttfresh-831.log`). Same network.
+Bench **968350**. Baseline for SPRTs: build it, copy to
+`~/matches/engine2-8.3.2`.
+
+**Before 8.3.2: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
 quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
 `src/search.cpp`: a stand pat at or above beta returns (eval + beta) /
 2). **+7.0 +/- 5.4 over 8.3 at 40+0.4, H1 after 1,982 games** (LOS
@@ -626,7 +635,8 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   bench 1003661 -> 968350): a result for a position already in the table
   replaces it when its depth is at least the stored depth minus 3 (was:
   only equal or deeper, or exact). SPRT [0, 5] vs 8.3.1 at 40+0.4,
-  running (`~/matches/ttfresh-831.log`).
+  **H1 at 2,182 games**: +206 -161 =1815, +7.2 +/- 5.5, LLR 3.01
+  (`~/matches/ttfresh-831.log`). **Released as 8.3.2.**
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
