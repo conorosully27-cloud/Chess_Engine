@@ -186,15 +186,16 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**8.3.2 withdrawn (Dec 13):** fresher table entries (`TT_FRESH_MARGIN` 3)
-passed vs 8.3.1 (+7.2 +/- 5.5, H1 at 2,182 games, `~/matches/ttfresh-831.log`)
-and was released here as 8.3.2, but 8.4 (below, from session
-session_01SZycVaGrgrF7oFj4MwYJrY on `claude/zealous-hopper-pz6olf`) had
-already landed. By the owner's rule it is being re-tested on top of 8.4:
-bench 1030481 (off = 1096068 = 8.4), SPRT [0, 5] vs 8.4 at 40+0.4,
-`~/matches/ttfresh-84.log`. If it passes it becomes 8.4.1.
+**Current best: ChessMcEngineFace 8.4.1** (Dec 13) = 8.4 plus fresher
+table entries (`TT_FRESH_MARGIN` 3: a result replaces a stored entry for
+the same position unless the stored one is more than 3 plies deeper).
+Bench **1030481** (8.4: 1096068). Passed vs 8.3.1 as 8.3.2 (+7.2 +/- 5.5,
+H1 at 2,182 games); 8.3.2 was withdrawn because 8.4 already existed, and
+re-tested on top of 8.4 at 40+0.4, SPRT [0, 5]: **880 games, +81 -62
+=737, +7.5 +/- 8.1, LOS 96.6%, LLR 1.49** (`~/matches/ttfresh-84.log`).
+Released by the owner on that result plus the earlier H1 vs 8.3.1.
 
-**Current best: ChessMcEngineFace 8.4** (Dec 13) = 8.3.1 plus threat
+**Previous: ChessMcEngineFace 8.4** (Dec 13) = 8.3.1 plus threat
 history (`THREAT_HIST` 1 in `src/search.cpp`: the main history in four
 tables by whether the move's start and target squares are attacked).
 **+3.2 +/- 3.8 over 8.3.1 at 40+0.4, 4,700 games, LOS 95.1%** (LLR 0.92,
@@ -662,7 +663,7 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   replaces it when its depth is at least the stored depth minus 3 (was:
   only equal or deeper, or exact). SPRT [0, 5] vs 8.3.1 at 40+0.4,
   **H1 at 2,182 games**: +206 -161 =1815, +7.2 +/- 5.5, LLR 3.01
-  (`~/matches/ttfresh-831.log`). Released as 8.3.2, then withdrawn: 8.4 already existed; re-test vs 8.4 running.
+  (`~/matches/ttfresh-831.log`). Released as 8.3.2, then withdrawn: 8.4 already existed; re-tested vs 8.4 and released as 8.4.1.
 - **PV slack for table replacement** (`TT_PV_FRESH` 2, 0 = off; on 8.3.2,
   bench 968350 -> 948263): a PV node's result replaces a same-position
   entry up to 2 plies deeper still (Stockfish's rule). Stopped at 80

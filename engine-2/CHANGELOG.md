@@ -5,6 +5,19 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.4.1: fresher table entries
+
+8.4 plus one search change (`TT_FRESH_MARGIN` 3 in `src/search.cpp`): a
+new result for a position already in the transposition table replaces the
+stored entry unless the stored one is more than 3 plies deeper (before:
+only if not deeper). Bench **1030481** (8.4: 1096068).
+
+**Against 8.3.1** (as 8.3.2, 40+0.4, SPRT [0, 5]): H1 at 2,182 games,
++206 -161 =1815, **+7.2 +/- 5.5**, LOS 99.5%.
+
+**Against 8.4** (40+0.4, SPRT [0, 5]): released by the owner at 880 games,
++81 -62 =737, **+7.5 +/- 8.1**, LOS 96.6%, LLR 1.49.
+
 ## 8.4: threat history
 
 8.3.1 plus one search change (`THREAT_HIST` 1 in `src/search.cpp`): the
