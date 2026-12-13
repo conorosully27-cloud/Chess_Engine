@@ -11,6 +11,31 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Fractional quiet late move reductions, on 8.3.1 (Dec 2026)
+
+**Change** (`LMR_FRAC` 1, commit `146d1c2`): a late quiet move's
+reduction adds the table's value in hundredths of a ply and a continuous
+history term (history x 100 / `LMR_HISTORY`, still at most two plies
+either way) before rounding down once, instead of rounding the table
+value and the history term to whole plies separately. Bench 1003661 ->
+1036836 (3% more nodes).
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, stopped
+at 2,540 games under the +1-after-2,500 rule: +215 -209 =2116, **Elo
++0.8 +/- 5.1**, LOS 62.3%, LLR -1.23. Pentanomial [9, 148, 945, 164, 4]
+(`~/matches/lmrfrac-831.log`). It sat between -0.7 and +1.5 from 560
+games on.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. Moves with good history get slightly less
+reduction and bad ones slightly more, but the old rounding toward zero
+was already absorbed by the tuned `LMR_BASE`, `LMR_DIV` and
+`LMR_HISTORY`; a finer step without retuning those mostly moves the
+same moves by fractions that rarely cross a whole ply. A fair retry
+would be inside an SPSA of the three values. Off (`LMR_FRAC` 0, bench
+1003661 = 8.3.1).
+
 ## Big-cutoff history bonus, on 8.3.1 (Dec 2026)
 
 **Change** (`HIST_BIG_CUT` 1, commit `bc00fb8`; as Stockfish): when the

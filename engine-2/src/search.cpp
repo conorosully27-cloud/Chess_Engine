@@ -85,7 +85,7 @@ TUNE_PARAM(LMR_HISTORY, 5319, 500, 12000);
 // history term (a continuous LMR_HISTORY per ply, still at most two) are
 // added before rounding down once, instead of each rounded on its own.
 // 0 = off (whole plies each).
-TUNE_PARAM(LMR_FRAC, 1, 0, 1);
+TUNE_PARAM(LMR_FRAC, 0, 0, 1);  // flat on 8.3.1
 // Extra late move reduction at cut nodes (null-window nodes expected to
 // fail high).
 TUNE_PARAM(CUT_NODE_LMR, 1, 0, 3);
