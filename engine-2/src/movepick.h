@@ -61,7 +61,8 @@ inline PieceType captured_type(const Position& pos, Move m) {
 // move) from cont4.
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr,
-                 ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0);
+                 ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0,
+                 ContHistoryRow low_ply = nullptr, int low_ply_pct = 0);
 
 // Scores captures and promotions as score_moves does, but without SEE for
 // captures that aren't promotions, which is left until one is reached:
@@ -86,9 +87,11 @@ class MovePicker {
  public:
   MovePicker(const Position& pos, Move tt_move, Move killer1, Move killer2, const HistoryTable& history,
              ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr, const CaptureHistory* capt = nullptr,
-             ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0)
+             ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0,
+             ContHistoryRow low_ply = nullptr, int low_ply_pct = 0)
       : pos_(pos), tt_move_(tt_move), killer1_(killer1), killer2_(killer2), history_(history), cont1_(cont1),
-        cont2_(cont2), cont4_(cont4), pawn_(pawn), capt_(capt), threats_(threats) {}
+        cont2_(cont2), cont4_(cont4), pawn_(pawn), low_ply_(low_ply), low_ply_pct_(low_ply_pct), capt_(capt),
+        threats_(threats) {}
 
   Move next();
   // The search will prune every remaining quiet move that doesn't give
@@ -103,6 +106,8 @@ class MovePicker {
   const HistoryTable& history_;
   const ContHistoryRow cont1_, cont2_, cont4_;
   const ContHistoryRow pawn_;  // pawn history row for this pawn structure, or nullptr
+  const ContHistoryRow low_ply_;  // low-ply history row for this ply, or nullptr
+  const int low_ply_pct_;          // its weight in percent
   const CaptureHistory* const capt_;
   const Bitboard threats_;  // squares the opponent attacks (bucket 0 for all when 0)
   Stage stage_ = HASH_MOVE;
