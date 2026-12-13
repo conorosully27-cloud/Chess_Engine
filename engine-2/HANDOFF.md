@@ -200,7 +200,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 |---|---|---|---|
 | Threat history | `THREAT_HIST` 1 | 1096068 | **Accepted: 8.4** (+3.2 +/- 3.8 vs 8.3.1, 4,700 games) |
 | Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`) |
-| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 814657 | **Running** vs 8.4 (`~/matches/aspfh.log`): +4.3 +/- 11.0 at 480 games, LLR 0.30 |
+| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 814657 | **Paused by the owner** vs 8.4 at 2,004 games: +160 -152 =1692, +1.4 +/- 5.4, LOS 69%, LLR -0.74. Resume only on the owner's all clear: `cd matches/run-20261213-081232 && ~/tools/fastchess/fastchess -config file=config.json >> ~/matches/aspfh.log` (binaries `~/matches/aspfh`, `~/matches/engine2-8.4`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
 | Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
