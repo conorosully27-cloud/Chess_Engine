@@ -225,7 +225,8 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
 - **ADAPT_ASP** (`df12bda`, vs 8.3.1): the first aspiration window
   widens by 25% of the score change at the last depth (capped at 200cp).
   Bench 1071462. At 8s: 1,186 games, -1.2 +/- 9.0, +135 -139 =912, H0
-  (LLR -2.97). At 40s: running (`~/adaptasp-40s.log`).
+  (LLR -2.97). At 40s: the owner killed it at 1,060 games, -1.3 +/- 7.9,
+  +84 -88 =888, LLR -1.17.
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
