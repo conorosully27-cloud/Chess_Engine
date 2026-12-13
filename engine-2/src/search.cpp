@@ -289,7 +289,7 @@ TUNE_PARAM(RESEARCH_SHALLOWER_CP, 8, 0, 50);
 // search: the usual bonus for its depth when it beats alpha again, the
 // same against it when it doesn't (as Stockfish), times POST_LMR_PCT / 100.
 // 0 = off.
-TUNE_PARAM(POST_LMR_PCT, 100, 0, 200);
+TUNE_PARAM(POST_LMR_PCT, 0, 0, 200);  // lost on 8.4
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).

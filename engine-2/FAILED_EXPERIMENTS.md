@@ -11,6 +11,32 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Re-search continuation history, on 8.4 (Dec 2026)
+
+**Change** (`POST_LMR_PCT` 100, commit `58b7bdd`, merged onto 8.4 in
+`79112db`; as Stockfish): a reduced late quiet move that is searched
+again at full depth trains its continuation history entries (one, two
+and, when on, four plies back) on that second search: the usual cutoff
+bonus for its depth when it beats alpha again, the same against it when
+it doesn't. Bench on 8.4: 1096068 -> 1106787.
+
+**Result:** SPRT [0, 5] against 8.4 at 40+0.4, 4 at a time, killed by
+the owner at 460 games: +29 -44 =387, **Elo -11.3 +/- 11.3**, LOS 2.5%,
+LLR -2.03. Pentanomial [0, 37, 171, 22, 0]
+(`~/matches/postlmr-84.log`). Earlier legs, each stopped when a new
+baseline was released: 518 games against 8.3.1, +46 -47 =425, -0.7 +/-
+11.8 (`~/matches/postlmr-831.log`); 98 games against 8.3.2 (withdrawn),
++11 -5 =82 (`~/matches/postlmr-832.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** a loss on 8.4. Most re-searched moves fail low again,
+so the change is mostly an extra malus on late quiets that already got
+one at the next cutoff, which counts their failures twice. With 8.4's
+threat history now steering the same moves' ordering and reductions,
+the extra noise in the continuation tables seems to hurt more than on
+8.3.1, where it was flat. Off (`POST_LMR_PCT` 0, bench 1096068 = 8.4).
+
 ## Fractional quiet late move reductions, on 8.3.1 (Dec 2026)
 
 **Change** (`LMR_FRAC` 1, commit `146d1c2`): a late quiet move's
