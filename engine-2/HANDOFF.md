@@ -193,13 +193,25 @@ tables by whether the move's start and target squares are attacked).
 released at LOS 95% by the owner's rule). Same network as 8.3. Bench
 **1096068**. Baseline for SPRTs: build it, copy to `~/matches/engine2-8.4`.
 
-Queued experiments on 8.4, each a switch in `src/search.cpp`, off by
-default (bench with it on): null-move table guard (`NULL_TT_GUARD` 1,
-1304588), aspiration fail-high reduction (`ASP_FH_REDUCE` 1, 814657),
-quiescence table move (`QS_TT_MOVE` 1, 1065430), threat correction
-history (`CORR_THREAT_RATE` 25, 1184782; new idea), trend-shifted
-aspiration window (`ASP_TREND_PCT` 50, 969416; new idea). Owner's rule
-(Dec 13): 4 games at a time; release once LOS reaches 95%.
+Experiments of the Dec 12-13 session (all at 40+0.4, 4 games at a time,
+SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
+
+| Idea | Switch | Bench on | Result |
+|---|---|---|---|
+| Threat history | `THREAT_HIST` 1 | 1096068 | **Accepted: 8.4** (+3.2 +/- 3.8 vs 8.3.1, 4,700 games) |
+| Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`) |
+| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 814657 | **Running** vs 8.4 (`~/matches/aspfh.log`): +4.3 +/- 11.0 at 480 games, LLR 0.30 |
+| Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
+| Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
+| Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
+
+To test one of the untested three: build with its switch on, copy the
+binary to `~/matches/<name>`, reset the switch, then
+`SPRT=1 ELO0=0 ELO1=5 scripts/match.sh ~/matches/<name> ~/matches/engine2-8.4 40000 40+0.4 4`.
+If a test is cut off, resume it from its run folder
+(`matches/run-<stamp>/`) with `fastchess -config file=config.json`.
+Owner's rules (Dec 13): 4 games at a time; release once LOS reaches 95%
+(applied only past 1,000 games).
 
 **Before 8.4: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
 quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
