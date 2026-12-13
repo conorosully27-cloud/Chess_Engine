@@ -328,7 +328,12 @@ TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
 // Hash move in quiescence: the table's move, when it is among this
 // node's moves, is tried first; a quiescence result stores its best move.
 // 0 = off.
-TUNE_PARAM(QS_TT_MOVE, 0, 0, 1);
+TUNE_PARAM(QS_TT_MOVE, 0, 0, 1);  // flat-negative on 8.3.1
+// TT_FRESH_MARGIN: a result for a position already in the table replaces
+// it when its depth is at least the stored depth minus this (Stockfish
+// uses 4), so newer, nearly as deep results win. 0 = the old rule (only
+// an equal or deeper search, or an exact score, replaces).
+TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
@@ -1020,7 +1025,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       c = std::int16_t(std::clamp<std::int64_t>((c * scale + std::int64_t(error) * weight * rate) / scale, -limit, limit));
     }
   }
-  if (!excluding && (tte.depth <= depth || tte.key != check || bound == BOUND_EXACT)) {
+  if (!excluding && (tte.depth <= depth + TT_FRESH_MARGIN || tte.key != check || bound == BOUND_EXACT)) {
     // After a fail low every move scored below alpha and the "best" of them
     // is noise: keep the move already stored for this position, or store
     // none (so a revisit gets IIR, as a node with no known best move should).
