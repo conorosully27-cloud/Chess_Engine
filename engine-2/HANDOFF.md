@@ -186,16 +186,42 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.3.2** (Dec 13) = 8.3.1 plus
-fresher table entries (`TT_FRESH_MARGIN` 3 in `src/search.cpp`: a result
-for a position already in the table replaces it when its depth is at
-least the stored depth minus 3). **+7.2 +/- 5.5 over 8.3.1 at 40+0.4,
-H1 after 2,182 games** (+206 -161 =1815, LLR 3.01, LOS 99.5%, ptnml
-[2, 121, 802, 162, 4]; `~/matches/ttfresh-831.log`). Same network.
-Bench **968350**. Baseline for SPRTs: build it, copy to
-`~/matches/engine2-8.3.2`.
+**8.3.2 withdrawn (Dec 13):** fresher table entries (`TT_FRESH_MARGIN` 3)
+passed vs 8.3.1 (+7.2 +/- 5.5, H1 at 2,182 games, `~/matches/ttfresh-831.log`)
+and was released here as 8.3.2, but 8.4 (below, from session
+session_01SZycVaGrgrF7oFj4MwYJrY on `claude/zealous-hopper-pz6olf`) had
+already landed. By the owner's rule it is being re-tested on top of 8.4:
+bench 1030481 (off = 1096068 = 8.4), SPRT [0, 5] vs 8.4 at 40+0.4,
+`~/matches/ttfresh-84.log`. If it passes it becomes 8.4.1.
 
-**Before 8.3.2: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
+**Current best: ChessMcEngineFace 8.4** (Dec 13) = 8.3.1 plus threat
+history (`THREAT_HIST` 1 in `src/search.cpp`: the main history in four
+tables by whether the move's start and target squares are attacked).
+**+3.2 +/- 3.8 over 8.3.1 at 40+0.4, 4,700 games, LOS 95.1%** (LLR 0.92,
+released at LOS 95% by the owner's rule). Same network as 8.3. Bench
+**1096068**. Baseline for SPRTs: build it, copy to `~/matches/engine2-8.4`.
+
+Experiments of the Dec 12-13 session (all at 40+0.4, 4 games at a time,
+SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
+
+| Idea | Switch | Bench on | Result |
+|---|---|---|---|
+| Threat history | `THREAT_HIST` 1 | 1096068 | **Accepted: 8.4** (+3.2 +/- 3.8 vs 8.3.1, 4,700 games) |
+| Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`) |
+| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 814657 | **Running** vs 8.4 (`~/matches/aspfh.log`): +4.3 +/- 11.0 at 480 games, LLR 0.30 |
+| Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
+| Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
+| Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
+
+To test one of the untested three: build with its switch on, copy the
+binary to `~/matches/<name>`, reset the switch, then
+`SPRT=1 ELO0=0 ELO1=5 scripts/match.sh ~/matches/<name> ~/matches/engine2-8.4 40000 40+0.4 4`.
+If a test is cut off, resume it from its run folder
+(`matches/run-<stamp>/`) with `fastchess -config file=config.json`.
+Owner's rules (Dec 13): 4 games at a time; release once LOS reaches 95%
+(applied only past 1,000 games).
+
+**Before 8.4: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
 quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
 `src/search.cpp`: a stand pat at or above beta returns (eval + beta) /
 2). **+7.0 +/- 5.4 over 8.3 at 40+0.4, H1 after 1,982 games** (LOS
@@ -636,7 +662,12 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   replaces it when its depth is at least the stored depth minus 3 (was:
   only equal or deeper, or exact). SPRT [0, 5] vs 8.3.1 at 40+0.4,
   **H1 at 2,182 games**: +206 -161 =1815, +7.2 +/- 5.5, LLR 3.01
-  (`~/matches/ttfresh-831.log`). **Released as 8.3.2.**
+  (`~/matches/ttfresh-831.log`). Released as 8.3.2, then withdrawn: 8.4 already existed; re-test vs 8.4 running.
+- **PV slack for table replacement** (`TT_PV_FRESH` 2, 0 = off; on 8.3.2,
+  bench 968350 -> 948263): a PV node's result replaces a same-position
+  entry up to 2 plies deeper still (Stockfish's rule). Stopped at 80
+  games (+13 +/- 22) when 8.4 was found; off for now, to retest on 8.4
+  plus fresher entries if those pass.
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
