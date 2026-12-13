@@ -210,6 +210,11 @@ binary to `~/matches/<name>`, reset the switch, then
 `SPRT=1 ELO0=0 ELO1=5 scripts/match.sh ~/matches/<name> ~/matches/engine2-8.4 40000 40+0.4 4`.
 If a test is cut off, resume it from its run folder
 (`matches/run-<stamp>/`) with `fastchess -config file=config.json`.
+**Newer baseline elsewhere:** the owner's other session released
+ChessMcEngineFace 8.4.1 (8.4 + `TT_FRESH_MARGIN` 3, bench 1030481) on
+branch `claude/clever-hamilton-9d52iy`, commit b3ce70d. By the owner's
+rule a pass against 8.4 does not count: any experiment above, including
+the paused one, must be re-tested against 8.4.1 before release.
 Owner's rules (Dec 13): 4 games at a time; release once LOS reaches 95%
 (applied only past 1,000 games).
 
