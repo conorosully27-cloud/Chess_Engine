@@ -194,6 +194,53 @@ quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
 network as 8.3. Bench **1003661**. Baseline for SPRTs: build it, copy to
 `~/matches/engine2-8.3.1`.
 
+**Search ideas tried Dec 11-13 (branch `claude/cool-bardeen-9xe4gd`).**
+None passed, and each was reverted, so the branch's engine equals 8.3.1.
+They were tested at 8+0.08 first, with SPRT [0, 10]. An idea that scored
+-3 Elo or better there went on to 40+0.4 with SPRT [0, 5]. The first
+seven were tested against 8.3 and the last against 8.3.1. Logs are
+`~/<name>-8s.log` / `~/<name>-40s*.log`.
+- **HIST_BONUS_MARGIN** (`463052a`): a cutoff that beats beta by 80cp
+  gets the history bonus of one ply deeper. At 8s: 928 games, -2.6, +104
+  -111 =713, H0 (LLR -3.07). At 40s (two logs, a container restart in
+  between): 5,532 games, +0.5 +/- 3.6, +421 -413 =4698, H0 (LLR -3.04).
+- **PRIOR_BONUS** (`47c0e25`): when a node fails low, the opponent's
+  quiet move that led here gets the history and cont-history bonus. At
+  8s: 2,420 games, +1.9, +311 -298 =1811, H0 (LLR -3.04). At 40s (two
+  logs): 3,402 games, -1.0, +281 -291 =2830, H0 (LLR -2.95).
+- **PRIOR_PCT** (`398e870`): the same at 50%, and only when that move
+  was ordered after the parent's first 3. At 8s: 2,478 games, +2.1, +294
+  -279 =1905, H0 (LLR -2.98). At 40s: the owner killed it at 540 games,
+  -5.8, +38 -47 =455, LLR -1.25.
+- **IIR_STALE** (`c6dc666`): internal iterative reduction also when the
+  hash entry is 5+ plies shallower than the node. At 8s: 380 games,
+  -11.9, H0.
+- **THREAT_ORDER** (`27e52c1`): quiet moves of the piece that the null
+  move's refutation attacks get +8000 ordering score. At 8s: 798 games,
+  -5.2, H0.
+- **MATE_THREAT** (`e9fdbf0`): when the null move gets us mated, skip
+  futility and LMP and reduce one ply less. At 8s: 644 games, -9.2, H0.
+- **FUT_HIST_KEEP** (`02b1961`): futility pruning spares quiet moves
+  with history >= 12000. At 8s: 676 games, -5.1, H0.
+- **ADAPT_ASP** (`df12bda`, vs 8.3.1): the first aspiration window
+  widens by 25% of the score change at the last depth (capped at 200cp).
+  Bench 1071462. At 8s: 1,186 games, -1.2 +/- 9.0, +135 -139 =912, H0
+  (LLR -2.97). At 40s: running (`~/adaptasp-40s.log`).
+
+None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
+the owner logs failures there only on request.
+
+Untested ideas, in queue order:
+- **SE_DEPTH_GAP**: a smaller singular margin when the hash entry is much
+  deeper than the singular search.
+- **PIECE_LMR**: slightly less reduction as pieces come off the board.
+- **PV2_TM**: the time manager also counts changes in the PV's second
+  move as instability.
+- **DRAW_DRIFT**: reduce late quiet moves more when the halfmove clock is
+  high and the eval is near 0.
+- **SEE_HIST**: loosen the quiet SEE-pruning threshold for moves with
+  good history.
+
 **Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
 v17-1536-warm's final net (epoch 10, `nets/engine-8.3.nnue`, x1.021 to
 7.3's scale). **+15.0 +/- 9.0 over 8.2 at 8+0.08, H1 after 1,186 games** (LOS 99.94%;
