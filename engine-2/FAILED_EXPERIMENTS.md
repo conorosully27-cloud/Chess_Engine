@@ -1544,3 +1544,22 @@ the base of steps 3 and 4 since it costs nothing.
 capture in quiescence (a piece taking something cheaper that a pawn
 defends); SEE adds the rarer cases (guarded by a minor or a rook, x-rays),
 too few to show at this time control.
+
+## Null-move table guard (Dec 2026)
+
+**Change:** skip the null move when the table entry is an upper bound
+below beta (`NULL_TT_GUARD` 1), the guard Stockfish and others use.
+Commit `aecf972` on `claude/zealous-hopper-pz6olf`, switch left off.
+Bench 1096068 -> 1304588 (19% more nodes).
+
+**Result:** SPRT against 8.4 (40+0.4, 4 at a time): H0 after 1,050 games,
++74 -95 =881, Elo -7.0 +/- 7.8, LOS 4.0%, LLR -2.95,
+Ptnml [2, 76, 389, 57, 1].
+
+**Prior:** 5/10.
+
+**Commentary:** the guard costs 19% more nodes for the null moves it
+blocks, and those null moves mostly failed low cheaply anyway. Our null
+move already needs eval >= beta, and the table's upper bounds are often
+from shallower searches, so the guard throws away more good cutoffs than
+bad ones.
