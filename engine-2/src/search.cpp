@@ -72,6 +72,13 @@ TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
 TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
 TUNE_PARAM(SEE_CAPTURE_MARGIN, 67, 20, 300);
+// Capture futility: at depth <= CAP_FUT_DEPTH off the main line, a
+// capture is skipped when the static evaluation plus the captured piece,
+// CAP_FUT_BASE + CAP_FUT_MARGIN per ply and its capture history / 64
+// still can't reach alpha (as Stockfish). 0 = off (8.4).
+TUNE_PARAM(CAP_FUT_DEPTH, 5, 0, 10);
+TUNE_PARAM(CAP_FUT_BASE, 150, 0, 500);
+TUNE_PARAM(CAP_FUT_MARGIN, 110, 30, 300);
 
 // Late move reductions by depth and move number, in hundredths of a ply:
 // LMR_BASE + ln(depth) ln(move) * 100 / LMR_DIV (before tuning: 1 + ... / 2).
@@ -896,6 +903,12 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
       if (see_prune && !pos.see_ge(move, quiet ? -SEE_QUIET_MARGIN * depth * depth : -SEE_CAPTURE_MARGIN * depth) &&
+          !gives_check())
+        continue;
+      // Capture futility: even winning this piece with room to spare can't reach alpha.
+      if (!pv_node && !in_check && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
+          best_score > -(TB_WIN - MAX_PLY) &&
+          static_eval + CAP_FUT_BASE + CAP_FUT_MARGIN * depth + SEE_VALUE[captured_type(pos, move)] + *capt_entry / 64 <= alpha &&
           !gives_check())
         continue;
     }
