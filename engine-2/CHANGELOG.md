@@ -5,6 +5,24 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.4: threat history
+
+8.3.1 plus one search change (`THREAT_HIST` 1 in `src/search.cpp`): the
+main quiet-move history is kept in four tables instead of one, chosen by
+whether the move's start square and its target square are attacked by
+the opponent (`hist_bucket` in `src/movepick.h`), as Ethereal and Berserk
+do. A move that takes an attacked piece to safety and the same move into
+an attacked square are now learned apart. Ordering, history pruning and
+late move reductions all read the bucket's entry. Same network as 8.3.
+Bench **1096068** (8.3.1: 1003661).
+
+**Against 8.3.1** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): released by
+the owner's rule (at LOS 95%) before the SPRT finished, at **4,700
+games**, +425 -382 =3893, **+3.2 +/- 3.8**, LOS 95.1%, LLR 0.92 (31%),
+pentanomial [4, 296, 1713, 327, 10]. The run was resumed once after a
+container restart. A first run at 3 at a time was abandoned after 17
+games when the owner asked for 4.
+
 ## 8.3.1: quiescence stand-pat softening
 
 8.3 plus one search change (`QS_STANDPAT_SOFT` 1 in `src/search.cpp`):

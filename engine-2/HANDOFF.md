@@ -186,7 +186,22 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
+**Current best: ChessMcEngineFace 8.4** (Dec 13) = 8.3.1 plus threat
+history (`THREAT_HIST` 1 in `src/search.cpp`: the main history in four
+tables by whether the move's start and target squares are attacked).
+**+3.2 +/- 3.8 over 8.3.1 at 40+0.4, 4,700 games, LOS 95.1%** (LLR 0.92,
+released at LOS 95% by the owner's rule). Same network as 8.3. Bench
+**1096068**. Baseline for SPRTs: build it, copy to `~/matches/engine2-8.4`.
+
+Queued experiments on 8.4, each a switch in `src/search.cpp`, off by
+default (bench with it on): null-move table guard (`NULL_TT_GUARD` 1,
+1304588), aspiration fail-high reduction (`ASP_FH_REDUCE` 1, 814657),
+quiescence table move (`QS_TT_MOVE` 1, 1065430), threat correction
+history (`CORR_THREAT_RATE` 25, 1184782; new idea), trend-shifted
+aspiration window (`ASP_TREND_PCT` 50, 969416; new idea). Owner's rule
+(Dec 13): 4 games at a time; release once LOS reaches 95%.
+
+**Before 8.4: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
 quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
 `src/search.cpp`: a stand pat at or above beta returns (eval + beta) /
 2). **+7.0 +/- 5.4 over 8.3 at 40+0.4, H1 after 1,982 games** (LOS
