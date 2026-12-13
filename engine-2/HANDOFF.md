@@ -1465,6 +1465,14 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
 - **Keep going (owner's rule, Dec 2026):** when an experiment fails (H0,
   or killed as flat), log it, switch it off, push, and start the next
   idea straight away without asking.
+- **Releasing from helper sessions (owner's rule, Dec 2026):** any
+  session (including the `chess-swarm` helpers) may push a new version to
+  `claude/clever-hamilton-9d52iy` when its SPRT passes, but only against
+  the latest version there: fetch before each SPRT and before pushing. A
+  pass against an older version must be merged onto the newest version
+  and pass an SPRT against it too. Never force-push. Every 2 hours the
+  main session checks that all tests are still running and restarts any
+  that stopped.
 - **Version numbering (owner's rule, Oct 2026):** a new major version
   each time a hundred mark on Stockfish's scale is passed: **4.0** for the
   first version stronger than 3100, 5.0 at 3200, and so on (3.0 was the
