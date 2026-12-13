@@ -268,6 +268,12 @@ TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
 // +12 +/- 9 at 40+0.4, +9 +/- 10 at 8+0.08, vs 6.8.
 TUNE_PARAM(RESEARCH_DEEPER_CP, 40, 0, 200);
 TUNE_PARAM(RESEARCH_SHALLOWER_CP, 8, 0, 50);
+// Re-search history: a reduced late quiet move that is searched again at
+// full depth trains its continuation history entries on that second
+// search: the usual bonus for its depth when it beats alpha again, the
+// same against it when it doesn't (as Stockfish), times POST_LMR_PCT / 100.
+// 0 = off.
+TUNE_PARAM(POST_LMR_PCT, 100, 0, 200);
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).
@@ -913,7 +919,16 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           else if (RESEARCH_SHALLOWER_CP && score < best_score + RESEARCH_SHALLOWER_CP)
             full_depth--;
         }
-        if (full_depth > new_depth - reduction) score = -negamax(full_depth, -alpha - 1, -alpha, ply + 1, !cut_node, false);
+        if (full_depth > new_depth - reduction) {
+          score = -negamax(full_depth, -alpha - 1, -alpha, ply + 1, !cut_node, false);
+          if (POST_LMR_PCT && quiet && !stopped_) {
+            const int amount = std::min(HIST_BONUS_MUL * full_depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * POST_LMR_PCT / 100 *
+                               (score > alpha ? 1 : -1);
+            const int index = piece * 64 + move.to();
+            for (std::int16_t* row : {cont1, cont2, cont4})
+              if (row) row[index] = std::int16_t(row[index] + amount - row[index] * std::abs(amount) / CONT_HIST_GRAVITY);
+          }
+        }
       }
       if (score > alpha && score < beta) score = -negamax(full_depth, -beta, -alpha, ply + 1, false, false);
     }
