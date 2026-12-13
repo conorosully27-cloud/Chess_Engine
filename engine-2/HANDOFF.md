@@ -637,6 +637,10 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   only equal or deeper, or exact). SPRT [0, 5] vs 8.3.1 at 40+0.4,
   **H1 at 2,182 games**: +206 -161 =1815, +7.2 +/- 5.5, LLR 3.01
   (`~/matches/ttfresh-831.log`). **Released as 8.3.2.**
+- **PV slack for table replacement** (`TT_PV_FRESH` 2, 0 = off; on 8.3.2,
+  bench 968350 -> 948263): a PV node's result replaces a same-position
+  entry up to 2 plies deeper still (Stockfish's rule). SPRT [0, 5] vs
+  8.3.2 at 40+0.4, running (`~/matches/ttpv-832.log`).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.

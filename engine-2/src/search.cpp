@@ -327,6 +327,10 @@ TUNE_PARAM(QS_TT_MOVE, 0, 0, 1);  // flat-negative on 8.3.1
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
 // an equal or deeper search, or an exact score, replaces).
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);
+// TT_PV_FRESH: extra slack for a PV node's result to replace a deeper
+// entry of the same position (Stockfish adds 2), since PV results matter
+// most. 0 = off.
+TUNE_PARAM(TT_PV_FRESH, 2, 0, 4);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
@@ -1008,7 +1012,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       c = std::int16_t(std::clamp<std::int64_t>((c * scale + std::int64_t(error) * weight * rate) / scale, -limit, limit));
     }
   }
-  if (!excluding && (tte.depth <= depth + TT_FRESH_MARGIN || tte.key != check || bound == BOUND_EXACT)) {
+  if (!excluding && (tte.depth <= depth + TT_FRESH_MARGIN + (pv_node ? TT_PV_FRESH : 0) || tte.key != check || bound == BOUND_EXACT)) {
     // After a fail low every move scored below alpha and the "best" of them
     // is noise: keep the move already stored for this position, or store
     // none (so a revisit gets IIR, as a node with no known best move should).
