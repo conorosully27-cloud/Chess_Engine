@@ -186,13 +186,16 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Testing (Dec 13): 8.4.1 + capture futility + low-ply history** (owner's
-request: the two promising helper ideas together). `CAP_FUT_DEPTH` 5 (from
-`claude/swarm-pruning`) and `LOW_PLY_HIST` 200 (from `claude/swarm-ordering`),
-bench 1070445 (both 0 = 1030481 = 8.4.1). SPRT [0, 5] vs 8.4.1 at 40+0.4,
-`~/matches/combo-841.log`. On a fail, set both to 0.
+**Current best: ChessMcEngineFace 8.5** (Dec 14) = 8.4.1 plus capture
+futility (`CAP_FUT_DEPTH` 5, from `claude/swarm-pruning`) and low-ply
+history (`LOW_PLY_HIST` 200, from `claude/swarm-ordering`), tested together
+at the owner's request. Bench **1070445** (both 0 = 1030481 = 8.4.1).
+Vs 8.4.1 at 40+0.4, SPRT [0, 5]: **1,118 games, +90 -66 =962, +7.5 +/- 6.8,
+LOS 98.4%, LLR 2.06**, released by the owner's LOS-95%-past-1,000-games rule
+(`~/matches/combo-841.log`). Each idea alone vs 8.4 was paused, not failed:
+capture futility +4.1 at 840 games, low-ply history +5.5 at 882.
 
-**Current best: ChessMcEngineFace 8.4.1** (Dec 13) = 8.4 plus fresher
+**Previous: ChessMcEngineFace 8.4.1** (Dec 13) = 8.4 plus fresher
 table entries (`TT_FRESH_MARGIN` 3: a result replaces a stored entry for
 the same position unless the stored one is more than 3 plies deeper).
 Bench **1030481** (8.4: 1096068). Passed vs 8.3.1 as 8.3.2 (+7.2 +/- 5.5,

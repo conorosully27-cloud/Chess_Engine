@@ -5,6 +5,22 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.5: capture futility + low-ply history
+
+8.4.1 plus two search changes in `src/search.cpp`:
+- **Capture futility** (`CAP_FUT_DEPTH` 5): at depth 5 or less off the main
+  line, a capture is skipped when the static evaluation plus the captured
+  piece, a margin and its capture history still can't reach alpha.
+- **Low-ply history** (`LOW_PLY_HIST` 200): a quiet-move history table for
+  each of the first 5 plies from the root, cleared each search, added to
+  quiet-move ordering at 200 / (ply + 1) percent.
+
+Bench **1070445** (8.4.1: 1030481).
+
+**Against 8.4.1** (40+0.4, SPRT [0, 5]): released by the owner's rule (LOS
+95% past 1,000 games) at 1,118 games, +90 -66 =962, **+7.5 +/- 6.8**,
+LOS 98.4%, LLR 2.06.
+
 ## 8.4.1: fresher table entries
 
 8.4 plus one search change (`TT_FRESH_MARGIN` 3 in `src/search.cpp`): a
