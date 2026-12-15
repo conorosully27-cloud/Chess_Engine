@@ -5,6 +5,72 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.6: bullet-trained net (v22)
+
+8.5's search with a new network, `nets/engine-8.6.nnue` (same shape as 8.3's:
+1536 hidden units, SCReLU, 4 mirrored king buckets, 8 output buckets, fine
+output). Trained with bullet (`scripts/bullet`, `train --king-buckets 4`),
+warm-started from 8.3 (`scripts/nnue/e2nn_to_bullet.py`, `--init-from`) on
+1.77B positions (the 1.16B used for 8.3 interleaved with 620M new positions
+from the cloud generators), 300 superbatches of 100M, cosine LR. On 8.3's
+scale (mean |eval| 147.1 vs 147.4 cp, correlation 0.988). Bench **1016816**
+(8.5: 1070445).
+
+**Against 8.4.1** (8+0.08, SPRT [0, 5]): **H1** at 2,520 games, +345 -283
+=1892, **+8.6 +/- 6.3**, LLR 2.97, pentanomial [8, 195, 804, 233, 20].
+At 40+0.4, stopped at 1,000 games: +88 -80 =832, +2.8 +/- 7.9.
+
+**Against 8.5** (40+0.4, SPRT [0, 5]): released by the owner's rule (LOS
+95% past 1,000 games) at 3,042 games, +288 -252 =2502, **+4.1 +/- 4.6**,
+LOS 96.0%, LLR 1.46, pentanomial [3, 179, 1124, 209, 6].
+
+## 8.5: capture futility + low-ply history
+
+8.4.1 plus two search changes in `src/search.cpp`:
+- **Capture futility** (`CAP_FUT_DEPTH` 5): at depth 5 or less off the main
+  line, a capture is skipped when the static evaluation plus the captured
+  piece, a margin and its capture history still can't reach alpha.
+- **Low-ply history** (`LOW_PLY_HIST` 200): a quiet-move history table for
+  each of the first 5 plies from the root, cleared each search, added to
+  quiet-move ordering at 200 / (ply + 1) percent.
+
+Bench **1070445** (8.4.1: 1030481).
+
+**Against 8.4.1** (40+0.4, SPRT [0, 5]): released by the owner's rule (LOS
+95% past 1,000 games) at 1,118 games, +90 -66 =962, **+7.5 +/- 6.8**,
+LOS 98.4%, LLR 2.06.
+
+## 8.4.1: fresher table entries
+
+8.4 plus one search change (`TT_FRESH_MARGIN` 3 in `src/search.cpp`): a
+new result for a position already in the transposition table replaces the
+stored entry unless the stored one is more than 3 plies deeper (before:
+only if not deeper). Bench **1030481** (8.4: 1096068).
+
+**Against 8.3.1** (as 8.3.2, 40+0.4, SPRT [0, 5]): H1 at 2,182 games,
++206 -161 =1815, **+7.2 +/- 5.5**, LOS 99.5%.
+
+**Against 8.4** (40+0.4, SPRT [0, 5]): released by the owner at 880 games,
++81 -62 =737, **+7.5 +/- 8.1**, LOS 96.6%, LLR 1.49.
+
+## 8.4: threat history
+
+8.3.1 plus one search change (`THREAT_HIST` 1 in `src/search.cpp`): the
+main quiet-move history is kept in four tables instead of one, chosen by
+whether the move's start square and its target square are attacked by
+the opponent (`hist_bucket` in `src/movepick.h`), as Ethereal and Berserk
+do. A move that takes an attacked piece to safety and the same move into
+an attacked square are now learned apart. Ordering, history pruning and
+late move reductions all read the bucket's entry. Same network as 8.3.
+Bench **1096068** (8.3.1: 1003661).
+
+**Against 8.3.1** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): released by
+the owner's rule (at LOS 95%) before the SPRT finished, at **4,700
+games**, +425 -382 =3893, **+3.2 +/- 3.8**, LOS 95.1%, LLR 0.92 (31%),
+pentanomial [4, 296, 1713, 327, 10]. The run was resumed once after a
+container restart. A first run at 3 at a time was abandoned after 17
+games when the owner asked for 4.
+
 ## 8.3.1: quiescence stand-pat softening
 
 8.3 plus one search change (`QS_STANDPAT_SOFT` 1 in `src/search.cpp`):

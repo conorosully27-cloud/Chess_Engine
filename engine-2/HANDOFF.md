@@ -186,12 +186,67 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
+**Current best: ChessMcEngineFace 8.6** (Dec 15) = 8.5 plus a new net,
+`nets/engine-8.6.nnue` (v22): bullet, 4 king buckets, warm start from 8.3
+on 1.77B positions (8.3's data plus 620M from the cloud generators), 300
+superbatches. Bench **1016816**. Vs 8.4.1 at 8+0.08: H1 at 2,520 games,
++8.6 +/- 6.3. Vs 8.5 at 40+0.4, SPRT [0, 5]: **3,042 games, +288 -252
+=2502, +4.1 +/- 4.6, LOS 96.0%, LLR 1.46**, released by the owner's
+LOS-95%-past-1,000-games rule. Gains look larger at short time controls.
+
+**Previous: ChessMcEngineFace 8.5** (Dec 14) = 8.4.1 plus capture
+futility (`CAP_FUT_DEPTH` 5, from `claude/swarm-pruning`) and low-ply
+history (`LOW_PLY_HIST` 200, from `claude/swarm-ordering`), tested together
+at the owner's request. Bench **1070445** (both 0 = 1030481 = 8.4.1).
+Vs 8.4.1 at 40+0.4, SPRT [0, 5]: **1,118 games, +90 -66 =962, +7.5 +/- 6.8,
+LOS 98.4%, LLR 2.06**, released by the owner's LOS-95%-past-1,000-games rule
+(`~/matches/combo-841.log`). Each idea alone vs 8.4 was paused, not failed:
+capture futility +4.1 at 840 games, low-ply history +5.5 at 882.
+
+**Previous: ChessMcEngineFace 8.4.1** (Dec 13) = 8.4 plus fresher
+table entries (`TT_FRESH_MARGIN` 3: a result replaces a stored entry for
+the same position unless the stored one is more than 3 plies deeper).
+Bench **1030481** (8.4: 1096068). Passed vs 8.3.1 as 8.3.2 (+7.2 +/- 5.5,
+H1 at 2,182 games); 8.3.2 was withdrawn because 8.4 already existed, and
+re-tested on top of 8.4 at 40+0.4, SPRT [0, 5]: **880 games, +81 -62
+=737, +7.5 +/- 8.1, LOS 96.6%, LLR 1.49** (`~/matches/ttfresh-84.log`).
+Released by the owner on that result plus the earlier H1 vs 8.3.1.
+
+**Previous: ChessMcEngineFace 8.4** (Dec 13) = 8.3.1 plus threat
+history (`THREAT_HIST` 1 in `src/search.cpp`: the main history in four
+tables by whether the move's start and target squares are attacked).
+**+3.2 +/- 3.8 over 8.3.1 at 40+0.4, 4,700 games, LOS 95.1%** (LLR 0.92,
+released at LOS 95% by the owner's rule). Same network as 8.3. Bench
+**1096068**. Baseline for SPRTs: build it, copy to `~/matches/engine2-8.4`.
+
+Experiments of the Dec 12-13 session (all at 40+0.4, 4 games at a time,
+SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
+
+| Idea | Switch | Bench on | Result |
+|---|---|---|---|
+| Threat history | `THREAT_HIST` 1 | 1096068 | **Accepted: 8.4** (+3.2 +/- 3.8 vs 8.3.1, 4,700 games) |
+| Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`); also +3.9 +/- 5.1 vs 8.3.1 at 2,500 games (LLR 1.03) on `claude/swarm-pruning`, stopped for the new baselines |
+| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 814657 | **Running** vs 8.4 (`~/matches/aspfh.log`): +4.3 +/- 11.0 at 480 games, LLR 0.30 |
+| Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
+| Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
+| Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
+
+To test one of the untested three: build with its switch on, copy the
+binary to `~/matches/<name>`, reset the switch, then
+`SPRT=1 ELO0=0 ELO1=5 scripts/match.sh ~/matches/<name> ~/matches/engine2-8.4 40000 40+0.4 4`.
+If a test is cut off, resume it from its run folder
+(`matches/run-<stamp>/`) with `fastchess -config file=config.json`.
+Owner's rules (Dec 13): 4 games at a time; release once LOS reaches 95%
+(applied only past 1,000 games).
+
+**Before 8.4: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
 quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
 `src/search.cpp`: a stand pat at or above beta returns (eval + beta) /
 2). **+7.0 +/- 5.4 over 8.3 at 40+0.4, H1 after 1,982 games** (LOS
 99.4%); with an earlier cut-short run, about +4 over 4,900 games. Same
-network as 8.3. Bench **1003661**. Baseline for SPRTs: build it, copy to
+network as 8.3. At 8+0.08 it was also ahead: +10.9 +/- 12.0 over 800
+games (+112 -87 =601, LOS 96.2%, LLR 1.09), stopped by the owner as
+enough evidence (`~/matches/831-vs-83-8s.log`). Bench **1003661**. Baseline for SPRTs: build it, copy to
 `~/matches/engine2-8.3.1`.
 
 **Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
@@ -599,6 +654,38 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   about 20% less shallow eval error than 7.3's. SPRT [0, 5] vs 8.3 at
   40+0.4, killed by the owner at 2,400 games: +190 -189 =2021, +0.1 +/-
   4.9, LLR -1.84 (`~/matches/netmargin-83.log`). Off (bench 990463 = 8.3).
+- **Quiescence capture fail-high softening** (`QS_FH_SOFT`, 0 = off; on
+  8.3.1, bench 1003661 -> 915524): a capture at or above beta in
+  quiescence returns (score + beta) / 2. SPRT [0, 5] vs 8.3.1 at
+  40+0.4, killed by the owner at 4,420 games: +362 -355 =3703, +0.5 +/-
+  3.8, LLR -2.61 (`~/matches/qsfh-831.log`). Off (bench 1003661 = 8.3.1).
+- **Reverse futility softening** (`RFP_SOFT`, 0 = off; on 8.3.1, bench
+  1003661 -> 957214): reverse futility returns (eval + beta) / 2. SPRT
+  [0, 5] vs 8.3.1 at 40+0.4, **H0 at 1,314 games**: +95 -112 =1107,
+  -4.5 +/- 6.8, LLR -2.95 (`~/matches/rfpsoft-831.log`). Off (bench
+  1003661 = 8.3.1).
+- **Big-cutoff history bonus** (`HIST_BIG_CUT` 1, 0 = off; on 8.3.1,
+  bench 1003661 -> 1015640): when a cutoff beats beta by more than
+  `HIST_BIG_CUT_CP` (80), the history bonus is the one for a ply deeper.
+  SPRT [0, 5] vs 8.3.1 at 40+0.4, killed by the owner at 400 games: +32
+  -45 =323, -11.3 +/- 12.8, LLR -1.52 (`~/matches/bigcut-831.log`). Off
+  (bench 1003661 = 8.3.1).
+- **Hash move in quiescence** (`QS_TT_MOVE` 1, 0 = off; on 8.3.1, bench
+  1003661 -> 1099075): quiescence tries the table's move first when it is
+  among its moves, and stores its own best move. SPRT [0, 5] vs 8.3.1 at
+  40+0.4, stopped by the owner at 1,482 games: +117 -128 =1237, -2.6 +/-
+  6.8, LLR -2.09 (`~/matches/qstt-831.log`). Off (bench 1003661 = 8.3.1).
+- **Fresher table entries** (`TT_FRESH_MARGIN` 3, 0 = off; on 8.3.1,
+  bench 1003661 -> 968350): a result for a position already in the table
+  replaces it when its depth is at least the stored depth minus 3 (was:
+  only equal or deeper, or exact). SPRT [0, 5] vs 8.3.1 at 40+0.4,
+  **H1 at 2,182 games**: +206 -161 =1815, +7.2 +/- 5.5, LLR 3.01
+  (`~/matches/ttfresh-831.log`). Released as 8.3.2, then withdrawn: 8.4 already existed; re-tested vs 8.4 and released as 8.4.1.
+- **PV slack for table replacement** (`TT_PV_FRESH` 2, 0 = off; on 8.3.2,
+  bench 968350 -> 948263): a PV node's result replaces a same-position
+  entry up to 2 plies deeper still (Stockfish's rule). Stopped at 80
+  games (+13 +/- 22) when 8.4 was found; off for now, to retest on 8.4
+  plus fresher entries if those pass.
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
@@ -1434,6 +1521,17 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
   The cautious version resumed: exactly even at 800 games (0 +/- 15).
   **Owner: a good candidate to come back to** (longer time control, new
   network, or a coarser key).
+- **Keep going (owner's rule, Dec 2026):** when an experiment fails (H0,
+  or killed as flat), log it, switch it off, push, and start the next
+  idea straight away without asking.
+- **Releasing from helper sessions (owner's rule, Dec 2026):** any
+  session (including the `chess-swarm` helpers) may push a new version to
+  `claude/clever-hamilton-9d52iy` when its SPRT passes, but only against
+  the latest version there: fetch before each SPRT and before pushing. A
+  pass against an older version must be merged onto the newest version
+  and pass an SPRT against it too. Never force-push. Every 2 hours the
+  main session checks that all tests are still running and restarts any
+  that stopped.
 - **Version numbering (owner's rule, Oct 2026):** a new major version
   each time a hundred mark on Stockfish's scale is passed: **4.0** for the
   first version stronger than 3100, 5.0 at 3200, and so on (3.0 was the
