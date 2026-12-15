@@ -5,6 +5,25 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.6: bullet-trained net (v22)
+
+8.5's search with a new network, `nets/engine-8.6.nnue` (same shape as 8.3's:
+1536 hidden units, SCReLU, 4 mirrored king buckets, 8 output buckets, fine
+output). Trained with bullet (`scripts/bullet`, `train --king-buckets 4`),
+warm-started from 8.3 (`scripts/nnue/e2nn_to_bullet.py`, `--init-from`) on
+1.77B positions (the 1.16B used for 8.3 interleaved with 620M new positions
+from the cloud generators), 300 superbatches of 100M, cosine LR. On 8.3's
+scale (mean |eval| 147.1 vs 147.4 cp, correlation 0.988). Bench **1016816**
+(8.5: 1070445).
+
+**Against 8.4.1** (8+0.08, SPRT [0, 5]): **H1** at 2,520 games, +345 -283
+=1892, **+8.6 +/- 6.3**, LLR 2.97, pentanomial [8, 195, 804, 233, 20].
+At 40+0.4, stopped at 1,000 games: +88 -80 =832, +2.8 +/- 7.9.
+
+**Against 8.5** (40+0.4, SPRT [0, 5]): released by the owner's rule (LOS
+95% past 1,000 games) at 3,042 games, +288 -252 =2502, **+4.1 +/- 4.6**,
+LOS 96.0%, LLR 1.46, pentanomial [3, 179, 1124, 209, 6].
+
 ## 8.5: capture futility + low-ply history
 
 8.4.1 plus two search changes in `src/search.cpp`:

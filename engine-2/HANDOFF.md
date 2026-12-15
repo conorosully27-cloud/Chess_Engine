@@ -186,7 +186,15 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.5** (Dec 14) = 8.4.1 plus capture
+**Current best: ChessMcEngineFace 8.6** (Dec 15) = 8.5 plus a new net,
+`nets/engine-8.6.nnue` (v22): bullet, 4 king buckets, warm start from 8.3
+on 1.77B positions (8.3's data plus 620M from the cloud generators), 300
+superbatches. Bench **1016816**. Vs 8.4.1 at 8+0.08: H1 at 2,520 games,
++8.6 +/- 6.3. Vs 8.5 at 40+0.4, SPRT [0, 5]: **3,042 games, +288 -252
+=2502, +4.1 +/- 4.6, LOS 96.0%, LLR 1.46**, released by the owner's
+LOS-95%-past-1,000-games rule. Gains look larger at short time controls.
+
+**Previous: ChessMcEngineFace 8.5** (Dec 14) = 8.4.1 plus capture
 futility (`CAP_FUT_DEPTH` 5, from `claude/swarm-pruning`) and low-ply
 history (`LOW_PLY_HIST` 200, from `claude/swarm-ordering`), tested together
 at the owner's request. Bench **1070445** (both 0 = 1030481 = 8.4.1).
