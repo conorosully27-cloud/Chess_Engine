@@ -5,6 +5,70 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.5: capture futility + low-ply history
+
+8.4.1 plus two search changes in `src/search.cpp`:
+- **Capture futility** (`CAP_FUT_DEPTH` 5): at depth 5 or less off the main
+  line, a capture is skipped when the static evaluation plus the captured
+  piece, a margin and its capture history still can't reach alpha.
+- **Low-ply history** (`LOW_PLY_HIST` 200): a quiet-move history table for
+  each of the first 5 plies from the root, cleared each search, added to
+  quiet-move ordering at 200 / (ply + 1) percent.
+
+Bench **1070445** (8.4.1: 1030481).
+
+**Against 8.4.1** (40+0.4, SPRT [0, 5]): released by the owner's rule (LOS
+95% past 1,000 games) at 1,118 games, +90 -66 =962, **+7.5 +/- 6.8**,
+LOS 98.4%, LLR 2.06.
+
+## 8.4.1: fresher table entries
+
+8.4 plus one search change (`TT_FRESH_MARGIN` 3 in `src/search.cpp`): a
+new result for a position already in the transposition table replaces the
+stored entry unless the stored one is more than 3 plies deeper (before:
+only if not deeper). Bench **1030481** (8.4: 1096068).
+
+**Against 8.3.1** (as 8.3.2, 40+0.4, SPRT [0, 5]): H1 at 2,182 games,
++206 -161 =1815, **+7.2 +/- 5.5**, LOS 99.5%.
+
+**Against 8.4** (40+0.4, SPRT [0, 5]): released by the owner at 880 games,
++81 -62 =737, **+7.5 +/- 8.1**, LOS 96.6%, LLR 1.49.
+
+## 8.4: threat history
+
+8.3.1 plus one search change (`THREAT_HIST` 1 in `src/search.cpp`): the
+main quiet-move history is kept in four tables instead of one, chosen by
+whether the move's start square and its target square are attacked by
+the opponent (`hist_bucket` in `src/movepick.h`), as Ethereal and Berserk
+do. A move that takes an attacked piece to safety and the same move into
+an attacked square are now learned apart. Ordering, history pruning and
+late move reductions all read the bucket's entry. Same network as 8.3.
+Bench **1096068** (8.3.1: 1003661).
+
+**Against 8.3.1** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): released by
+the owner's rule (at LOS 95%) before the SPRT finished, at **4,700
+games**, +425 -382 =3893, **+3.2 +/- 3.8**, LOS 95.1%, LLR 0.92 (31%),
+pentanomial [4, 296, 1713, 327, 10]. The run was resumed once after a
+container restart. A first run at 3 at a time was abandoned after 17
+games when the owner asked for 4.
+
+## 8.3.1: quiescence stand-pat softening
+
+8.3 plus one search change (`QS_STANDPAT_SOFT` 1 in `src/search.cpp`):
+when quiescence search stands pat at or above beta (outside mate
+scores), it returns the average of the corrected static evaluation and
+beta instead of the evaluation itself, as Stockfish does. A stand pat
+far above beta is an estimate, not a proven margin. (Fail-high softening
+in the main search was flat on 7.0; quiescence was never tried.) Same
+network as 8.3. Bench **1003661** (8.3: 990463).
+
+**Against 8.3** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): **H1 after
+1,982 games**, +175 -135 =1672, **+7.0 +/- 5.4**, LOS 99.4%, LLR 2.96,
+pentanomial [1, 99, 753, 135, 3]. An earlier run of the same build, cut
+short at 3,020 games when the container was replaced, stood at +238 -214
+=2568, +2.8 +/- 4.4, LOS 89.3%; both together: 4,900 games, +403 -347
+=4150, about **+4.0 +/- 3.8**.
+
 ## 8.3: the same run, finished (epoch 10)
 
 8.2's code with run v17-1536-warm's **final net (epoch 10)** instead of
@@ -61,7 +125,10 @@ tried earlier elsewhere. Same network (`nets/engine-7.3.nnue`). Bench
 **Against 8.0** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): released by
 the owner before the SPRT finished, at **3,300 games**, +323 -286 =2691,
 **+3.9 +/- 4.7**, LOS 95.0%, LLR 1.24 (42%), pentanomial [6, 211, 1180,
-246, 7] (`~/matches/evalhist-80.log`). It led for the whole run (peak
+246, 7] (`~/matches/evalhist-80.log`). Continued after release for
+confidence and stopped by the owner at **3,618 games**: +358 -313 =2947,
+**+4.3 +/- 4.5**, LOS 97.1%, LLR 1.75 (60%), pentanomial [6, 233, 1289,
+272, 9] (peak LLR 2.06, LOS 97.9% at 3,584). It led for the whole run (peak
 +7.5, LOS 98.3%, LLR 2.02 at 1,580 games), unlike the flat changes before
 it, whose early leads faded by 1,000 games. Comparable to 7.1's release
 (+6 +/- 6, LOS 96.5%, LLR 1.60 at 40+0.4).
