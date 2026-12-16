@@ -36,10 +36,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   # build: no fused multiply-adds where one build has them and another not.
   target_compile_options(engine2_options INTERFACE -ffp-contract=off)
   if(ENGINE_AVX2)
-    target_compile_options(engine2_options INTERFACE -mavx2 -mpopcnt)
+    target_compile_options(engine2_options INTERFACE -mavx2 -mpopcnt -mbmi)
   endif()
   if(ENGINE_AVX512)
-    target_compile_options(engine2_options INTERFACE -mavx2 -mpopcnt -mavx512f -mavx512bw)
+    target_compile_options(engine2_options INTERFACE -mavx2 -mpopcnt -mbmi -mavx512f -mavx512bw)
   endif()
   if(WIN32)
     # MinGW: link the runtime in so engine2.exe runs without extra DLLs.

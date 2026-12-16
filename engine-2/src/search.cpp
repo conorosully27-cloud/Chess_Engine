@@ -767,7 +767,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
     set_threat_key(pos, ply);
     // Corrected by what searches of this pawn structure have found.
-    static_eval = raw_eval + corr_entries(pos, ply).total() / CORR_GRAIN;
+    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
   }
   eval_stack_[ply] = in_check ? EVAL_NONE : static_eval;
   if (EVAL_HIST_MUL && !in_check && !excluding && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0) {
@@ -795,6 +795,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
                               (NULL_EVAL_DIV > 0 ? std::min((eval - beta) / std::max(int(NULL_EVAL_DIV), 1), int(NULL_EVAL_MAX)) : 0);
         ply_move_[ply] = -1;
         pos.make_null_move();
+        tt_.prefetch(pos.key());
         const int score = -negamax(depth - 1 - reduction, -beta, -beta + 1, ply + 1, !cut_node, true);
         pos.unmake_null_move();
         if (stopped_) return 0;
@@ -852,8 +853,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
   const bool see_prune = !pv_node && !in_check && depth <= SEE_PRUNE_DEPTH;
   int quiets_tried = 0;
-  int quiets_searched[MoveList::MAX_MOVES];  // piece * 64 + to of quiet moves tried
-  int quiets_bucket[MoveList::MAX_MOVES];  // ... and their threat buckets
+  std::uint16_t quiets_searched[MoveList::MAX_MOVES];  // (bucket << 10) | (piece * 64 + to)
   std::int16_t* captures_searched[MoveList::MAX_MOVES];  // capture history entries of captures tried
   int captures_count = 0;
   int quiets_count = 0;
@@ -1048,13 +1048,16 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             cont_add(low_ply_row, piece * 64 + move.to(), bonus);
             // The quiet moves tried before it failed here: count against them.
             for (int q = 0; q < quiets_count; q++) {
-              int& hq = history_[quiets_bucket[q]][quiets_searched[q] / 64][quiets_searched[q] % 64];
+              const int packed = quiets_searched[q];
+              const int qb = packed >> 10;
+              const int qidx = packed & 1023;
+              int& hq = history_[qb][qidx >> 6][qidx & 63];
               hq = gravity(hq, -bonus, HIST_GRAVITY);
-              cont_add(cont1, quiets_searched[q], -bonus);
-              cont_add(cont2, quiets_searched[q], -bonus);
-              cont_add(cont4, quiets_searched[q], -bonus);
-              if (pawn_row) pawn_row[quiets_searched[q]] = std::int16_t(gravity(pawn_row[quiets_searched[q]], -bonus, PAWN_HIST_GRAVITY));
-              cont_add(low_ply_row, quiets_searched[q], -bonus);
+              cont_add(cont1, qidx, -bonus);
+              cont_add(cont2, qidx, -bonus);
+              cont_add(cont4, qidx, -bonus);
+              if (pawn_row) pawn_row[qidx] = std::int16_t(gravity(pawn_row[qidx], -bonus, PAWN_HIST_GRAVITY));
+              cont_add(low_ply_row, qidx, -bonus);
             }
           }
           break;
@@ -1062,10 +1065,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
     }
     if (futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
-    if (quiet) {
-      quiets_bucket[quiets_count] = bucket;
-      quiets_searched[quiets_count++] = piece * 64 + move.to();
-    }
+    if (quiet) quiets_searched[quiets_count++] = std::uint16_t((bucket << 10) | (piece * 64 + move.to()));
     else if (capt_entry) captures_searched[captures_count++] = capt_entry;
   }
 
@@ -1159,7 +1159,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   } else {
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate_lazy(pos, alpha, beta);
     set_threat_key(pos, ply);
-    best_score = raw_eval + corr_entries(pos, ply).total() / CORR_GRAIN;
+    best_score = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
     if (best_score >= beta) return QS_STANDPAT_SOFT && !is_mate_score(beta) && !is_mate_score(best_score) ? (best_score + beta) / 2 : best_score;
     if (best_score > alpha) alpha = best_score;
   }

@@ -157,6 +157,21 @@ class SearchWorker {
       return t;
     }
   };
+  // Fast sum of active correction history entries without building CorrEntries.
+  int corr_total(const Position& pos, int ply) const {
+    const Color us = pos.side_to_move();
+    int t = corr_history_[us][pos.pawn_key() & (CORR_SIZE - 1)] +
+            corr_non_pawn_[us][WHITE][pos.non_pawn_key(WHITE) & (CORR_SIZE - 1)] +
+            corr_non_pawn_[us][BLACK][pos.non_pawn_key(BLACK) & (CORR_SIZE - 1)];
+    if (CORR_CONT_ON && ply >= 2 && ply_move_[ply - 1] >= 0 && ply_move_[ply - 2] >= 0)
+      t += corr_cont_[ply_move_[ply - 2] * CONT_INDEX + ply_move_[ply - 1]];
+    if (corr_minmaj_on()) {
+      t += corr_minor_[us][pos.minor_key() & (CORR_SIZE - 1)] +
+           corr_major_[us][pos.major_key() & (CORR_SIZE - 1)];
+    }
+    if (corr_threat_on()) t += corr_threat_[us][threat_key_[ply]];
+    return t;
+  }
   CorrEntries corr_entries(const Position& pos, int ply) {
     const Color us = pos.side_to_move();
     std::int16_t* cont = nullptr;

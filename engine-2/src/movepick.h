@@ -125,8 +125,11 @@ class MovePicker {
   int quiet_scores_[MoveList::MAX_MOVES];
   int next_capture_ = 0, next_quiet_ = 0, next_bad_ = 0;
   int next_killer_ = 0;
-  bool killers_first_ = false;  // the killers were tried before the quiet moves (no push promotions)
+  bool killers_first_ = false;   // the killers are tried before the quiet moves (no push promotions)
+  bool killer1_emitted_ = false; // killer1_ was already returned in KILLERS stage
+  bool killer2_emitted_ = false; // killer2_ was already returned in KILLERS stage
   bool skip_quiets_ = false;
+  bool checks_only_ = false;     // GEN_QUIETS generated quiet checks only (plus push promos if any)
 };
 
 }  // namespace chess
