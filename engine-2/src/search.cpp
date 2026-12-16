@@ -417,22 +417,21 @@ bool tb_applies(const Position& pos) {
   return tb::largest() > 0 && pos.castling_rights() == 0 && popcount(pos.pieces()) <= tb::largest();
 }
 
-// Does the side to move have anything besides pawns and its king?
 // Every square the side not to move attacks (for threat history), or 0
 // when threat history is off.
-Bitboard attacks_by_them(const Position& pos) {
-  const Color them = ~pos.side_to_move();
-  const Bitboard occ = pos.pieces();
-  const Bitboard pawns = pos.pieces(them, PAWN);
-  Bitboard att = them == WHITE ? shift<9>(pawns) | shift<7>(pawns) : shift<-7>(pawns) | shift<-9>(pawns);
-  for (Bitboard b = pos.pieces(them, KNIGHT); b;) att |= KnightAttacks[pop_lsb(b)];
-  for (Bitboard b = pos.pieces(them, BISHOP, QUEEN); b;) att |= bishop_attacks(pop_lsb(b), occ);
-  for (Bitboard b = pos.pieces(them, ROOK, QUEEN); b;) att |= rook_attacks(pop_lsb(b), occ);
-  att |= KingAttacks[lsb(pos.pieces(them, KING))];
-  return att;
-}
+Bitboard attacks_by_them(const Position& pos) { return pos.attacks_by(~pos.side_to_move()); }
 Bitboard enemy_attacks(const Position& pos) { return THREAT_HIST ? attacks_by_them(pos) : 0; }
 
+// Fifty-move draw check that does not override checkmate on the 100th half-move.
+bool is_fifty_move_draw(const Position& pos) {
+  if (!pos.is_fifty_move()) return false;
+  if (!pos.in_check()) return true;
+  MoveList ev;
+  generate_legal(pos, ev);
+  return ev.size() > 0;
+}
+
+// Does the side to move have anything besides pawns and its king?
 bool has_pieces(const Position& pos) {
   const Color us = pos.side_to_move();
   return pos.pieces(us) & ~pos.pieces(us, PAWN) & ~pos.pieces(us, KING);
@@ -626,6 +625,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
       if (PARTIAL_ITER && depth > 1 && root_prev_searched_ && pv_length_[0] > 0 && pv_table_[0][0] != result.best) {
         result.pv.assign(pv_table_[0], pv_table_[0] + pv_length_[0]);
         result.best = result.pv[0];
+        result.score = root_pv_score_;
         // Tell the GUI, so the last PV it saw starts with the move played.
         // The depth is unfinished, so the score is the new move's so far.
         if (on_info) on_info(info_line(depth, root_pv_score_, root_pv_lower_, result.pv));
@@ -684,8 +684,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const bool pv_node = beta - alpha > 1;
 
   if (ply > 0) {
-    // A repeated position or the fifty-move rule is a draw.
-    if (pos.is_fifty_move() || pos.is_repetition()) return 0;
+    // A repeated position, insufficient material, or the fifty-move rule (not checkmate) is a draw.
+    if (pos.is_repetition() || pos.insufficient_material() || is_fifty_move_draw(pos)) return 0;
     if (ply >= MAX_PLY - 1) return evaluate(pos);
     // Mate distance pruning: no line from here beats a mate already found nearer the root.
     alpha = std::max(alpha, -MATE + ply);
@@ -865,9 +865,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   std::int16_t* const pawn_row =
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   std::int16_t* const low_ply_row = LOW_PLY_HIST && ply < LOW_PLY_N ? low_ply_history_[ply] : nullptr;
-  const Bitboard threats = enemy_attacks(pos);
   MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row, cont4, threats, low_ply_row, LOW_PLY_HIST / (ply + 1));
+                    pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST));
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;
@@ -877,20 +876,20 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (move == excluded || !pos.legal(move)) continue;
     const bool quiet = !move.is_capture() && !move.is_promotion();
     const Piece piece = pos.piece_on(move.from());
-    const int bucket = hist_bucket(threats, move);
+    const int bucket = quiet ? hist_bucket(picker.threats(), move) : 0;
     std::int16_t* const capt_entry = move.is_capture() ? &capt_history_[piece][move.to()][captured_type(pos, move)] : nullptr;
     legal++;
 
     // Pruned moves are decided before making them, which is cheaper. None
     // that give check, which is worked out only when a rule gets that far.
-    if (legal > 1) {
+    if (legal > 1 && best_score > -(TB_WIN - MAX_PLY)) {
       int checks = -1;  // whether the move gives check; -1: not known yet
       const auto gives_check = [&] {
         if (checks < 0) checks = pos.gives_check(move);
         return checks == 1;
       };
       // Once one quiet move is pruned by these two rules, every later one is
-      // too unless it gives check: the picker stops sorting them.
+      // too: the picker skips generating/scoring remaining quiets.
       if (futile && quiet && !gives_check()) {
         picker.skip_quiets();
         continue;
@@ -902,7 +901,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
-      if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH && best_score > -(TB_WIN - MAX_PLY)) {
+      if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH) {
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0);
@@ -914,7 +913,6 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         continue;
       // Capture futility: even winning this piece with room to spare can't reach alpha.
       if (!pv_node && !in_check && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
-          best_score > -(TB_WIN - MAX_PLY) &&
           static_eval + CAP_FUT_BASE + CAP_FUT_MARGIN * depth + SEE_VALUE[captured_type(pos, move)] + *capt_entry / 64 <= alpha &&
           !gives_check())
         continue;
@@ -998,7 +996,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
         if (full_depth > new_depth - reduction) score = -negamax(full_depth, -alpha - 1, -alpha, ply + 1, !cut_node, false);
       }
-      if (score > alpha && score < beta) score = -negamax(full_depth, -beta, -alpha, ply + 1, false, false);
+      if (score > alpha && score < beta) score = -negamax(new_depth, -beta, -alpha, ply + 1, false, false);
     }
     pos.unmake_move();
     if (ply == 0) root_move_nodes_[move.from() * 64 + move.to()] += nodes_ - nodes_before;
@@ -1063,6 +1061,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
       }
     }
+    if (futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
     if (quiet) {
       quiets_bucket[quiets_count] = bucket;
       quiets_searched[quiets_count++] = piece * 64 + move.to();
@@ -1128,6 +1127,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   pv_length_[ply] = ply;
   if ((++nodes_ & 2047) == 0) check_limits();
   if (stopped_) return 0;
+  if (ply > 0 && (pos.is_repetition() || pos.insufficient_material() || is_fifty_move_draw(pos))) return 0;
   if (ply >= MAX_PLY - 1) return evaluate(pos);
 
   const bool in_check = pos.in_check();
@@ -1137,15 +1137,19 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   std::uint32_t check = 0;
   const int alpha_at_start = alpha;
   Move tt_move;
+  int tt_eval = EVAL_NONE;
   if (QS_TT) {
     tte = &tt_.entry(pos.key());
     check = TranspositionTable::check(pos.key());
-    if (QS_TT_MOVE && tte->key == check && tte->bound != BOUND_NONE) tt_move = Move::from_raw(tte->move);
-    if (beta - alpha == 1 && tte->bound != BOUND_NONE && tte->key == check) {
-      const int score = from_tt(tte->score, ply);
-      if (tte->bound == BOUND_EXACT || (tte->bound == BOUND_LOWER && score >= beta) ||
-          (tte->bound == BOUND_UPPER && score <= alpha))
-        return score;
+    if (tte->bound != BOUND_NONE && tte->key == check) {
+      tt_eval = tte->eval;
+      if (QS_TT_MOVE) tt_move = Move::from_raw(tte->move);
+      if (beta - alpha == 1) {
+        const int score = from_tt(tte->score, ply);
+        if (tte->bound == BOUND_EXACT || (tte->bound == BOUND_LOWER && score >= beta) ||
+            (tte->bound == BOUND_UPPER && score <= alpha))
+          return score;
+      }
     }
   }
   int best_score;
@@ -1153,7 +1157,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   if (in_check) {
     best_score = -MATE + ply;
   } else {
-    raw_eval = evaluate_lazy(pos, alpha, beta);
+    raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate_lazy(pos, alpha, beta);
     set_threat_key(pos, ply);
     best_score = raw_eval + corr_entries(pos, ply).total() / CORR_GRAIN;
     if (best_score >= beta) return QS_STANDPAT_SOFT && !is_mate_score(beta) && !is_mate_score(best_score) ? (best_score + beta) / 2 : best_score;

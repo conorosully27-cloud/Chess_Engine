@@ -101,25 +101,36 @@ Move MovePicker::next() {
       killers_first_ = !push_promotion(pos_);
       [[fallthrough]];
     case KILLERS:
-      while (killers_first_ && next_killer_ < 2) {
-        const Move k = next_killer_++ == 0 ? killer1_ : killer2_;
-        if (k && k != tt_move_ && !k.is_capture() && !k.is_promotion() && (next_killer_ == 1 || k != killer1_) &&
-            pseudo_legal(pos_, k))
-          return k;
+      if (!skip_quiets_) {
+        while (killers_first_ && next_killer_ < 2) {
+          const Move k = next_killer_++ == 0 ? killer1_ : killer2_;
+          if (k && k != tt_move_ && !k.is_capture() && !k.is_promotion() && (next_killer_ == 1 || k != killer1_) &&
+              pseudo_legal(pos_, k))
+            return k;
+        }
       }
       stage_ = GEN_QUIETS;
       [[fallthrough]];
     case GEN_QUIETS:
-      generate<QUIETS>(pos_, quiets_);
-      if (!skip_quiets_) score_moves(pos_, quiets_, quiet_scores_, Move(), killer1_, killer2_, history_, cont1_, cont2_, pawn_, cont4_,
-                                   threats_, low_ply_, low_ply_pct_);
+      if (!skip_quiets_ || !killers_first_) {
+        generate<QUIETS>(pos_, quiets_);
+        if (!skip_quiets_)
+          score_moves(pos_, quiets_, quiet_scores_, Move(), killer1_, killer2_, history_, cont1_, cont2_, pawn_, cont4_,
+                      threats(), low_ply_, low_ply_pct_);
+      }
       stage_ = QUIET_MOVES;
       [[fallthrough]];
     case QUIET_MOVES:
       // The killers keep their scores, so the other moves come out in the
       // same order as when the killers came from this list.
       while (next_quiet_ < quiets_.count) {
-        const Move m = skip_quiets_ ? quiets_.moves[next_quiet_++] : pick_next(quiets_, quiet_scores_, next_quiet_++);
+        if (skip_quiets_) {
+          if (killers_first_) break;
+          const Move m = quiets_.moves[next_quiet_++];
+          if (m.is_promotion() && m != tt_move_) return m;
+          continue;
+        }
+        const Move m = pick_next(quiets_, quiet_scores_, next_quiet_++);
         if (m != tt_move_ && !(killers_first_ && (m == killer1_ || m == killer2_))) return m;
       }
       stage_ = BAD_CAPTURES;
