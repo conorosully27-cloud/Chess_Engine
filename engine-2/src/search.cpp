@@ -845,8 +845,11 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     }
   }
 
-  // Futility: near the leaves, quiet moves can't lift a hopeless position.
-  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth) <= alpha;
+  // Futility: near the leaves (or once LMR reduces a late quiet move near the
+  // leaves), quiet moves can't lift a hopeless position.
+  const int fut_margin_per_ply = FUT_MARGIN * NET_MARGIN_PCT / 100;
+  const bool node_futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + FUT_BASE + fut_margin_per_ply * depth <= alpha;
+  const bool tt_noisy = tt_move.is_capture() || tt_move.is_promotion();
   const bool prune_late = !pv_node && !in_check && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
   const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
@@ -888,24 +891,38 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (checks < 0) checks = pos.gives_check(move);
         return checks == 1;
       };
-      // Once one quiet move is pruned by these two rules, every later one is
-      // too: the picker skips generating/scoring remaining quiets.
-      if (futile && quiet && !gives_check()) {
-        picker.skip_quiets();
-        continue;
-      }
-      // Late move pruning: moves ordered this late almost never matter here.
-      if (prune_late && quiet && !gives_check() && ++quiets_tried > lmp_quiets) {
-        picker.skip_quiets();
-        continue;
-      }
-      // History pruning: quiet moves that have kept failing in similar
-      // positions, near the leaves, once something has been searched.
-      if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH) {
-        const int index = piece * 64 + move.to();
-        const int history = history_[bucket][piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
-                            (cont4 ? cont4[index] : 0);
-        if (history < -HIST_PRUNE_MARGIN * depth && !gives_check()) continue;
+      if (!pv_node && !in_check && quiet) {
+        // Expected search depth of this quiet move after base + node-level LMR.
+        // Monotonically non-increasing with `legal`, so once futility fires it
+        // holds for every remaining quiet move at this node.
+        int lmr_depth = depth;
+        if (depth >= 3 && legal > 2 && ply > 0) {
+          int r = LMR[std::min(depth, 63)][std::min(legal, 63)];
+          if (cut_node) r += CUT_NODE_LMR;
+          if (tt_noisy) r += TT_NOISY_LMR;
+          if (!improving && legal >= IMPROVING_LMR_MOVE) r += IMPROVING_LMR;
+          lmr_depth = std::max(depth - std::clamp(r, 0, depth - 2), 1);
+        }
+        // Once one quiet move is pruned by futility or LMP, every later one is
+        // too: the picker skips generating/scoring remaining quiets.
+        if ((node_futile || (lmr_depth <= FUT_DEPTH && static_eval + FUT_BASE + fut_margin_per_ply * lmr_depth <= alpha)) &&
+            !gives_check()) {
+          picker.skip_quiets();
+          continue;
+        }
+        // Late move pruning: moves ordered this late almost never matter here.
+        if (prune_late && !gives_check() && ++quiets_tried > lmp_quiets) {
+          picker.skip_quiets();
+          continue;
+        }
+        // History pruning: quiet moves that have kept failing in similar
+        // positions, at shallow effective depth, once something has been searched.
+        if (lmr_depth <= HIST_PRUNE_DEPTH) {
+          const int index = piece * 64 + move.to();
+          const int history = history_[bucket][piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
+                              (cont4 ? cont4[index] : 0);
+          if (history < -HIST_PRUNE_MARGIN * lmr_depth && !gives_check()) continue;
+        }
       }
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
       if (see_prune && !pos.see_ge(move, quiet ? -SEE_QUIET_MARGIN * depth * depth : -SEE_CAPTURE_MARGIN * depth) &&
@@ -963,7 +980,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (pos.in_check()) reduction--;  // a checking move: a ply less
         if (pv_node) reduction--;  // less on the main line
         if (cut_node) reduction += CUT_NODE_LMR;  // a refutation is expected: the late moves matter less
-        if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
+        if (tt_noisy) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
@@ -1061,7 +1078,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
       }
     }
-    if (futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
+    if (node_futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
     if (quiet) {
       quiets_bucket[quiets_count] = bucket;
       quiets_searched[quiets_count++] = piece * 64 + move.to();
