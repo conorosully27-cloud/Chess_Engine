@@ -27,9 +27,12 @@ struct StateInfo {
   int castling = 0;           // CastlingRight bits
   Square ep = NO_SQUARE;      // square a pawn could capture onto en passant
   int halfmove = 0;           // plies since the last capture or pawn move
+  int plies_from_null = 0;    // plies since the last null move (bounds repetition scans)
   int fullmove = 1;
   Bitboard checkers = 0;      // enemy pieces giving check to the side to move
-  Bitboard pinned = 0;        // pieces of the side to move pinned to their king
+  // Pieces of the side to move pinned to their king, computed lazily on first use.
+  mutable bool pinned_ready = false;
+  mutable Bitboard pinned = 0;
   // For gives_check, worked out on its first call at this position: the
   // squares from which each of our piece types would check the enemy king,
   // and our pieces that would uncover a check by one of our sliders.
@@ -67,23 +70,27 @@ class Position {
   int fullmove_number() const { return st().fullmove; }
   Key key() const { return st().key; }
   Bitboard checkers() const { return st().checkers; }
-  Bitboard pinned() const { return st().pinned; }
+  Bitboard pinned() const {
+    const StateInfo& s = st();
+    if (!s.pinned_ready) compute_pinned(s);
+    return s.pinned;
+  }
   bool in_check() const { return st().checkers != 0; }
 
   // Sums of psqt::PSQ over every piece (White minus Black) and of the
-  // pieces' phase weights, kept up to date as pieces move.
-  int psq_mg() const { return psq_mg_; }
-  int psq_eg() const { return psq_eg_; }
-  int phase() const { return phase_; }
-  // Zobrist hash of the pawns alone, for the evaluation's pawn cache.
+  // pieces' phase weights, computed on demand (used only by the non-NNUE fallback).
+  int psq_mg() const;
+  int psq_eg() const;
+  int phase() const;
+  // Zobrist hash of the pawns alone, for the evaluation's pawn cache and correction history.
   Key pawn_key() const { return pawn_key_; }
   // Zobrist hash of one side's pieces other than pawns (king included), for
   // the search's correction history.
   Key non_pawn_key(Color c) const { return non_pawn_key_[c]; }
   // Zobrist hashes of both sides' knights, bishops and kings, and of both
-  // sides' rooks, queens and kings, for the same.
-  Key minor_key() const { return minor_key_; }
-  Key major_key() const { return major_key_; }
+  // sides' rooks, queens and kings, computed on demand (only used if CORR_MINMAJ_RATE > 0).
+  Key minor_key() const { return compute_minor_key(); }
+  Key major_key() const { return compute_major_key(); }
   Move last_move() const { return st().move; }
   int game_ply() const { return int(states_.size()) - 1; }
 
@@ -95,6 +102,8 @@ class Position {
   // All pieces of both colors that attack s, given an occupancy.
   Bitboard attackers_to(Square s, Bitboard occ) const;
   bool is_attacked(Square s, Color by) const { return attackers_to(s, occ_) & pieces(by); }
+  // Every square attacked by pieces of color c.
+  Bitboard attacks_by(Color c) const;
 
   // Full legality test for a pseudo-legal move (see movegen.h).
   bool legal(Move m) const;
@@ -132,16 +141,11 @@ class Position {
   void move_piece(Square from, Square to);
   // Applies a Zobrist change for piece pc to the keys that hash it.
   void toggle_keys(Piece pc, Key z) {
-    const PieceType t = type_of(pc);
-    if (t == PAWN) {
-      pawn_key_ ^= z;
-      return;
-    }
-    non_pawn_key_[color_of(pc)] ^= z;
-    if (t == KNIGHT || t == BISHOP || t == KING) minor_key_ ^= z;
-    if (t == ROOK || t == QUEEN || t == KING) major_key_ ^= z;
+    if (type_of(pc) == PAWN) pawn_key_ ^= z;
+    else non_pawn_key_[color_of(pc)] ^= z;
   }
-  void update_check_info(StateInfo& s) const;
+  void update_checkers(StateInfo& s) const;
+  void compute_pinned(const StateInfo& s) const;
   void compute_check_squares(const StateInfo& s) const;
   bool ep_capturable(Square ep, Color stm) const;
   // Marks the accumulator of the position the next move (or null move)
@@ -152,10 +156,8 @@ class Position {
   Bitboard by_type_[PIECE_TYPE_NB];
   Bitboard by_color_[COLOR_NB];
   Bitboard occ_;
-  int psq_mg_, psq_eg_, phase_;
   Key pawn_key_;
   Key non_pawn_key_[COLOR_NB];
-  Key minor_key_, major_key_;
   Color side_;
   std::vector<StateInfo> states_;
   // Never shrinks: entries past game_ply() are stale and overwritten by

@@ -5,6 +5,30 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.7: bugfixes and NPS speedups
+
+8.6's network (`nets/engine-8.6.nnue`) with search/position bugfixes and speedups (~+7% NPS on bench, +33% TT capacity at power-of-two Hash sizes):
+- **Bugfixes:**
+  - `Position::repetitions()` bounded by `plies_from_null` so it does not walk backwards across null moves (`src/position.*`).
+  - Repetition, insufficient-material and fifty-move draw checks in `quiesce()`, `insufficient_material()` at `negamax()` entry, and fifty-move draw check no longer overrides checkmate on the 100th half-move (`src/search.cpp`).
+  - Guarded LMP, SEE pruning and futility pruning with `best_score > -(TB_WIN - MAX_PLY)` so mate escapes are never pruned (`src/search.cpp`).
+  - PV full-window re-search now uses `new_depth` instead of the decremented `full_depth` when `RESEARCH_SHALLOWER_CP` fires, and `PARTIAL_ITER` updates `result.score` (`src/search.cpp`).
+- **Speedups:**
+  - Lazy enemy attack map in `MovePicker` (computed only when quiet moves are reached), skipping quiet generation/scoring when `futile` is active (while preserving push promotions), and reusing `tte->eval` in `quiesce()` (`src/movepick.*`, `src/search.cpp`).
+  - Removed incremental `psq_mg_`/`psq_eg_`/`phase_`/`minor_key_`/`major_key_` updates from `make_move`/`unmake_move` (computed on demand for the non-NNUE fallback) and made `pinned` lazy so `make_null_move()` skips check/pin work (`src/position.*`).
+  - 64-byte aligned `ft_weight` rows with unrolled aligned AVX2 `add_sub` and `output_squared_fine` (`src/nnue.cpp`).
+  - Lemire fast-range TT indexing with disjoint low-32-bit verification keys, recovering ~25% wasted Hash RAM (`src/tt.*`).
+
+Bench **1027955** (8.6: 1016816).
+
+**Against 8.6** (8+0.08, SPRT [0, 5]): **H1** at 1,884 games, +287 -223
+=1374, **+11.8 +/- 7.7**, LOS 99.86%, LLR 2.96, pentanomial [13, 145, 563, 207, 14].
+
+**Against 8.6** (40+0.4, SPRT [0, 5], laptop 16 cores): stopped by the owner
+at 2,138 games, +250 -240 =1648, **+1.6 +/- 6.7**, LOS 68.4%, LLR -0.38,
+pentanomial [12, 161, 718, 161, 17]. Released on the strong 8+0.08 H1,
+non-regression at 40+0.4, bugfixes and NPS/TT-capacity gains.
+
 ## 8.6: bullet-trained net (v22)
 
 8.5's search with a new network, `nets/engine-8.6.nnue` (same shape as 8.3's:

@@ -186,7 +186,21 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.6** (Dec 15) = 8.5 plus a new net,
+**Current best: ChessMcEngineFace 8.7** (Dec 16) = 8.6 plus Phase 1 bugfixes
+and NPS speedups: `plies_from_null` repetition bound, `quiesce()` draw checks
+and checkmate-safe 50-move draw, `insufficient_material()` at `negamax()` entry,
+`best_score > -(TB_WIN - MAX_PLY)` guard on LMP/SEE/futility, PV re-search
+`new_depth` fix and `PARTIAL_ITER` `result.score` fix; lazy `enemy_attacks`
+and `pinned`, skipping quiet generation/scoring when `futile`, reusing
+`tte->eval` in `quiesce()`, removing dead PSQ/minor/major updates on the NNUE
+path, 64-byte aligned unrolled AVX2 `add_sub`/`output_squared_fine`, and Lemire
+fast-range TT indexing (+33% TT entries, ~+7% bench NPS). Bench **1027955**
+(8.6: 1016816). Vs 8.6 at 8+0.08, SPRT [0, 5]: **H1 at 1,884 games, +287 -223
+=1374, +11.8 +/- 7.7, LOS 99.86%, LLR 2.96**. Vs 8.6 at 40+0.4 (laptop, 16
+cores): **2,138 games, +250 -240 =1648, +1.6 +/- 6.7, LOS 68.4%, LLR -0.38**,
+released by the owner as the clean, faster 8.7 base.
+
+**Previous: ChessMcEngineFace 8.6** (Dec 15) = 8.5 plus a new net,
 `nets/engine-8.6.nnue` (v22): bullet, 4 king buckets, warm start from 8.3
 on 1.77B positions (8.3's data plus 620M from the cloud generators), 300
 superbatches. Bench **1016816**. Vs 8.4.1 at 8+0.08: H1 at 2,520 games,

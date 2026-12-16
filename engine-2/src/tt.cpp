@@ -6,10 +6,9 @@ namespace chess {
 
 void TranspositionTable::resize(std::size_t mb) {
   const std::size_t bytes = std::max<std::size_t>(mb, 1) * 1024 * 1024;
-  std::size_t entries = 1;
-  while (entries * 2 * sizeof(TTEntry) <= bytes) entries *= 2;
+  const std::size_t entries = std::max<std::size_t>(1, bytes / sizeof(TTEntry));
   table_.assign(entries, TTEntry{});
-  mask_ = entries - 1;
+  count_ = entries;
 }
 
 void TranspositionTable::clear() { std::fill(table_.begin(), table_.end(), TTEntry{}); }
