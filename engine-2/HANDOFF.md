@@ -186,7 +186,17 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.8** (Dec 17) = 8.7 plus quiet-check fix in
+**Current best: ChessMcEngineFace 8.9** (Dec 17) = 8.8 plus a butterfly main
+history: `HistoryTable` is `int16_t[threat bucket][colour * 64 + from][to]`
+(`bfly_row()`, `src/movepick.h`) instead of `[threat bucket][piece][to]`, all
+history parameters unchanged (Phase 2 #3a). Bench **1100147** (8.8: 1009314).
+Vs 8.8 at 40+0.4 (laptop, 16 cores), SPRT [0, 5]: stopped by the owner at about
+3,000 games, **LOS 93%**. Next in Phase 2 #3: a separate malus scale (3b), then a
+bonus-curve change (3c) and `EVAL_HIST_OFFSET` 600 vs 0 (3d), each as its own
+SPRT on top of 8.9; then #4 (capture-history SEE thresholds), #5 (3-entry TT
+buckets), #6 (null-move verification, Lazy SMP).
+
+**Previous: ChessMcEngineFace 8.8** (Dec 17) = 8.7 plus quiet-check fix in
 `MovePicker::skip_quiets()` (direct `generate_quiet_checks()` fast path) and a
 second wave of bit-exact speedups: `-mbmi` under `ENGINE_AVX2`,
 `__builtin_ctzll` `lsb()`, `RookEmpty`/`BishopEmpty` pre-filters, flat
