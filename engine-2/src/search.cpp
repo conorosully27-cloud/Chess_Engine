@@ -22,7 +22,7 @@ namespace {
 
 // Reverse futility: at depth <= RFP_DEPTH, return when the static
 // evaluation beats beta by RFP_MARGIN per ply.
-TUNE_PARAM(RFP_DEPTH, 4, 1, 12);
+TUNE_PARAM(RFP_DEPTH, 7, 1, 12);
 TUNE_PARAM(RFP_MARGIN, 72, 20, 250);
 // Reverse futility softening: return (eval + beta) / 2 instead of eval, as
 // 8.3.1 does for the quiescence stand pat (both cut on the net's guess
@@ -374,18 +374,8 @@ TUNE_PARAM(ASP_FH_REDUCE, 0, 0, 1);
 // half-width: a score that keeps rising usually rises again. 0 = off.
 TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
 
-using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
-LmrTable make_lmr() {
-  LmrTable t{};
-  for (int d = 1; d < 64; d++)
-    for (int m = 1; m < 64; m++)
-      t[d][m] = std::int8_t(LMR_BASE / 100.0 + std::log(d) * std::log(m) / (LMR_DIV / 100.0));
-  return t;
-}
-LmrTable LMR = make_lmr();
-
-// The same reductions in hundredths of a ply (for captures, whose offset
-// CAPT_LMR_BASE is in hundredths too, so values between whole plies count).
+// Late move reductions in hundredths of a ply (used for both quiet moves and
+// captures so fractional base reductions and history adjustments carry over).
 using Lmr100Table = std::array<std::array<std::int16_t, 64>, 64>;
 Lmr100Table make_lmr100() {
   Lmr100Table t{};
@@ -457,7 +447,6 @@ void SearchWorker::set_threat_key(const Position& pos, int ply) {
 }
 
 void search_params_changed() {
-  LMR = make_lmr();
   LMR100 = make_lmr100();
 }
 
@@ -959,29 +948,28 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // Not at the root: reducing there can miss a quicker mate.
       int reduction = 0;
       if (depth >= 3 && legal > 2 && quiet && !in_check && (CHECK_LMR || !pos.in_check()) && ply > 0) {  // pos: after the move
-        reduction = LMR[std::min(depth, 63)][std::min(legal, 63)];
-        if (pos.in_check()) reduction--;  // a checking move: a ply less
-        if (pv_node) reduction--;  // less on the main line
-        if (cut_node) reduction += CUT_NODE_LMR;  // a refutation is expected: the late moves matter less
-        if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
-        if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
-        if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
-        if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
+        int r100 = LMR100[std::min(depth, 63)][std::min(legal, 63)];
+        if (pos.in_check()) r100 -= 100;  // a checking move: a ply less
+        if (pv_node) r100 -= 100;  // less on the main line
+        if (cut_node) r100 += CUT_NODE_LMR * 100;  // a refutation is expected: the late moves matter less
+        if (tt_move.is_capture() || tt_move.is_promotion()) r100 += TT_NOISY_LMR * 100;  // the best move here is likely tactical
+        if (move == killer1 || move == killer2) r100 -= 100;  // less for moves that refuted others
+        if (move.from() == threat_sq) r100 -= THREAT_LMR * 100;  // the piece the opponent threatens
+        if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) r100 += IMPROVING_LMR * 100;  // getting worse: late quiets matter less
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
-        reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
-        reduction = std::clamp(reduction, 0, depth - 2);
+        r100 -= std::clamp(history * 100 / LMR_HISTORY, -200, 200);  // smooth fractional history adjustment
+        reduction = std::clamp(r100 / 100, 0, depth - 2);
       } else if (depth >= 3 && legal > 2 && capt_entry && !in_check && !pos.in_check() && ply > 0) {
         // Captures ordered late (losing ones, or ones that did badly before)
         // get a milder reduction, steered by capture history.
-        // Rounded down after the offset (adding 10000 keeps the division a floor).
-        reduction = (LMR100[std::min(depth, 63)][std::min(legal, 63)] - CAPT_LMR_BASE + 10000) / 100 - 100;
-        if (pv_node) reduction--;
-        if (cut_node) reduction += CUT_NODE_LMR;
-        reduction -= std::clamp(*capt_entry / CAPT_LMR_HISTORY, -2, 2);
-        if (move.from() == threat_sq) reduction -= THREAT_LMR;
-        reduction = std::clamp(reduction, 0, depth - 2);
+        int r100 = LMR100[std::min(depth, 63)][std::min(legal, 63)] - CAPT_LMR_BASE;
+        if (pv_node) r100 -= 100;
+        if (cut_node) r100 += CUT_NODE_LMR * 100;
+        r100 -= std::clamp(int(*capt_entry) * 100 / CAPT_LMR_HISTORY, -200, 200);
+        if (move.from() == threat_sq) r100 -= THREAT_LMR * 100;
+        reduction = std::clamp(r100 / 100, 0, depth - 2);
       }
       // Principal variation search: prove the move is no better with a null
       // window, and only search it fully if it is.
