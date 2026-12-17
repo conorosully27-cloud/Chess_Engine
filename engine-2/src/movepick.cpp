@@ -21,7 +21,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
     else if (m == killer2) score = KILLER2_SCORE;
     else {
       const int index = pos.piece_on(m.from()) * 64 + m.to();
-      score = history[hist_bucket(threats, m)][index / 64][index % 64];
+      score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][m.to()];
       if (cont1) score += cont1[index];
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
@@ -81,7 +81,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       const Piece pc = pos.piece_on(m.from());
       const Square to = m.to();
       const int index = pc * 64 + to;
-      score = history[hist_bucket(threats, m)][pc][to];
+      score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][to];
       if (cont1) score += cont1[index];
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];

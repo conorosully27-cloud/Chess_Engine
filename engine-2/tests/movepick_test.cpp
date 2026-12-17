@@ -86,7 +86,7 @@ void test_picker(const std::vector<Position>& positions) {
     for (int trial = 0; trial < 4; trial++) {
       for (auto& table : history)
         for (auto& row : table)
-          for (int& h : row) h = int(rng() % 2001) - 1000;
+          for (std::int16_t& h : row) h = std::int16_t(int(rng() % 2001) - 1000);
       const Bitboard threats = trial < 2 ? 0 : rng() & rng();  // threat buckets, random
       // Hash move and killers: real moves, or junk that may not be legal here.
       const auto any_move = [&] {
