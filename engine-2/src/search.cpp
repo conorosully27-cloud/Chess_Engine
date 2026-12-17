@@ -123,13 +123,22 @@ TUNE_PARAM(THREAT_LMR, 1, 0, 3);
 // -HIST_PRUNE_MARGIN per ply is skipped. 0 = off (flat on 5.2).
 TUNE_PARAM(HIST_PRUNE_DEPTH, 3, 0, 8);
 TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
-// Quiet history updates: a bonus of HIST_BONUS_MUL * depth - HIST_BONUS_SUB
-// (at most HIST_BONUS_MAX) for the move that cut off, the same against the
-// quiet moves tried before it, applied with gravity toward +/-HIST_GRAVITY
-// (main table) and +/-CONT_HIST_GRAVITY (continuation tables).
-TUNE_PARAM(HIST_BONUS_MUL, 323, 50, 600);
-TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
-TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
+// Quiet history updates: a bonus of
+//   HIST_BONUS_QUAD * depth^2 / 64 + HIST_BONUS_MUL * depth - HIST_BONUS_SUB
+// (at most HIST_BONUS_MAX; hist_bonus() below) for the move that cut off, the
+// same against the quiet moves tried before it, applied with gravity toward
+// +/-HIST_GRAVITY (main table) and +/-CONT_HIST_GRAVITY (continuation tables).
+// Up to 8.9 it was linear (QUAD 0, MUL 323, SUB 29, MAX 2461). The quadratic
+// start (Phase 2 #3c) was fitted to that line: equal at depth 3 and where the
+// line reaches the cap (depth ~8), slightly higher at depth 1-2 and slightly
+// lower at 4-7; SPSA then tunes all four.
+TUNE_PARAM(HIST_BONUS_QUAD, 425, 0, 2000);
+TUNE_PARAM(HIST_BONUS_MUL, 250, 50, 600);
+TUNE_PARAM(HIST_BONUS_SUB, -130, -600, 600);
+TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 6000);
+inline int hist_bonus(int depth) {
+  return std::min(HIST_BONUS_QUAD * depth * depth / 64 + HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX));
+}
 // Big-cutoff bonus: when the cutoff beats beta by more than
 // HIST_BIG_CUT_CP, the history bonus is the one for a ply deeper (as
 // Stockfish). 0 = off.
@@ -721,7 +730,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (TT_CUT_BONUS_PCT && score >= beta && tt_move && !tt_move.is_capture() && !tt_move.is_promotion()) {
           const Piece pc = pos.piece_on(tt_move.from());
           if (pc != NO_PIECE && color_of(pc) == pos.side_to_move()) {
-            const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * TT_CUT_BONUS_PCT / 100;
+            const int amount = hist_bonus(depth) * TT_CUT_BONUS_PCT / 100;
             if (amount > 0) {
               const int index = pc * 64 + tt_move.to();
               std::int16_t& h =
@@ -1026,7 +1035,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           // limit by a share of the bonus that shrinks as it nears it, so
           // entries saturate smoothly and recent results still count.
           const int bonus_depth = depth + (HIST_BIG_CUT && score > beta + HIST_BIG_CUT_CP ? 1 : 0);
-          const int bonus = std::min(HIST_BONUS_MUL * bonus_depth - HIST_BONUS_SUB, HIST_BONUS_MAX);
+          const int bonus = hist_bonus(bonus_depth);
           const auto gravity = [](int value, int amount, int limit) {
             return value + amount - value * std::abs(amount) / limit;
           };
@@ -1085,7 +1094,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     const Move prev = pos.last_move();
     if (prev && !prev.is_capture() && !prev.is_promotion()) {
       const int surprise = move_number_[ply - 1] <= 1 ? 0 : move_number_[ply - 1] > PRIOR_LATE_MOVE ? 2 : 1;
-      const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * PRIOR_BONUS_PCT * surprise / 100;
+      const int amount = hist_bonus(depth) * PRIOR_BONUS_PCT * surprise / 100;
       if (amount > 0) {
         const int index = ply_move_[ply - 1];
         std::int16_t& h = history_[ply_bucket_[ply - 1]][ply_bfly_[ply - 1] / 64][ply_bfly_[ply - 1] % 64];

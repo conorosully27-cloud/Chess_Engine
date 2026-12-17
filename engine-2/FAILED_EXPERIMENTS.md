@@ -15,6 +15,23 @@ code can be recovered), the results, how promising it looked beforehand
 8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
 below were measured against 8.7/8.8, and their code predates the butterfly table.
 
+## Separate quiet malus at 75% of the bonus, on 8.9 (Dec 2026)
+
+**Change** (branch `phase2-hist-malus`, commit `49a4f29`): new
+`HIST_MALUS_PCT` 75. The quiet moves tried before a cutoff now get 75% of the
+bonus against them instead of 100%, in the main, continuation, pawn and
+low-ply histories. The bonus and capture history were unchanged. At 100 the
+bench comes back to 8.9's exactly. Bench 1100147 -> 1239989.
+
+**Result:** SPRT [0, 5] against 8.9 at 40+0.4 (laptop, 16 cores): **failed**
+(reported by the owner; exact counts not recorded).
+
+**Prior:** 5/10.
+
+**Commentary:** a smaller malus did not help. The equal bonus/malus seems to
+suit the gravity scale it was tuned with. The value was picked by hand, not
+tuned; if this is revisited, SPSA `HIST_MALUS_PCT` (and try values above 100).
+
 ## Deeper RFP (depth 7) + centi-ply LMR100 with fractional history, on 8.8 (Dec 2026)
 
 **Change** (branch `phase2-rfp-lmr100`, commit `915b3cb`): raised `RFP_DEPTH`
