@@ -186,7 +186,23 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.7** (Dec 16) = 8.6 plus Phase 1 bugfixes
+**Current best: ChessMcEngineFace 8.8** (Dec 17) = 8.7 plus quiet-check fix in
+`MovePicker::skip_quiets()` (direct `generate_quiet_checks()` fast path) and a
+second wave of bit-exact speedups: `-mbmi` under `ENGINE_AVX2`,
+`__builtin_ctzll` `lsb()`, `RookEmpty`/`BishopEmpty` pre-filters, flat
+`StateInfo` stack with saved subkeys and zero-copy null-move accumulators
+(`acc_ply`), cached king squares, fast `update_checkers`/`is_attacked`, inline
+draw fast paths, bitboard pawn captures & unrolled piece movegen, dedicated
+`score_quiets()`, 8-reg AVX2 `add_sub`, 2-stream 4x-unrolled
+`output_squared_fine`, fixed Finny cache with diff/no-op fast paths, compact
+8-byte `eval_cache` (512 KiB), single-probe `evaluate_lazy()`, direct
+`corr_total()`, null-move TT prefetch, and packed `quiets_searched` (+7.0% bench
+NPS over 8.7, +17.0% over 8.6). Bench **1009314** (8.7: 1027955). Vs 8.7 at
+8+0.08, SPRT [0, 5]: **H1 at 880 games, +140 -88 =652, +20.6 +/- 10.7, LOS
+99.99%, LLR 2.96**. Vs 8.7 at 40+0.4 (laptop, 16 cores), SPRT [0, 5]: **H1 at
+1,090 games, +122 -81 =887, +13.1 +/- 8.3, LOS 99.90%, LLR 2.96**.
+
+**Previous: ChessMcEngineFace 8.7** (Dec 16) = 8.6 plus Phase 1 bugfixes
 and NPS speedups: `plies_from_null` repetition bound, `quiesce()` draw checks
 and checkmate-safe 50-move draw, `insufficient_material()` at `negamax()` entry,
 `best_score > -(TB_WIN - MAX_PLY)` guard on LMP/SEE/futility, PV re-search

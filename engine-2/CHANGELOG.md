@@ -5,6 +5,47 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.8: quiet-check fix and engine speedups
+
+Fixes 8.7's `MovePicker::skip_quiets()` dropping quiet checks in futile/LMP
+nodes via a direct `generate_quiet_checks()` fast path, and adds a second wave
+of bit-exact NPS speedups (+7.0% NPS over 8.7 / +17.0% over 8.6 on interleaved
+bench):
+- **Bugfix / MovePicker:**
+  - Direct [`generate_quiet_checks()`](src/movegen.cpp) (direct, discovered,
+    and castling checks, plus push promotions) when `skip_quiets()` is active,
+    restoring 100% of quiet checks without generating/scoring non-checking
+    quiets or computing `enemy_attacks()`.
+  - Dedicated `score_quiets()` stripping TT/emitted killer moves in place, and
+    early-exit `pick_next()`.
+- **Speedups:**
+  - **Bitboards & build (`CMakeLists.txt`, `src/bitboard.*`):** enabled `-mbmi`
+    under `ENGINE_AVX2` (`tzcnt`/`blsr`/`andn`), `__builtin_ctzll` in `lsb()`,
+    and L1-resident `RookEmpty`/`BishopEmpty` empty-ray pre-filters to skip
+    ~80% of magic lookups.
+  - **Position (`src/position.*`):** flat `StateInfo` stack (eliminates
+    128-byte double-copy per move), saved `pawn_key`/`non_pawn_key` (zero
+    Zobrist work on `unmake_move()`), `acc_ply` for zero-copy null moves,
+    cached `king_sq_[2]`, dedicated fast `update_checkers()`/`is_attacked()`,
+    and inline fast paths for `is_repetition()` and `insufficient_material()`.
+  - **MoveGen (`src/movegen.cpp`):** bitboard shift pawn captures and
+    compile-time unrolled piece generation.
+  - **NNUE / Eval / Search (`src/nnue.cpp`, `src/evaluate.cpp`, `src/search.*`):**
+    8-register AVX2 `add_sub`, spill-free 2-stream 4x-unrolled
+    `output_squared_fine`, fixed Finny cache with diff/no-op fast paths,
+    compact 8-byte `eval_cache` (512 KiB), single-probe `evaluate_lazy()`,
+    direct `corr_total()`, null-move TT prefetch, and packed `uint16_t`
+    `quiets_searched`.
+
+Bench **1009314** (8.7: 1027955, 8.6: 1016816).
+
+**Against 8.7** (8+0.08, SPRT [0, 5]): **H1** at 880 games, +140 -88 =652,
+**+20.6 +/- 10.7**, LOS 99.99%, LLR 2.96, pentanomial [3, 56, 273, 102, 6].
+
+**Against 8.7** (40+0.4, SPRT [0, 5], laptop 16 cores): **H1** at 1,090 games,
++122 -81 =887, **+13.1 +/- 8.3**, LOS 99.90%, LLR 2.96, pentanomial
+[1, 61, 384, 94, 5].
+
 ## 8.7: bugfixes and NPS speedups
 
 8.6's network (`nets/engine-8.6.nnue`) with search/position bugfixes and speedups (~+7% NPS on bench, +33% TT capacity at power-of-two Hash sizes):

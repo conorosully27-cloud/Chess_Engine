@@ -11,6 +11,47 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Deeper RFP (depth 7) + centi-ply LMR100 with fractional history, on 8.8 (Dec 2026)
+
+**Change** (branch `phase2-rfp-lmr100`, commit `915b3cb`): raised `RFP_DEPTH`
+from 4 to 7 (keeping `RFP_MARGIN` 72 and `IMPROVING_RFP` 53) and switched quiet
+and capture LMR to centi-ply `LMR100` accumulation with smooth fractional
+history scaling (`history * 100 / LMR_HISTORY`, clamped `[-200, 200]`),
+removing the redundant truncated integer `LMR` table. Bench 1009314 -> 948944
+(-6.0% nodes).
+
+**Result:** SPRT [0, 5] against 8.8 (`SpeedupsV2`) at 8+0.08: **H0 accepted**
+at 1,274 games, +148 -186 =940, **-10.4 +/- 9.0 Elo**, LOS 1.2%, LLR -2.96,
+pentanomial [6, 137, 390, 97, 7].
+
+**Prior:** 6/10.
+
+**Commentary:** clear loss when combined. Either deeper RFP at linear 72 cp/ply
+over-prunes at depths 5-7, or centi-ply fractional history shifts effective
+reductions off the SPSA-tuned integer `LMR_BASE`/`LMR_DIV`/`LMR_HISTORY`
+optimum (or both). Worth testing each half separately if revisited.
+
+## lmr_depth for quiet futility and history pruning, on 8.7 (Dec 2026)
+
+**Change** (branch `phase2-lmr-depth-pruning`, commit `125ed9c`): computed
+expected reduced depth `lmr_depth` (after base + cut-node + tt-noisy +
+non-improving LMR) before quiet futility and history pruning, using `lmr_depth`
+in place of `depth` for both depth limits and margins. Bench 1027955 ->
+1041374.
+
+**Result:**
+- **8+0.08** vs 8.7 (cloud, SPRT [0, 5]): stopped at 1,460 games, +196 -188
+  =1076, **+1.9 +/- 8.9 Elo**, LOS 66.3%, LLR -0.15.
+- **40+0.4** vs 8.7 (laptop 16 cores, SPRT [0, 5]): stopped by the owner at
+  4,962 games, +453 -435 =4074, **+1.3 +/- 3.8 Elo**, LOS 74.3%, LLR -1.66,
+  pentanomial [12, 325, 1788, 345, 11].
+
+**Prior:** 7/10.
+
+**Commentary:** flat (~+1 Elo at best over 5,000 LTC games). With `FUT_DEPTH` 6
+and `HIST_PRUNE_DEPTH` 3 already tuned on plain `depth`, pruning deeper reduced
+quiets did not add meaningful strength without retuning the margins.
+
 ## Bullet net from scratch, 8 king buckets, 1536 units (Dec 2026)
 
 The first net trained on bullet (scripts/bullet, 8.x's recipe): 8 king
