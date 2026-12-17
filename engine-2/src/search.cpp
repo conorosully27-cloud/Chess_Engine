@@ -130,6 +130,12 @@ TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
 TUNE_PARAM(HIST_BONUS_MUL, 323, 50, 600);
 TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
 TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
+// Separate quiet malus: the quiet moves tried before the one that cut off
+// get HIST_MALUS_PCT percent of the bonus against them (main, continuation,
+// pawn and low-ply histories), rather than the full bonus. Many quiets are
+// penalised per cutoff and only one rewarded, so the malus need not match it.
+// 100 = the same as the bonus (8.9). Capture history is unchanged.
+TUNE_PARAM(HIST_MALUS_PCT, 75, 25, 200);
 // Big-cutoff bonus: when the cutoff beats beta by more than
 // HIST_BIG_CUT_CP, the history bonus is the one for a ply deeper (as
 // Stockfish). 0 = off.
@@ -1051,18 +1057,19 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             if (pawn_row) pawn_row[piece * 64 + move.to()] = std::int16_t(gravity(pawn_row[piece * 64 + move.to()], bonus, PAWN_HIST_GRAVITY));
             cont_add(low_ply_row, piece * 64 + move.to(), bonus);
             // The quiet moves tried before it failed here: count against them.
+            const int malus = bonus * HIST_MALUS_PCT / 100;
             for (int q = 0; q < quiets_count; q++) {
               const int packed = quiets_searched[q];
               const int qb = packed >> 13;
               const int qbf = packed & 8191;
               std::int16_t& hq = history_[qb][qbf >> 6][qbf & 63];
-              hq = std::int16_t(gravity(hq, -bonus, HIST_GRAVITY));
+              hq = std::int16_t(gravity(hq, -malus, HIST_GRAVITY));
               const int qidx = quiets_index[q];
-              cont_add(cont1, qidx, -bonus);
-              cont_add(cont2, qidx, -bonus);
-              cont_add(cont4, qidx, -bonus);
-              if (pawn_row) pawn_row[qidx] = std::int16_t(gravity(pawn_row[qidx], -bonus, PAWN_HIST_GRAVITY));
-              cont_add(low_ply_row, qidx, -bonus);
+              cont_add(cont1, qidx, -malus);
+              cont_add(cont2, qidx, -malus);
+              cont_add(cont4, qidx, -malus);
+              if (pawn_row) pawn_row[qidx] = std::int16_t(gravity(pawn_row[qidx], -malus, PAWN_HIST_GRAVITY));
+              cont_add(low_ply_row, qidx, -malus);
             }
           }
           break;
