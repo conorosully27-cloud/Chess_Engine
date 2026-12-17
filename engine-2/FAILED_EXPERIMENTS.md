@@ -11,6 +11,10 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+**Phase 2 status (8.9, Dec 17):** butterfly main history (#3a) was accepted as
+8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
+below were measured against 8.7/8.8, and their code predates the butterfly table.
+
 ## Deeper RFP (depth 7) + centi-ply LMR100 with fractional history, on 8.8 (Dec 2026)
 
 **Change** (branch `phase2-rfp-lmr100`, commit `915b3cb`): raised `RFP_DEPTH`

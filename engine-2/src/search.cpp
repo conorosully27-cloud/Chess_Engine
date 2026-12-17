@@ -500,7 +500,7 @@ TimeBudget allocate_time(const SearchLimits& limits, Color us, int move_overhead
 // ------------------------------------------------------------- the search
 
 void SearchWorker::new_game() {
-  std::fill(&history_[0][0][0], &history_[0][0][0] + 4 * PIECE_NB * 64, 0);
+  std::fill(&history_[0][0][0], &history_[0][0][0] + 4 * COLOR_NB * 64 * 64, std::int16_t(0));
   std::fill(&capt_history_[0][0][0], &capt_history_[0][0][0] + PIECE_NB * 64 * 6, std::int16_t(0));
   std::fill(cont_history_.begin(), cont_history_.end(), std::int16_t(0));
   std::fill(pawn_history_.begin(), pawn_history_.end(), std::int16_t(0));
@@ -553,7 +553,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   std::fill(&low_ply_history_[0][0], &low_ply_history_[0][0] + LOW_PLY_N * CONT_INDEX, std::int16_t(0));
   for (auto& table : history_)
     for (auto& row : table)
-      for (int& h : row) h >>= HIST_DECAY_SHIFT;  // as Engine 1.6: an arithmetic shift, rounding down
+      for (std::int16_t& h : row) h = std::int16_t(h >> HIST_DECAY_SHIFT);  // as Engine 1.6: an arithmetic shift, rounding down
   for (std::int16_t& h : cont_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
   for (std::int16_t& h : pawn_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
   for (auto& by_piece : capt_history_)
@@ -724,8 +724,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * TT_CUT_BONUS_PCT / 100;
             if (amount > 0) {
               const int index = pc * 64 + tt_move.to();
-              int& h = history_[hist_bucket(enemy_attacks(pos), tt_move)][pc][tt_move.to()];
-              h += amount - h * amount / HIST_GRAVITY;
+              std::int16_t& h =
+                  history_[hist_bucket(enemy_attacks(pos), tt_move)][bfly_row(pos.side_to_move(), tt_move)][tt_move.to()];
+              h = std::int16_t(h + amount - h * amount / HIST_GRAVITY);
               for (int back = 1; back <= 2; back++)
                 if (std::int16_t* row = cont_row(ply, back))
                   row[index] = std::int16_t(row[index] + amount - row[index] * amount / CONT_HIST_GRAVITY);
@@ -775,8 +776,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (prev && !prev.is_capture() && !prev.is_promotion()) {
       const int sum = eval_stack_[ply - 1] + static_eval;
       const int amount = std::clamp(-EVAL_HIST_MUL * sum / 10, -int(EVAL_HIST_MAX), int(EVAL_HIST_MAX)) + EVAL_HIST_OFFSET;
-      int& h = history_[ply_bucket_[ply - 1]][ply_move_[ply - 1] / 64][ply_move_[ply - 1] % 64];
-      h += amount - h * std::abs(amount) / HIST_GRAVITY;
+      std::int16_t& h = history_[ply_bucket_[ply - 1]][ply_bfly_[ply - 1] / 64][ply_bfly_[ply - 1] % 64];
+      h = std::int16_t(h + amount - h * std::abs(amount) / HIST_GRAVITY);
     }
   }
   const bool improving = !in_check && (ply < 2 || eval_stack_[ply - 2] == EVAL_NONE || static_eval > eval_stack_[ply - 2]);
@@ -853,7 +854,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
   const bool see_prune = !pv_node && !in_check && depth <= SEE_PRUNE_DEPTH;
   int quiets_tried = 0;
-  std::uint16_t quiets_searched[MoveList::MAX_MOVES];  // (bucket << 10) | (piece * 64 + to)
+  std::uint16_t quiets_searched[MoveList::MAX_MOVES];  // (bucket << 13) | (bfly_row * 64 + to)
+  std::uint16_t quiets_index[MoveList::MAX_MOVES];     // piece * 64 + to (continuation/pawn/low-ply)
   std::int16_t* captures_searched[MoveList::MAX_MOVES];  // capture history entries of captures tried
   int captures_count = 0;
   int quiets_count = 0;
@@ -877,6 +879,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     const bool quiet = !move.is_capture() && !move.is_promotion();
     const Piece piece = pos.piece_on(move.from());
     const int bucket = quiet ? hist_bucket(picker.threats(), move) : 0;
+    const int bfly = bfly_row(pos.side_to_move(), move);
     std::int16_t* const capt_entry = move.is_capture() ? &capt_history_[piece][move.to()][captured_type(pos, move)] : nullptr;
     legal++;
 
@@ -903,7 +906,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // positions, near the leaves, once something has been searched.
       if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH) {
         const int index = piece * 64 + move.to();
-        const int history = history_[bucket][piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
+        const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0);
         if (history < -HIST_PRUNE_MARGIN * depth && !gives_check()) continue;
       }
@@ -945,6 +948,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
     ply_move_[ply] = piece * 64 + move.to();
     ply_bucket_[ply] = bucket;
+    ply_bfly_[ply] = bfly * 64 + move.to();
     move_number_[ply] = legal;
     const std::uint64_t nodes_before = nodes_;
     pos.make_move(move);
@@ -968,7 +972,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         const int index = piece * 64 + move.to();
-        const int history = history_[bucket][piece][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
+        const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
         reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
         reduction = std::clamp(reduction, 0, depth - 2);
@@ -1039,8 +1043,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             const auto cont_add = [&](std::int16_t* row, int index, int amount) {
               if (row) row[index] = std::int16_t(gravity(row[index], amount, CONT_HIST_GRAVITY));
             };
-            int& h = history_[bucket][piece][move.to()];
-            h = gravity(h, bonus, HIST_GRAVITY);
+            std::int16_t& h = history_[bucket][bfly][move.to()];
+            h = std::int16_t(gravity(h, bonus, HIST_GRAVITY));
             cont_add(cont1, piece * 64 + move.to(), bonus);
             cont_add(cont2, piece * 64 + move.to(), bonus);
             cont_add(cont4, piece * 64 + move.to(), bonus);
@@ -1049,10 +1053,11 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             // The quiet moves tried before it failed here: count against them.
             for (int q = 0; q < quiets_count; q++) {
               const int packed = quiets_searched[q];
-              const int qb = packed >> 10;
-              const int qidx = packed & 1023;
-              int& hq = history_[qb][qidx >> 6][qidx & 63];
-              hq = gravity(hq, -bonus, HIST_GRAVITY);
+              const int qb = packed >> 13;
+              const int qbf = packed & 8191;
+              std::int16_t& hq = history_[qb][qbf >> 6][qbf & 63];
+              hq = std::int16_t(gravity(hq, -bonus, HIST_GRAVITY));
+              const int qidx = quiets_index[q];
               cont_add(cont1, qidx, -bonus);
               cont_add(cont2, qidx, -bonus);
               cont_add(cont4, qidx, -bonus);
@@ -1065,7 +1070,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
     }
     if (futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
-    if (quiet) quiets_searched[quiets_count++] = std::uint16_t((bucket << 10) | (piece * 64 + move.to()));
+    if (quiet) {
+      quiets_index[quiets_count] = std::uint16_t(piece * 64 + move.to());
+      quiets_searched[quiets_count++] = std::uint16_t((bucket << 13) | (bfly * 64 + move.to()));
+    }
     else if (capt_entry) captures_searched[captures_count++] = capt_entry;
   }
 
@@ -1080,8 +1088,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * PRIOR_BONUS_PCT * surprise / 100;
       if (amount > 0) {
         const int index = ply_move_[ply - 1];
-        int& h = history_[ply_bucket_[ply - 1]][index / 64][index % 64];
-        h += amount - h * amount / HIST_GRAVITY;
+        std::int16_t& h = history_[ply_bucket_[ply - 1]][ply_bfly_[ply - 1] / 64][ply_bfly_[ply - 1] % 64];
+        h = std::int16_t(h + amount - h * amount / HIST_GRAVITY);
         for (int back = 1; back <= 2; back++)
           if (std::int16_t* row = cont_row(ply - 1, back))
             row[index] = std::int16_t(row[index] + amount - row[index] * amount / CONT_HIST_GRAVITY);

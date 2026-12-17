@@ -23,10 +23,17 @@ constexpr int HISTORY_LIMIT = 500000;
 constexpr int BAD_CAPTURE_SCORE = -2000000;
 
 // Main history, by threat bucket (src/search.cpp: hist_bucket): whether the
-// move's start and target squares are attacked by the opponent, then piece
-// and target square. A move that escapes an attack and one that walks into
-// one are learned apart. Bucket 0 only when threat history is off.
-using HistoryTable = int[4][PIECE_NB][64];
+// move's start and target squares are attacked by the opponent, then the
+// mover's colour and start square (bfly_row), then the target square: a
+// "butterfly" table, so the start square is learned too (the continuation,
+// pawn and low-ply histories are all by piece and target). A move that
+// escapes an attack and one that walks into one are learned apart. Bucket 0
+// only when threat history is off. Gravity keeps entries within
+// +/-HIST_GRAVITY, so 16 bits are enough.
+using HistoryTable = std::int16_t[4][COLOR_NB * 64][64];
+
+// The butterfly row of a move by side `us`: colour * 64 + start square.
+inline int bfly_row(Color us, Move m) { return int(us) * 64 + int(m.from()); }
 
 // The threat bucket of a move: 2 if its start square is attacked by the
 // opponent, plus 1 if its target square is.

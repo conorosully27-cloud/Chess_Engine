@@ -5,6 +5,30 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.9: butterfly main history
+
+8.8 with the main quiet history indexed by the mover's colour and start
+square instead of the moving piece: `HistoryTable` is now
+`int16_t[4 threat buckets][colour * 64 + from][to]` (`bfly_row()` in
+`src/movepick.h`). The continuation, pawn and low-ply histories stay indexed
+by piece and target square, so the main table now carries the one thing none
+of the others do (where the move came from). Everything else is unchanged:
+same bonus/malus, `HIST_GRAVITY`, eval-change history (`EVAL_HIST_OFFSET` 600),
+LMR history and history pruning. Storage is 16-bit (64 KiB); gravity keeps
+entries within +/-`HIST_GRAVITY`, so values are identical to `int` storage.
+`quiets_searched` packs `bucket << 13 | butterfly index`, with a parallel
+`quiets_index` (piece * 64 + to) for the continuation/pawn/low-ply maluses;
+`ply_bfly_[]` gives the eval-change and prior-countermove updates the previous
+move's butterfly slot. NPS unchanged within noise (about -1%).
+
+Bench **1100147** (8.8: 1009314).
+
+**Against 8.8** (8+0.08, SPRT [0, 5], cloud): stopped at 120 games for the
+laptop run, +13 -13 =94, 0.0 +/- 30.1, LLR -0.05 (uninformative).
+
+**Against 8.8** (40+0.4, SPRT [0, 5], laptop 16 cores): stopped by the owner at
+about 3,000 games with **LOS 93%**, released on that.
+
 ## 8.8: quiet-check fix and engine speedups
 
 Fixes 8.7's `MovePicker::skip_quiets()` dropping quiet checks in futile/LMP
