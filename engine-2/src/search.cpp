@@ -354,6 +354,11 @@ TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
 // an equal or deeper search, or an exact score, replaces).
+// UPCOMING_REP: at a node where the side to move can return in one
+// reversible move to a position from 3 or more plies ago (since the last
+// capture, pawn move or null move), raise alpha to the draw score: the
+// repetition is ours to take. 0 = off (8.10).
+TUNE_PARAM(UPCOMING_REP, 1, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_PV_FRESH: extra slack for a PV node's result to replace a deeper
 // entry of the same position (Stockfish adds 2), since PV results matter
@@ -691,6 +696,12 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     alpha = std::max(alpha, -MATE + ply);
     beta = std::min(beta, MATE - ply - 1);
     if (alpha >= beta) return alpha;
+    // Upcoming repetition: if we can move straight back into a position seen
+    // a few plies ago, a draw is already in hand, so the score is at least 0.
+    if (UPCOMING_REP && alpha < 0 && pos.has_upcoming_repetition()) {
+      alpha = 0;
+      if (alpha >= beta) return alpha;
+    }
   }
 
   double_exts_[ply + 1] = double_exts_[ply];  // for children reached outside the move loop (null move, ProbCut)

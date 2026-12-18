@@ -186,6 +186,13 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
+**Testing (Dec 18): upcoming repetition** (`UPCOMING_REP` 1, this session).
+A table of every reversible move keyed by its change to the position hash
+(`Position::has_upcoming_repetition`, own implementation) finds nodes where
+the side to move can step straight back into a position from 3+ plies ago;
+there alpha is raised to the draw score. Bench 876982 (off = 890946 = 8.10).
+SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
+
 **Current best: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration
 fail-high reduction (`ASP_FH_REDUCE` 1 in `src/search.cpp`: each fail high at
 the root re-searches a ply shallower, down to depth - 3). Bench **890946**.
