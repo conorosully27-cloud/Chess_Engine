@@ -37,6 +37,10 @@ enum GenType { ALL, CAPTURES, QUIETS, TACTICAL };
 template <GenType Type>
 void generate(const Position& pos, MoveList& list);
 
+// Generates pseudo-legal quiet moves that give check (direct or discovered,
+// including checking castling), and optionally quiet push promotions.
+void generate_quiet_checks(const Position& pos, MoveList& list, bool include_push_promos = false);
+
 // With tactical, generate<TACTICAL>; else generate<ALL>.
 void generate_pseudo_legal(const Position& pos, MoveList& list, bool tactical = false);
 // Whether generate<ALL> would produce m (for a move from the hash table,

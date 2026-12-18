@@ -36,10 +36,10 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   # build: no fused multiply-adds where one build has them and another not.
   target_compile_options(engine2_options INTERFACE -ffp-contract=off)
   if(ENGINE_AVX2)
-    target_compile_options(engine2_options INTERFACE -mavx2 -mpopcnt)
+    target_compile_options(engine2_options INTERFACE -mavx2 -mpopcnt -mbmi)
   endif()
   if(ENGINE_AVX512)
-    target_compile_options(engine2_options INTERFACE -mavx2 -mpopcnt -mavx512f -mavx512bw)
+    target_compile_options(engine2_options INTERFACE -mavx2 -mpopcnt -mbmi -mavx512f -mavx512bw)
   endif()
   if(WIN32)
     # MinGW: link the runtime in so engine2.exe runs without extra DLLs.
@@ -62,7 +62,7 @@ if(ENGINE_TUNE)
 endif()
 
 # The NNUE network built into the engine (nets/, see src/nnue.h).
-set(ENGINE_NET ${CMAKE_CURRENT_SOURCE_DIR}/nets/engine-8.3.nnue CACHE FILEPATH "The network built into the engine")
+set(ENGINE_NET ${CMAKE_CURRENT_SOURCE_DIR}/nets/engine-8.6.nnue CACHE FILEPATH "The network built into the engine")
 set(DEFAULT_NET_CPP ${CMAKE_CURRENT_BINARY_DIR}/default_net.cpp)
 add_custom_command(
   OUTPUT ${DEFAULT_NET_CPP}
