@@ -112,12 +112,16 @@ bool outside_square(const Position& pos, Square sq, Color c) {
   return distance(pos.king_square(~c), promotion) - (their_move ? 1 : 0) > steps;
 }
 
-struct EvalCacheEntry {
-  Key key = 0;
-  int score = 0;
-};
+// Compact 8-byte eval cache entry: high 48 bits hold key tag (never 0 when
+// occupied), low 16 bits hold the signed centipawn score. Cuts the 64K-entry
+// cache from 1 MiB to 512 KiB for better L2/L3 cache residency.
 constexpr int CACHE_SIZE = 1 << 16;
-thread_local EvalCacheEntry eval_cache[CACHE_SIZE];
+thread_local std::uint64_t eval_cache[CACHE_SIZE];
+
+inline std::uint64_t eval_cache_tag(Key key) {
+  const std::uint64_t tag = key & ~0xFFFFULL;
+  return tag ? tag : 0x10000ULL;
+}
 
 // Pawn structure, which depends only on where the pawns are, is cached by
 // the position's pawn hash: pawns move far less often than pieces.
@@ -392,32 +396,39 @@ TUNE_PARAM(MAT_SCALE_FULL, 40, 10, 78);
 TUNE_PARAM(FIFTY_SCALE_DIV, 200, 0, 1000);
 
 namespace {
-int scale_endgame(const Position& pos, int score) {
-  if (!nnue::loaded()) return score;
+inline int scale_endgame_nnue(const Position& pos, int score) {
   if (MAT_SCALE_BASE > 0) {
     const int material = popcount(pos.pieces(PAWN)) + 3 * popcount(pos.pieces(KNIGHT) | pos.pieces(BISHOP)) +
                          5 * popcount(pos.pieces(ROOK)) + 9 * popcount(pos.pieces(QUEEN));
     if (material < MAT_SCALE_FULL) score = score * (MAT_SCALE_BASE + material) / (MAT_SCALE_BASE + MAT_SCALE_FULL);
   }
-  if (FIFTY_SCALE_DIV > 0) score = score * (FIFTY_SCALE_DIV - std::min(pos.halfmove_clock(), 100)) / std::max(int(FIFTY_SCALE_DIV), 1);
+  const int hm = pos.halfmove_clock();
+  if (FIFTY_SCALE_DIV > 0 && hm > 0)
+    score = score * (FIFTY_SCALE_DIV - std::min(hm, 100)) / std::max(int(FIFTY_SCALE_DIV), 1);
   return score;
 }
 }  // namespace
 
 int evaluate(const Position& pos) {
-  EvalCacheEntry& e = eval_cache[pos.key() & (CACHE_SIZE - 1)];
+  const Key key = pos.key();
+  const std::uint64_t tag = eval_cache_tag(key);
+  std::uint64_t& slot = eval_cache[key & (CACHE_SIZE - 1)];
+  const std::uint64_t entry = slot;
+  const bool use_nnue = nnue::loaded();
   // The cache is by position, and the fifty-move counter isn't part of the
   // key: the scaling is applied on the way out.
-  if (e.key == pos.key()) return scale_endgame(pos, e.score);
+  if ((entry & ~0xFFFFULL) == tag) {
+    const int cached = std::int16_t(entry & 0xFFFFULL);
+    return use_nnue ? scale_endgame_nnue(pos, cached) : cached;
+  }
   int raw;
-  if (nnue::loaded())
-    raw = !pos.pieces(PAWN) && pos.insufficient_material() ? 0 : nnue::evaluate(pos);
+  if (use_nnue)
+    raw = pos.insufficient_material() ? 0 : nnue::evaluate(pos);
   else
     raw = evaluate_uncached(pos);
   const int score = std::clamp(raw, -EVAL_LIMIT, EVAL_LIMIT);
-  e.key = pos.key();
-  e.score = score;
-  return scale_endgame(pos, score);
+  slot = tag | std::uint16_t(std::int16_t(score));
+  return use_nnue ? scale_endgame_nnue(pos, score) : score;
 }
 
 int evaluate_material(const Position& pos) {
@@ -432,17 +443,19 @@ int evaluate_material(const Position& pos) {
 constexpr int LAZY_MARGIN = 300;
 
 int evaluate_lazy(const Position& pos, int alpha, int beta) {
-  const EvalCacheEntry& e = eval_cache[pos.key() & (CACHE_SIZE - 1)];
-  if (e.key == pos.key()) return scale_endgame(pos, e.score);
-  // The shortcut uses the hand-written material values, not the network's scale.
+  // With NNUE loaded, avoid probing eval_cache twice on a miss.
   if (nnue::loaded()) return evaluate(pos);
+  const Key key = pos.key();
+  const std::uint64_t tag = eval_cache_tag(key);
+  const std::uint64_t entry = eval_cache[key & (CACHE_SIZE - 1)];
+  if ((entry & ~0xFFFFULL) == tag) return std::int16_t(entry & 0xFFFFULL);
   const int quick = evaluate_material(pos);
   if (quick - LAZY_MARGIN >= beta || quick + LAZY_MARGIN <= alpha) return quick;
   return evaluate(pos);
 }
 
 void clear_eval_cache() {
-  for (auto& e : eval_cache) e = EvalCacheEntry();
+  for (auto& e : eval_cache) e = 0;
   for (auto& e : pawn_table) e = PawnEntry();
 }
 
