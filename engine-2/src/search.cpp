@@ -366,8 +366,8 @@ TUNE_PARAM(ASP_DELTA, 16, 5, 100);
 // shallower (down to depth - 3), as Stockfish does: a fail high usually
 // means a better move was found, which a shallower search confirms faster.
 // A fail low resets it and also pulls beta to the middle of the old window.
-// 0 = off (8.3.1).
-TUNE_PARAM(ASP_FH_REDUCE, 0, 0, 1);
+// 1 from 8.10; 0 = off (8.9 and before).
+TUNE_PARAM(ASP_FH_REDUCE, 1, 0, 1);
 // ASP_TREND_PCT (new): the aspiration window is centred not on the last
 // depth's score but ahead of it along the trend of the last two depths, by
 // this percentage of the change between them, at most the window's

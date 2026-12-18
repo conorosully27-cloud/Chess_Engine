@@ -186,7 +186,15 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.9** (Dec 17) = 8.8 plus a butterfly main
+**Current best: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration
+fail-high reduction (`ASP_FH_REDUCE` 1 in `src/search.cpp`: each fail high at
+the root re-searches a ply shallower, down to depth - 3). Bench **890946**.
+Vs 8.9: **+3.6 +/- 5.4 at 40+0.4** (laptop, 2,254 games, LOS 90%) and
+**+5.8 +/- 5.9 at 8+0.08** (cloud, 2,680 games, LOS 97.5%); released by the
+owner with both SPRTs still running for the final figures. New experiments
+go on top of 8.10.
+
+**Previous: ChessMcEngineFace 8.9** (Dec 17) = 8.8 plus a butterfly main
 history: `HistoryTable` is `int16_t[threat bucket][colour * 64 + from][to]`
 (`bfly_row()`, `src/movepick.h`) instead of `[threat bucket][piece][to]`, all
 history parameters unchanged (Phase 2 #3a). Bench **1100147** (8.8: 1009314).
@@ -266,7 +274,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 |---|---|---|---|
 | Threat history | `THREAT_HIST` 1 | 1096068 | **Accepted: 8.4** (+3.2 +/- 3.8 vs 8.3.1, 4,700 games) |
 | Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`); also +3.9 +/- 5.1 vs 8.3.1 at 2,500 games (LLR 1.03) on `claude/swarm-pruning`, stopped for the new baselines |
-| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 814657 | **Running** vs 8.4 (`~/matches/aspfh.log`): +4.3 +/- 11.0 at 480 games, LLR 0.30 |
+| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 890946 (on 8.9) | **Accepted: 8.10** (on 8.9: +3.6 +/- 5.4 at 40+0.4, +5.8 +/- 5.9 at 8+0.08). On 8.4 it had paused at +1.4 +/- 5.4 after 2,004 games |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
 | Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
