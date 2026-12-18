@@ -86,7 +86,7 @@ void test_picker(const std::vector<Position>& positions) {
     for (int trial = 0; trial < 4; trial++) {
       for (auto& table : history)
         for (auto& row : table)
-          for (int& h : row) h = int(rng() % 2001) - 1000;
+          for (std::int16_t& h : row) h = std::int16_t(int(rng() % 2001) - 1000);
       const Bitboard threats = trial < 2 ? 0 : rng() & rng();  // threat buckets, random
       // Hash move and killers: real moves, or junk that may not be legal here.
       const auto any_move = [&] {
@@ -127,6 +127,74 @@ void test_picker(const std::vector<Position>& positions) {
   std::printf("picker: %ld moves checked\n", picked);
 }
 
+void test_quiet_checks_and_skip_quiets(const std::vector<Position>& positions) {
+  // Include extra positions with castling checks, discovered checks, and push promotions.
+  std::vector<Position> all_pos = positions;
+  all_pos.emplace_back("4k2r/8/8/8/8/8/8/R3K2R w KQ - 0 1");          // O-O-O check / O-O check
+  all_pos.emplace_back("4k3/3P4/8/8/8/8/8/4K3 w - - 0 1");            // push promo + check
+  all_pos.emplace_back("4k3/8/8/8/2B5/8/4R3/4K3 w - - 0 1");          // slider check
+  all_pos.emplace_back("4k3/8/8/4N3/8/8/4R3/4K3 w - - 0 1");          // knight discovered check
+  all_pos.emplace_back("4k3/8/8/4P3/8/8/4R3/4K3 w - - 0 1");          // pawn on same file as enemy king (not disc)
+  all_pos.emplace_back("7k/8/8/4P3/3B4/8/8/4K3 w - - 0 1");           // pawn push discovers bishop check
+  all_pos.emplace_back("r3k2r/8/8/8/8/8/8/3RK3 b kq - 0 1");          // black castling check
+
+  static HistoryTable history;
+  long checked = 0;
+  for (const Position& pos : all_pos) {
+    for (bool include_promos : {false, true}) {
+      MoveList quiets, got;
+      generate<QUIETS>(pos, quiets);
+      generate_quiet_checks(pos, got, include_promos);
+
+      std::vector<Move> want;
+      for (Move m : quiets) {
+        if (m.is_promotion()) {
+          if (include_promos) want.push_back(m);
+        } else if (pos.gives_check(m)) {
+          want.push_back(m);
+        }
+      }
+      std::vector<Move> a = want, b = to_vector(got);
+      const auto by_raw = [](Move x, Move y) { return x.raw() < y.raw(); };
+      std::sort(a.begin(), a.end(), by_raw);
+      std::sort(b.begin(), b.end(), by_raw);
+      // Verify no duplicates and exact set equality.
+      if (a != b) {
+        std::printf("generate_quiet_checks(promos=%d) mismatch (want %zu, got %zu): %s\n", int(include_promos),
+                    a.size(), b.size(), pos.fen().c_str());
+        CHECK(false);
+        return;
+      }
+      checked += long(a.size());
+    }
+
+    // Also verify MovePicker with skip_quiets() called after 1st move still emits
+    // every legal capture, promotion, and quiet check (never drops quiet checks).
+    MoveList all;
+    generate<ALL>(pos, all);
+    std::vector<Move> must_see;
+    for (Move m : all) {
+      if (m.is_capture() || m.is_promotion() || pos.gives_check(m)) must_see.push_back(m);
+    }
+    MovePicker picker(pos, Move(), Move(), Move(), history);
+    std::vector<Move> seen;
+    int step = 0;
+    while (const Move m = picker.next()) {
+      seen.push_back(m);
+      if (++step == 1) picker.skip_quiets();
+    }
+    for (Move m : must_see) {
+      if (std::find(seen.begin(), seen.end(), m) == seen.end()) {
+        std::printf("MovePicker::skip_quiets() dropped forcing/checking move %s: %s\n", m.uci().c_str(),
+                    pos.fen().c_str());
+        CHECK(false);
+        return;
+      }
+    }
+  }
+  std::printf("quiet checks & skip_quiets: %zu positions, %ld checks verified\n", all_pos.size(), checked);
+}
+
 }  // namespace
 
 int main() {
@@ -134,6 +202,7 @@ int main() {
   const std::vector<Position> positions = sample_positions();
   test_generators(positions);
   test_picker(positions);
+  test_quiet_checks_and_skip_quiets(positions);
   std::printf(g_failures ? "%d FAILED\n" : "all move picker tests pass\n", g_failures);
   return g_failures ? 1 : 0;
 }

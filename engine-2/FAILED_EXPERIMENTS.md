@@ -11,6 +11,105 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+**Phase 2 status (8.9, Dec 17):** butterfly main history (#3a) was accepted as
+8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
+below were measured against 8.7/8.8, and their code predates the butterfly table.
+
+## Deeper RFP (depth 7) + centi-ply LMR100 with fractional history, on 8.8 (Dec 2026)
+
+**Change** (branch `phase2-rfp-lmr100`, commit `915b3cb`): raised `RFP_DEPTH`
+from 4 to 7 (keeping `RFP_MARGIN` 72 and `IMPROVING_RFP` 53) and switched quiet
+and capture LMR to centi-ply `LMR100` accumulation with smooth fractional
+history scaling (`history * 100 / LMR_HISTORY`, clamped `[-200, 200]`),
+removing the redundant truncated integer `LMR` table. Bench 1009314 -> 948944
+(-6.0% nodes).
+
+**Result:** SPRT [0, 5] against 8.8 (`SpeedupsV2`) at 8+0.08: **H0 accepted**
+at 1,274 games, +148 -186 =940, **-10.4 +/- 9.0 Elo**, LOS 1.2%, LLR -2.96,
+pentanomial [6, 137, 390, 97, 7].
+
+**Prior:** 6/10.
+
+**Commentary:** clear loss when combined. Either deeper RFP at linear 72 cp/ply
+over-prunes at depths 5-7, or centi-ply fractional history shifts effective
+reductions off the SPSA-tuned integer `LMR_BASE`/`LMR_DIV`/`LMR_HISTORY`
+optimum (or both). Worth testing each half separately if revisited.
+
+## lmr_depth for quiet futility and history pruning, on 8.7 (Dec 2026)
+
+**Change** (branch `phase2-lmr-depth-pruning`, commit `125ed9c`): computed
+expected reduced depth `lmr_depth` (after base + cut-node + tt-noisy +
+non-improving LMR) before quiet futility and history pruning, using `lmr_depth`
+in place of `depth` for both depth limits and margins. Bench 1027955 ->
+1041374.
+
+**Result:**
+- **8+0.08** vs 8.7 (cloud, SPRT [0, 5]): stopped at 1,460 games, +196 -188
+  =1076, **+1.9 +/- 8.9 Elo**, LOS 66.3%, LLR -0.15.
+- **40+0.4** vs 8.7 (laptop 16 cores, SPRT [0, 5]): stopped by the owner at
+  4,962 games, +453 -435 =4074, **+1.3 +/- 3.8 Elo**, LOS 74.3%, LLR -1.66,
+  pentanomial [12, 325, 1788, 345, 11].
+
+**Prior:** 7/10.
+
+**Commentary:** flat (~+1 Elo at best over 5,000 LTC games). With `FUT_DEPTH` 6
+and `HIST_PRUNE_DEPTH` 3 already tuned on plain `depth`, pruning deeper reduced
+quiets did not add meaningful strength without retuning the margins.
+
+## Bullet net from scratch, 8 king buckets, 1536 units (Dec 2026)
+
+The first net trained on bullet (scripts/bullet, 8.x's recipe): 8 king
+buckets (train.py's KING_MAPS[8]), 1536 hidden units, 250 superbatches of
+100M positions (about 21 passes over the 1.16B positions), cosine LR 1e-3 to
+1e-5, no EMA (bullet has none), from scratch. 13.5 h on the laptop's A2000
+(about 500k positions/s, 3.4x train.py).
+
+On 8.3's scale without rescaling (mean |eval| 147 cp for both; correlation
+0.965 with 8.3's evaluations), same speed in play.
+
+SPRT against 8.3, 8+0.08, bounds 0/5, stopped at 420 games:
++52 -75 =293, **-19.1 +/- 17.0 Elo**, LLR -1.36. Worse.
+
+Not settled by this: whether bullet, 8 buckets on this much data, the
+missing EMA, or starting from scratch (8.3 is the end of a chain of warm
+starts) costs the Elo. Next: the same run with 4 buckets, and warm starts
+from 8.3 (`train --init-from`, scripts/nnue/e2nn_to_bullet.py).
+
+**4 buckets, same run otherwise** (v19-k4): on 8.3's scale (mean |eval| 145
+vs 147 cp), stopped at 740 games: +95 -114 =531, **-8.9 +/- 12.0 Elo**,
+LLR about -1.5. Bullet from scratch comes within a few Elo of train.py's
+chain (likely the missing EMA), so most of the 8-bucket net's -19 was the
+extra buckets on 1.16B positions. Bullet is fit for the bigger runs.
+
+## Null-move table guard, on 8.3.1 / 8.3.2 (Dec 2026)
+
+**Change** (`NULL_TT_GUARD` 1, commit `b88b3b9` on
+`claude/swarm-pruning`): no null move when the table entry for the
+position is an upper bound below beta. The same idea was tested
+separately against 8.4 (entry "Null-move table guard" further down,
+commit `aecf972`). Bench 1003661 -> 1145880 on 8.3.1, 968350 -> 1011959
+on 8.3.2.
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, stopped
+at 2,500 games when 8.3.2 was released: +229 -201 =2070, **Elo +3.9 +/-
+5.1**, LOS 93.3%, LLR 1.03, pentanomial [3, 147, 924, 171, 5]
+(`~/matches/nmpguard-831.log`). It peaked at +12.6 (LLR 2.75) after 880
+games and drifted down from there. Restarted against 8.3.2, stopped
+after 80 games (+8 -4 =68, LLR 0.40; `~/matches/nmpguard-832.log`) when
+8.4 turned out to be the current best. Against 8.4 (other session): H0
+after 1,050 games, -7.0 +/- 7.8, LLR -2.95.
+
+**Prior:** 5/10.
+
+**Commentary:** mildly positive on 8.3.1 but never reached H1 in 2,500
+games, and clearly negative on 8.4, whose threat history changes move
+ordering and so which positions fail low. The guard blocks null moves
+using upper bounds of any depth; with more nodes in the bench (+14% on
+8.3.1, +19% on 8.4) it gives back about what it gains. A depth-limited
+version (only bounds at least as deep as the null search) would be a
+different twist, but the evidence across two baselines is weak. Off
+(`NULL_TT_GUARD` 0).
+
 ## Hash move in quiescence, on 8.3.1 (Dec 2026)
 
 **Change** (`QS_TT_MOVE` 1, commit `4dbd393`): quiescence put the

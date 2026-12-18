@@ -16,7 +16,7 @@ enum Bound : std::uint8_t { BOUND_NONE, BOUND_EXACT, BOUND_LOWER, BOUND_UPPER };
 constexpr std::int16_t EVAL_NONE = INT16_MIN;
 
 struct TTEntry {
-  std::uint32_t key;  // high half of the hash, to verify a hit
+  std::uint32_t key;  // low half of the hash, disjoint from the high bits used by fast-range indexing
   std::uint16_t move;
   std::int16_t score;
   std::int8_t depth;
@@ -29,20 +29,35 @@ class TranspositionTable {
  public:
   explicit TranspositionTable(std::size_t mb = 16) { resize(mb); }
 
-  // Sizes the table to the largest power-of-two entry count within mb megabytes.
+  // Sizes the table to fill mb megabytes using Lemire fast-range indexing.
   void resize(std::size_t mb);
   void clear();
 
-  TTEntry& entry(Key key) { return table_[key & mask_]; }
+  TTEntry& entry(Key key) { return table_[index(key)]; }
   // Starts loading a position's entry into the cache: called right after a
   // move, so the memory read overlaps with the work before the probe.
-  void prefetch(Key key) const { __builtin_prefetch(&table_[key & mask_]); }
-  static std::uint32_t check(Key key) { return std::uint32_t(key >> 32); }
-  std::size_t size() const { return table_.size(); }
+  void prefetch(Key key) const { __builtin_prefetch(&table_[index(key)]); }
+  static std::uint32_t check(Key key) { return static_cast<std::uint32_t>(key); }
+  std::size_t size() const { return count_; }
 
  private:
+  std::size_t index(Key key) const {
+#if defined(__SIZEOF_INT128__)
+    return static_cast<std::size_t>((static_cast<unsigned __int128>(key) * count_) >> 64);
+#else
+    const std::uint64_t a_lo = static_cast<std::uint32_t>(key), a_hi = key >> 32;
+    const std::uint64_t b_lo = static_cast<std::uint32_t>(count_), b_hi = static_cast<std::uint64_t>(count_) >> 32;
+    const std::uint64_t p0 = a_lo * b_lo;
+    const std::uint64_t p1 = a_lo * b_hi;
+    const std::uint64_t p2 = a_hi * b_lo;
+    const std::uint64_t p3 = a_hi * b_hi;
+    const std::uint64_t carry = ((p0 >> 32) + static_cast<std::uint32_t>(p1) + static_cast<std::uint32_t>(p2)) >> 32;
+    return static_cast<std::size_t>(p3 + (p1 >> 32) + (p2 >> 32) + carry);
+#endif
+  }
+
   std::vector<TTEntry> table_;
-  std::size_t mask_ = 0;
+  std::size_t count_ = 0;
 };
 
 }  // namespace chess
