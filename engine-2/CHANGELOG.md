@@ -18,8 +18,9 @@ Bench **890946** (8.9: 1100147).
 mid-test at 2,254 games, +230 -207 =1817, **+3.6 +/- 5.4**, LOS 90.0%, LLR 0.68,
 Ptnml [1, 143, 819, 160, 4]. The SPRT continues for the final figure.
 
-**Against 8.9** (8+0.08, SPRT [0, 5], cloud 4 at a time): at 2,680 games,
-+326 -281 =2073, **+5.8 +/- 5.9**, LOS 97.5%, LLR 1.87; still running.
+**Against 8.9** (8+0.08, SPRT [0, 5], cloud 4 at a time): **H1 after 3,570
+games**, +432 -365 =2773, **+6.5 +/- 5.1**, LOS 99.4%, LLR 2.99,
+Ptnml [11, 271, 1162, 322, 19].
 
 **Earlier, on 8.4** (40+0.4, cloud): paused at 2,004 games, +160 -152 =1692,
 +1.4 +/- 5.4, LOS 69%.

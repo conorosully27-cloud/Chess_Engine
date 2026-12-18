@@ -190,8 +190,8 @@ positions) lost to 7.2.
 fail-high reduction (`ASP_FH_REDUCE` 1 in `src/search.cpp`: each fail high at
 the root re-searches a ply shallower, down to depth - 3). Bench **890946**.
 Vs 8.9: **+3.6 +/- 5.4 at 40+0.4** (laptop, 2,254 games, LOS 90%) and
-**+5.8 +/- 5.9 at 8+0.08** (cloud, 2,680 games, LOS 97.5%); released by the
-owner with both SPRTs still running for the final figures. New experiments
+**+6.5 +/- 5.1 at 8+0.08** (cloud, H1 after 3,570 games, LOS 99.4%); released
+by the owner with the 40+0.4 SPRT still running for its final figure. New experiments
 go on top of 8.10.
 
 **Previous: ChessMcEngineFace 8.9** (Dec 17) = 8.8 plus a butterfly main
@@ -274,7 +274,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 |---|---|---|---|
 | Threat history | `THREAT_HIST` 1 | 1096068 | **Accepted: 8.4** (+3.2 +/- 3.8 vs 8.3.1, 4,700 games) |
 | Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`); also +3.9 +/- 5.1 vs 8.3.1 at 2,500 games (LLR 1.03) on `claude/swarm-pruning`, stopped for the new baselines |
-| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 890946 (on 8.9) | **Accepted: 8.10** (on 8.9: +3.6 +/- 5.4 at 40+0.4, +5.8 +/- 5.9 at 8+0.08). On 8.4 it had paused at +1.4 +/- 5.4 after 2,004 games |
+| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 890946 (on 8.9) | **Accepted: 8.10** (on 8.9: +3.6 +/- 5.4 at 40+0.4, +6.5 +/- 5.1 at 8+0.08, H1). On 8.4 it had paused at +1.4 +/- 5.4 after 2,004 games |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
 | Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
