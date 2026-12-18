@@ -186,15 +186,81 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**8.3.2 withdrawn (Dec 13):** fresher table entries (`TT_FRESH_MARGIN` 3)
-passed vs 8.3.1 (+7.2 +/- 5.5, H1 at 2,182 games, `~/matches/ttfresh-831.log`)
-and was released here as 8.3.2, but 8.4 (below, from session
-session_01SZycVaGrgrF7oFj4MwYJrY on `claude/zealous-hopper-pz6olf`) had
-already landed. By the owner's rule it is being re-tested on top of 8.4:
-bench 1030481 (off = 1096068 = 8.4), SPRT [0, 5] vs 8.4 at 40+0.4,
-`~/matches/ttfresh-84.log`. If it passes it becomes 8.4.1.
+**Current best: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration
+fail-high reduction (`ASP_FH_REDUCE` 1 in `src/search.cpp`: each fail high at
+the root re-searches a ply shallower, down to depth - 3). Bench **890946**.
+Vs 8.9: **+3.6 +/- 5.4 at 40+0.4** (laptop, 2,254 games, LOS 90%) and
+**+5.8 +/- 5.9 at 8+0.08** (cloud, 2,680 games, LOS 97.5%); released by the
+owner with both SPRTs still running for the final figures. New experiments
+go on top of 8.10.
 
-**Current best: ChessMcEngineFace 8.4** (Dec 13) = 8.3.1 plus threat
+**Previous: ChessMcEngineFace 8.9** (Dec 17) = 8.8 plus a butterfly main
+history: `HistoryTable` is `int16_t[threat bucket][colour * 64 + from][to]`
+(`bfly_row()`, `src/movepick.h`) instead of `[threat bucket][piece][to]`, all
+history parameters unchanged (Phase 2 #3a). Bench **1100147** (8.8: 1009314).
+Vs 8.8 at 40+0.4 (laptop, 16 cores), SPRT [0, 5]: stopped by the owner at about
+3,000 games, **LOS 93%**. Next in Phase 2 #3: a separate malus scale (3b), then a
+bonus-curve change (3c) and `EVAL_HIST_OFFSET` 600 vs 0 (3d), each as its own
+SPRT on top of 8.9; then #4 (capture-history SEE thresholds), #5 (3-entry TT
+buckets), #6 (null-move verification, Lazy SMP).
+
+**Previous: ChessMcEngineFace 8.8** (Dec 17) = 8.7 plus quiet-check fix in
+`MovePicker::skip_quiets()` (direct `generate_quiet_checks()` fast path) and a
+second wave of bit-exact speedups: `-mbmi` under `ENGINE_AVX2`,
+`__builtin_ctzll` `lsb()`, `RookEmpty`/`BishopEmpty` pre-filters, flat
+`StateInfo` stack with saved subkeys and zero-copy null-move accumulators
+(`acc_ply`), cached king squares, fast `update_checkers`/`is_attacked`, inline
+draw fast paths, bitboard pawn captures & unrolled piece movegen, dedicated
+`score_quiets()`, 8-reg AVX2 `add_sub`, 2-stream 4x-unrolled
+`output_squared_fine`, fixed Finny cache with diff/no-op fast paths, compact
+8-byte `eval_cache` (512 KiB), single-probe `evaluate_lazy()`, direct
+`corr_total()`, null-move TT prefetch, and packed `quiets_searched` (+7.0% bench
+NPS over 8.7, +17.0% over 8.6). Bench **1009314** (8.7: 1027955). Vs 8.7 at
+8+0.08, SPRT [0, 5]: **H1 at 880 games, +140 -88 =652, +20.6 +/- 10.7, LOS
+99.99%, LLR 2.96**. Vs 8.7 at 40+0.4 (laptop, 16 cores), SPRT [0, 5]: **H1 at
+1,090 games, +122 -81 =887, +13.1 +/- 8.3, LOS 99.90%, LLR 2.96**.
+
+**Previous: ChessMcEngineFace 8.7** (Dec 16) = 8.6 plus Phase 1 bugfixes
+and NPS speedups: `plies_from_null` repetition bound, `quiesce()` draw checks
+and checkmate-safe 50-move draw, `insufficient_material()` at `negamax()` entry,
+`best_score > -(TB_WIN - MAX_PLY)` guard on LMP/SEE/futility, PV re-search
+`new_depth` fix and `PARTIAL_ITER` `result.score` fix; lazy `enemy_attacks`
+and `pinned`, skipping quiet generation/scoring when `futile`, reusing
+`tte->eval` in `quiesce()`, removing dead PSQ/minor/major updates on the NNUE
+path, 64-byte aligned unrolled AVX2 `add_sub`/`output_squared_fine`, and Lemire
+fast-range TT indexing (+33% TT entries, ~+7% bench NPS). Bench **1027955**
+(8.6: 1016816). Vs 8.6 at 8+0.08, SPRT [0, 5]: **H1 at 1,884 games, +287 -223
+=1374, +11.8 +/- 7.7, LOS 99.86%, LLR 2.96**. Vs 8.6 at 40+0.4 (laptop, 16
+cores): **2,138 games, +250 -240 =1648, +1.6 +/- 6.7, LOS 68.4%, LLR -0.38**,
+released by the owner as the clean, faster 8.7 base.
+
+**Previous: ChessMcEngineFace 8.6** (Dec 15) = 8.5 plus a new net,
+`nets/engine-8.6.nnue` (v22): bullet, 4 king buckets, warm start from 8.3
+on 1.77B positions (8.3's data plus 620M from the cloud generators), 300
+superbatches. Bench **1016816**. Vs 8.4.1 at 8+0.08: H1 at 2,520 games,
++8.6 +/- 6.3. Vs 8.5 at 40+0.4, SPRT [0, 5]: **3,042 games, +288 -252
+=2502, +4.1 +/- 4.6, LOS 96.0%, LLR 1.46**, released by the owner's
+LOS-95%-past-1,000-games rule. Gains look larger at short time controls.
+
+**Previous: ChessMcEngineFace 8.5** (Dec 14) = 8.4.1 plus capture
+futility (`CAP_FUT_DEPTH` 5, from `claude/swarm-pruning`) and low-ply
+history (`LOW_PLY_HIST` 200, from `claude/swarm-ordering`), tested together
+at the owner's request. Bench **1070445** (both 0 = 1030481 = 8.4.1).
+Vs 8.4.1 at 40+0.4, SPRT [0, 5]: **1,118 games, +90 -66 =962, +7.5 +/- 6.8,
+LOS 98.4%, LLR 2.06**, released by the owner's LOS-95%-past-1,000-games rule
+(`~/matches/combo-841.log`). Each idea alone vs 8.4 was paused, not failed:
+capture futility +4.1 at 840 games, low-ply history +5.5 at 882.
+
+**Previous: ChessMcEngineFace 8.4.1** (Dec 13) = 8.4 plus fresher
+table entries (`TT_FRESH_MARGIN` 3: a result replaces a stored entry for
+the same position unless the stored one is more than 3 plies deeper).
+Bench **1030481** (8.4: 1096068). Passed vs 8.3.1 as 8.3.2 (+7.2 +/- 5.5,
+H1 at 2,182 games); 8.3.2 was withdrawn because 8.4 already existed, and
+re-tested on top of 8.4 at 40+0.4, SPRT [0, 5]: **880 games, +81 -62
+=737, +7.5 +/- 8.1, LOS 96.6%, LLR 1.49** (`~/matches/ttfresh-84.log`).
+Released by the owner on that result plus the earlier H1 vs 8.3.1.
+
+**Previous: ChessMcEngineFace 8.4** (Dec 13) = 8.3.1 plus threat
 history (`THREAT_HIST` 1 in `src/search.cpp`: the main history in four
 tables by whether the move's start and target squares are attacked).
 **+3.2 +/- 3.8 over 8.3.1 at 40+0.4, 4,700 games, LOS 95.1%** (LLR 0.92,
@@ -207,8 +273,8 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Idea | Switch | Bench on | Result |
 |---|---|---|---|
 | Threat history | `THREAT_HIST` 1 | 1096068 | **Accepted: 8.4** (+3.2 +/- 3.8 vs 8.3.1, 4,700 games) |
-| Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`) |
-| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 814657 | **Running** vs 8.4 (`~/matches/aspfh.log`): +4.3 +/- 11.0 at 480 games, LLR 0.30 |
+| Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`); also +3.9 +/- 5.1 vs 8.3.1 at 2,500 games (LLR 1.03) on `claude/swarm-pruning`, stopped for the new baselines |
+| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 890946 (on 8.9) | **Accepted: 8.10** (on 8.9: +3.6 +/- 5.4 at 40+0.4, +5.8 +/- 5.9 at 8+0.08). On 8.4 it had paused at +1.4 +/- 5.4 after 2,004 games |
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
@@ -663,7 +729,7 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   replaces it when its depth is at least the stored depth minus 3 (was:
   only equal or deeper, or exact). SPRT [0, 5] vs 8.3.1 at 40+0.4,
   **H1 at 2,182 games**: +206 -161 =1815, +7.2 +/- 5.5, LLR 3.01
-  (`~/matches/ttfresh-831.log`). Released as 8.3.2, then withdrawn: 8.4 already existed; re-test vs 8.4 running.
+  (`~/matches/ttfresh-831.log`). Released as 8.3.2, then withdrawn: 8.4 already existed; re-tested vs 8.4 and released as 8.4.1.
 - **PV slack for table replacement** (`TT_PV_FRESH` 2, 0 = off; on 8.3.2,
   bench 968350 -> 948263): a PV node's result replaces a same-position
   entry up to 2 plies deeper still (Stockfish's rule). Stopped at 80

@@ -23,10 +23,17 @@ constexpr int HISTORY_LIMIT = 500000;
 constexpr int BAD_CAPTURE_SCORE = -2000000;
 
 // Main history, by threat bucket (src/search.cpp: hist_bucket): whether the
-// move's start and target squares are attacked by the opponent, then piece
-// and target square. A move that escapes an attack and one that walks into
-// one are learned apart. Bucket 0 only when threat history is off.
-using HistoryTable = int[4][PIECE_NB][64];
+// move's start and target squares are attacked by the opponent, then the
+// mover's colour and start square (bfly_row), then the target square: a
+// "butterfly" table, so the start square is learned too (the continuation,
+// pawn and low-ply histories are all by piece and target). A move that
+// escapes an attack and one that walks into one are learned apart. Bucket 0
+// only when threat history is off. Gravity keeps entries within
+// +/-HIST_GRAVITY, so 16 bits are enough.
+using HistoryTable = std::int16_t[4][COLOR_NB * 64][64];
+
+// The butterfly row of a move by side `us`: colour * 64 + start square.
+inline int bfly_row(Color us, Move m) { return int(us) * 64 + int(m.from()); }
 
 // The threat bucket of a move: 2 if its start square is attacked by the
 // opponent, plus 1 if its target square is.
@@ -61,7 +68,8 @@ inline PieceType captured_type(const Position& pos, Move m) {
 // move) from cont4.
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr,
-                 ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0);
+                 ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0,
+                 ContHistoryRow low_ply = nullptr, int low_ply_pct = 0);
 
 // Scores captures and promotions as score_moves does, but without SEE for
 // captures that aren't promotions, which is left until one is reached:
@@ -86,13 +94,23 @@ class MovePicker {
  public:
   MovePicker(const Position& pos, Move tt_move, Move killer1, Move killer2, const HistoryTable& history,
              ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr, const CaptureHistory* capt = nullptr,
-             ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0)
+             ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0,
+             ContHistoryRow low_ply = nullptr, int low_ply_pct = 0, bool lazy_threats = false)
       : pos_(pos), tt_move_(tt_move), killer1_(killer1), killer2_(killer2), history_(history), cont1_(cont1),
-        cont2_(cont2), cont4_(cont4), pawn_(pawn), capt_(capt), threats_(threats) {}
+        cont2_(cont2), cont4_(cont4), pawn_(pawn), low_ply_(low_ply), low_ply_pct_(low_ply_pct), capt_(capt),
+        threats_(threats), threats_ready_(!lazy_threats) {}
 
   Move next();
-  // The search will prune every remaining quiet move that doesn't give
-  // check: hand them out as generated, without scoring or sorting them.
+  // Returns the squares attacked by the opponent, computing them lazily on first use.
+  Bitboard threats() {
+    if (!threats_ready_) {
+      threats_ = pos_.attacks_by(~pos_.side_to_move());
+      threats_ready_ = true;
+    }
+    return threats_;
+  }
+  // The search will prune every remaining non-promotion quiet move: skip
+  // generating/scoring quiets when possible (still preserving push promotions).
   void skip_quiets() { skip_quiets_ = true; }
 
  private:
@@ -103,16 +121,22 @@ class MovePicker {
   const HistoryTable& history_;
   const ContHistoryRow cont1_, cont2_, cont4_;
   const ContHistoryRow pawn_;  // pawn history row for this pawn structure, or nullptr
+  const ContHistoryRow low_ply_;  // low-ply history row for this ply, or nullptr
+  const int low_ply_pct_;          // its weight in percent
   const CaptureHistory* const capt_;
-  const Bitboard threats_;  // squares the opponent attacks (bucket 0 for all when 0)
+  Bitboard threats_;  // squares the opponent attacks (bucket 0 for all when 0)
+  bool threats_ready_;
   Stage stage_ = HASH_MOVE;
   MoveList captures_, quiets_, bad_captures_;  // bad_captures_: those SEE failed, in the order reached
   int capture_scores_[MoveList::MAX_MOVES];
   int quiet_scores_[MoveList::MAX_MOVES];
   int next_capture_ = 0, next_quiet_ = 0, next_bad_ = 0;
   int next_killer_ = 0;
-  bool killers_first_ = false;  // the killers were tried before the quiet moves
+  bool killers_first_ = false;   // the killers are tried before the quiet moves (no push promotions)
+  bool killer1_emitted_ = false; // killer1_ was already returned in KILLERS stage
+  bool killer2_emitted_ = false; // killer2_ was already returned in KILLERS stage
   bool skip_quiets_ = false;
+  bool checks_only_ = false;     // GEN_QUIETS generated quiet checks only (plus push promos if any)
 };
 
 }  // namespace chess

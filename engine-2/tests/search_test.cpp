@@ -142,6 +142,9 @@ void test_search_finds_mates_and_tactics() {
   CHECK(best_at_depth("4k3/8/8/3q4/8/8/3R4/4K3 w - - 0 1", 5).uci() == "d2d5");
   // Knight fork of king and queen.
   CHECK(best_at_depth("q3k3/8/8/3N4/8/8/8/4K3 w - - 0 1", 5).uci() == "d5c7");
+  // Checkmate on the 100th half-move beats the fifty-move draw rule.
+  CHECK(best_at_depth("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 99 60", 4, &score).uci() == "d1d8");
+  CHECK_EQ(score, MATE - 1);
 }
 
 }  // namespace

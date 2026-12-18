@@ -101,7 +101,7 @@ class SearchWorker {
   TranspositionTable& tt_;
   Position* pos_ = nullptr;
   Move killers_[MAX_PLY][2] = {};
-  HistoryTable history_ = {};  // src/movepick.h: [threat bucket][piece][to]
+  HistoryTable history_ = {};  // src/movepick.h: [threat bucket][colour * 64 + from][to]
   CaptureHistory capt_history_ = {};  // src/movepick.h
   // Continuation history (src/movepick.h), indexed [earlier move][this move]
   // by piece * 64 + to; used for the move one ply earlier (the opponent's)
@@ -110,12 +110,17 @@ class SearchWorker {
   // Pawn history: quiet-move history by pawn structure, [pawn key slot][piece * 64 + to].
   static constexpr int PAWN_HIST_SIZE = 1024;
   std::vector<std::int16_t> pawn_history_ = std::vector<std::int16_t>(PAWN_HIST_SIZE * CONT_INDEX);
+  // Low-ply history: quiet-move history for the first LOW_PLY_N plies from
+  // the root, [ply][piece * 64 + to], cleared at the start of each search.
+  static constexpr int LOW_PLY_N = 5;
+  std::int16_t low_ply_history_[LOW_PLY_N][CONT_INDEX] = {};
   std::uint64_t tbhits_ = 0;
   std::array<std::uint64_t, 64 * 64> root_move_nodes_{};  // nodes spent under each root move (from * 64 + to)  // tablebase probes that found the position
   int eval_stack_[MAX_PLY + 2] = {};  // each ply's static evaluation (EVAL_NONE in check), for "improving"
   int double_exts_[MAX_PLY + 2] = {};  // double extensions on the line from the root to each ply
   int move_number_[MAX_PLY + 1] = {};  // how many legal moves had been tried at each ply, this one included
   int ply_move_[MAX_PLY + 1] = {};
+  int ply_bfly_[MAX_PLY + 1] = {};  // bfly_row * 64 + to of the quiet move made at each ply (main history)
   int ply_bucket_[MAX_PLY + 1] = {};  // threat bucket of the move made at each ply (main history)  // piece * 64 + to of the move made at each ply; -1 for a null move
   // The continuation history row after the move made `back` plies before
   // ply, or nullptr if there was none (before the root, a null move).
@@ -153,6 +158,21 @@ class SearchWorker {
       return t;
     }
   };
+  // Fast sum of active correction history entries without building CorrEntries.
+  int corr_total(const Position& pos, int ply) const {
+    const Color us = pos.side_to_move();
+    int t = corr_history_[us][pos.pawn_key() & (CORR_SIZE - 1)] +
+            corr_non_pawn_[us][WHITE][pos.non_pawn_key(WHITE) & (CORR_SIZE - 1)] +
+            corr_non_pawn_[us][BLACK][pos.non_pawn_key(BLACK) & (CORR_SIZE - 1)];
+    if (CORR_CONT_ON && ply >= 2 && ply_move_[ply - 1] >= 0 && ply_move_[ply - 2] >= 0)
+      t += corr_cont_[ply_move_[ply - 2] * CONT_INDEX + ply_move_[ply - 1]];
+    if (corr_minmaj_on()) {
+      t += corr_minor_[us][pos.minor_key() & (CORR_SIZE - 1)] +
+           corr_major_[us][pos.major_key() & (CORR_SIZE - 1)];
+    }
+    if (corr_threat_on()) t += corr_threat_[us][threat_key_[ply]];
+    return t;
+  }
   CorrEntries corr_entries(const Position& pos, int ply) {
     const Color us = pos.side_to_move();
     std::int16_t* cont = nullptr;
