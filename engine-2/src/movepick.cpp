@@ -3,11 +3,61 @@
 #include <algorithm>
 #include <utility>
 
+#include "tune.h"
+
 namespace chess {
+
+// Lesser-attacker ordering (swarm-ordering, on 8.10): a quiet knight, bishop,
+// rook or queen move gains ESCAPE_ORDER (scaled by the piece: 2/2, 3/2, 4/2
+// for minor, rook, queen) when it leaves a square attacked by a cheaper enemy
+// piece for one that isn't, and loses the same when it steps onto such a
+// square from one that isn't. Pawns attack minors; pawns and minors attack
+// rooks; pawns, minors and rooks attack the queen. 0 = off (8.10).
+TUNE_PARAM(ESCAPE_ORDER, 4000, 0, 16000);
+
+namespace {
+
+// Squares the side not to move attacks with pieces cheaper than a minor,
+// a rook and a queen.
+struct LesserAttacks {
+  Bitboard by_pawn = 0, by_minor = 0, by_rook = 0;
+  explicit LesserAttacks(const Position& pos) {
+    if (!ESCAPE_ORDER) return;
+    const Color them = ~pos.side_to_move();
+    const Bitboard occ = pos.pieces();
+    Bitboard b = pos.pieces(them, PAWN);
+    while (b) by_pawn |= PawnAttacks[them][pop_lsb(b)];
+    by_minor = by_pawn;
+    b = pos.pieces(them, KNIGHT);
+    while (b) by_minor |= KnightAttacks[pop_lsb(b)];
+    b = pos.pieces(them, BISHOP);
+    while (b) by_minor |= bishop_attacks(pop_lsb(b), occ);
+    by_rook = by_minor;
+    b = pos.pieces(them, ROOK);
+    while (b) by_rook |= rook_attacks(pop_lsb(b), occ);
+  }
+  int adjust(PieceType pt, Move m) const {
+    Bitboard danger;
+    int weight;
+    switch (pt) {
+      case KNIGHT:
+      case BISHOP: danger = by_pawn; weight = 2; break;
+      case ROOK: danger = by_minor; weight = 3; break;
+      case QUEEN: danger = by_rook; weight = 4; break;
+      default: return 0;
+    }
+    const bool from = (danger >> m.from()) & 1, to = (danger >> m.to()) & 1;
+    if (from == to) return 0;
+    return (from ? ESCAPE_ORDER : -ESCAPE_ORDER) * weight / 2;
+  }
+};
+
+}  // namespace
 
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2, ContHistoryRow pawn,
                  ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct) {
+  const LesserAttacks lesser(pos);
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
     const int promo = m.is_promotion() ? ORDER_VALUE[m.promotion_type()] : 0;
@@ -27,6 +77,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
       if (cont4) score += cont4[index];
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
+      if (ESCAPE_ORDER) score += lesser.adjust(type_of(pos.piece_on(m.from())), m);
     }
     scores[i] = score;
   }
@@ -66,6 +117,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
                   Move killer1, Move killer2, const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2,
                   ContHistoryRow pawn, ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct,
                   bool has_push_promos) {
+  const LesserAttacks lesser(pos);
   int out = 0;
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
@@ -87,6 +139,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       if (cont4) score += cont4[index];
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
+      if (ESCAPE_ORDER) score += lesser.adjust(type_of(pc), m);
     }
     list.moves[out] = m;
     scores[out] = score;
