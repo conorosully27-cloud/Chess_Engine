@@ -5,6 +5,25 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.10: aspiration fail-high reduction
+
+8.9 with `ASP_FH_REDUCE` 1 (`src/search.cpp`): each fail high of the root
+aspiration window re-searches one ply shallower (down to depth - 3), as
+Stockfish does; a fail low resets the count and pulls beta to the middle of
+the old window. Nothing else changed.
+
+Bench **890946** (8.9: 1100147).
+
+**Against 8.9** (40+0.4, SPRT [0, 5], laptop 16 cores): released by the owner
+mid-test at 2,254 games, +230 -207 =1817, **+3.6 +/- 5.4**, LOS 90.0%, LLR 0.68,
+Ptnml [1, 143, 819, 160, 4]. The SPRT continues for the final figure.
+
+**Against 8.9** (8+0.08, SPRT [0, 5], cloud 4 at a time): at 2,680 games,
++326 -281 =2073, **+5.8 +/- 5.9**, LOS 97.5%, LLR 1.87; still running.
+
+**Earlier, on 8.4** (40+0.4, cloud): paused at 2,004 games, +160 -152 =1692,
++1.4 +/- 5.4, LOS 69%.
+
 ## 8.9: butterfly main history
 
 8.8 with the main quiet history indexed by the mover's colour and start
