@@ -132,10 +132,10 @@ TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
 // start (Phase 2 #3c) was fitted to that line: equal at depth 3 and where the
 // line reaches the cap (depth ~8), slightly higher at depth 1-2 and slightly
 // lower at 4-7; SPSA then tunes all four.
-TUNE_PARAM(HIST_BONUS_QUAD, 425, 0, 2000);
-TUNE_PARAM(HIST_BONUS_MUL, 250, 50, 600);
-TUNE_PARAM(HIST_BONUS_SUB, -130, -600, 600);
-TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 6000);
+TUNE_PARAM(HIST_BONUS_QUAD, 374, 0, 2000);
+TUNE_PARAM(HIST_BONUS_MUL, 313, 50, 600);
+TUNE_PARAM(HIST_BONUS_SUB, -161, -600, 600);
+TUNE_PARAM(HIST_BONUS_MAX, 2394, 300, 6000);
 inline int hist_bonus(int depth) {
   return std::min(HIST_BONUS_QUAD * depth * depth / 64 + HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX));
 }
