@@ -6,6 +6,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 `../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
 history behind the search and evaluation.
 
+## Failed: lesser-attacker quiet ordering (Dec 19, swarm-ordering)
+
+`ESCAPE_ORDER` (commit adf1d6a, 4000) vs 8.10: H0 at 2,212 games, +155 -163 =1894, -1.3 +/- 4.9 Elo, LLR -2.96. Switched off (0, bench 890946); details in FAILED_EXPERIMENTS.md.
+
 ## Paused: low-ply history (Dec 13, swarm-ordering)
 
 Low-ply history (`LOW_PLY_HIST` 200, commit e8f5de1) vs 8.4 was paused at 882 games, +82 -68 =732, Elo +5.5 +/- 8.5, LLR 0.80, because the combined low-ply + capture-futility test on 8.4.1 covers it. Not a fail. Resume from `matches/run-20261213-161117/config.json` (`fastchess -config file=config.json`, log `~/matches/lowply-84.log`) if the combo fails.

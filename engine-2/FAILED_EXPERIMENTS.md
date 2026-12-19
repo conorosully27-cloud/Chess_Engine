@@ -15,6 +15,30 @@ code can be recovered), the results, how promising it looked beforehand
 8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
 below were measured against 8.7/8.8, and their code predates the butterfly table.
 
+## Lesser-attacker quiet ordering, on 8.10 (Dec 2026)
+
+**Change** (branch `claude/swarm-ordering`, commit `adf1d6a`): in quiet move
+ordering (`src/movepick.cpp`, `score_quiets` and `score_moves`), a knight,
+bishop, rook or queen move gets +`ESCAPE_ORDER` (4000; times 1, 1.5, 2 for
+minor, rook, queen) when it leaves a square attacked by a cheaper enemy piece
+for one that isn't, and the same as a penalty when it steps onto such a square.
+Pawns count as cheaper than minors, pawns and minors than rooks, and pawns,
+minors and rooks than the queen. Bench 890946 -> 894336.
+
+**Result:** SPRT [0, 5] against 8.10 at 40+0.4: **H0 accepted** at 2,212
+games, +155 -163 =1894, **-1.3 +/- 4.9 Elo**, LOS 30.8%, LLR -2.96,
+pentanomial [2, 122, 867, 112, 3] (`~/matches/escape-810.log`; resumed once
+from `config.json` after a container restart at 698 games).
+
+**Prior:** 4/10.
+
+**Commentary:** flat. 8.4's threat history already buckets the main history
+by whether the from and to squares are attacked, so it learns most of this per
+position; the static bonus on top mostly re-orders moves the history already
+placed. A value-aware threat bucket (attacked by a cheaper piece, rather than
+by anything) inside the history tables would be the version to try if this is
+revisited, not a fixed bonus.
+
 ## Deeper RFP (depth 7) + centi-ply LMR100 with fractional history, on 8.8 (Dec 2026)
 
 **Change** (branch `phase2-rfp-lmr100`, commit `915b3cb`): raised `RFP_DEPTH`

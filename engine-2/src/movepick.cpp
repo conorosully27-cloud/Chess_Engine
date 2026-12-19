@@ -12,8 +12,9 @@ namespace chess {
 // for minor, rook, queen) when it leaves a square attacked by a cheaper enemy
 // piece for one that isn't, and loses the same when it steps onto such a
 // square from one that isn't. Pawns attack minors; pawns and minors attack
-// rooks; pawns, minors and rooks attack the queen. 0 = off (8.10).
-TUNE_PARAM(ESCAPE_ORDER, 4000, 0, 16000);
+// rooks; pawns, minors and rooks attack the queen. 0 = off (8.10). Lost: H0 at
+// 2,212 games, -1.3 +/- 4.9 vs 8.10 (FAILED_EXPERIMENTS.md).
+TUNE_PARAM(ESCAPE_ORDER, 0, 0, 16000);
 
 namespace {
 
