@@ -362,7 +362,7 @@ TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
 // reversible move to a position from 3 or more plies ago (since the last
 // capture, pawn move or null move), raise alpha to the draw score: the
 // repetition is ours to take. 0 = off (8.10).
-TUNE_PARAM(UPCOMING_REP, 1, 0, 1);
+TUNE_PARAM(UPCOMING_REP, 0, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_PV_FRESH: extra slack for a PV node's result to replace a deeper
 // entry of the same position (Stockfish adds 2), since PV results matter

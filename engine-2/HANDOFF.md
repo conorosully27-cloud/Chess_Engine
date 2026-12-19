@@ -193,7 +193,16 @@ the side to move can step straight back into a position from 3+ plies ago;
 there alpha is raised to the draw score. Bench 876982 (off = 890946 = 8.10).
 SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
-**Current best: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration
+**Current best: ChessMcEngineFace 8.11** (Dec 19) = 8.10 plus triple
+extension (`TRIPLE_EXT_MARGIN` 100 in `src/search.cpp`, from swarm-pruning
+08bc596): a double-extended quiet hash move whose alternatives fall short of
+the singular bound by more than 100 is extended three plies (counts toward
+`DOUBLE_EXT_MAX`). Bench **882458**. Vs 8.10 at 40+0.4 (cloud): released under
+the LOS rule at 1,002 games, +93 -73 =836, **+6.9 +/- 7.9**, LOS 95.7%,
+LLR 1.35; the SPRT continues for the final figure. `UPCOMING_REP` is in the
+code but off (0) pending its own SPRT. New experiments go on top of 8.11.
+
+**Previous: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration
 fail-high reduction (`ASP_FH_REDUCE` 1 in `src/search.cpp`: each fail high at
 the root re-searches a ply shallower, down to depth - 3). Bench **890946**.
 Vs 8.9: **+3.6 +/- 5.4 at 40+0.4** (laptop, 2,254 games, LOS 90%) and
