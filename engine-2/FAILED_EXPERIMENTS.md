@@ -15,6 +15,21 @@ code can be recovered), the results, how promising it looked beforehand
 8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
 below were measured against 8.7/8.8, and their code predates the butterfly table.
 
+## Quiet check-escape pruning in quiescence, on 8.11 (Dec 2026)
+
+**Change** (commit `cd7aed3`; code kept but off as `QS_EVASION_PRUNE` 0): in
+check in quiescence, once one evasion has been searched and the score is
+not a mate, quiet evasions that lose material by SEE are skipped. Own
+implementation. Bench 882458 -> 881970.
+
+**Result:** SPRT [0, 5] against 8.11 at 40+0.4 (cloud, 4 cores): stopped by
+the owner at 1,738 games, +104 -111 =1523, **-1.4 +/- 5.3 Elo**, LOS 30.2%,
+LLR -2.63 (near H0).
+
+**Promise beforehand:** 5/10. **Why it failed:** it only touches the rare
+in-check quiescence nodes, so the node savings (0.06% in bench) are too
+small to matter, and skipping a losing block can miss the only defence.
+
 ## Upcoming repetition (cycle detection), on 8.10 (Dec 2026)
 
 **Change** (branch `claude/clever-hamilton-9d52iy`, commit `dc3ef82`; code kept

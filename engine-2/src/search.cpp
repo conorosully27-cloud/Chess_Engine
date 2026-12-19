@@ -357,7 +357,7 @@ TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
 // QS_EVASION_PRUNE: in check in quiescence, once an evasion has been
 // searched and the side is not being mated, quiet evasions that SEE says
 // lose material are skipped. 0 = off (8.11).
-TUNE_PARAM(QS_EVASION_PRUNE, 1, 0, 1);
+TUNE_PARAM(QS_EVASION_PRUNE, 0, 0, 1);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
