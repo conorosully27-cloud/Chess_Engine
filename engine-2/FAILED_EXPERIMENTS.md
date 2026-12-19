@@ -15,6 +15,30 @@ code can be recovered), the results, how promising it looked beforehand
 8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
 below were measured against 8.7/8.8, and their code predates the butterfly table.
 
+## All-node memory reductions, on 8.10 (Dec 2026)
+
+**Change** (`TT_ALL_LMR` 1, `TT_ALL_LMR_DEPTH` 3, commit `45a5ee9` on
+`claude/swarm-lmr`, merged onto 8.10 in `bbfb002`): at a non-PV node whose
+table entry is an upper bound at or below alpha, from a search at most 3
+plies shallower (too shallow to cut off), every move failed low last
+time, so late quiet moves get one more ply of reduction. Bench on 8.10:
+890946 -> 771450 (-13% nodes).
+
+**Result:** SPRT [0, 5] against 8.10 at 40+0.4, 4 at a time: **H0
+accepted** at 1,298 games, +83 -97 =1118, **Elo -3.8 +/- 6.3**, LOS
+12.3%, LLR -2.94. Pentanomial [1, 76, 509, 62, 1]
+(`~/matches/ttall-810.log`; resumed once from `config.json` after a
+container restart at game 660).
+
+**Prior:** 5/10.
+
+**Commentary:** a small loss. The entry's bound says the node failed low
+at a shallower depth, which the existing cut-node reduction and the
+history term already capture for most of these moves; a whole extra ply
+on top over-reduces the few late quiets that do refute the deeper
+search. A fractional (half-ply) version or one limited to cut nodes
+might break even, but the 13% node saving did not turn into strength.
+
 ## Deeper RFP (depth 7) + centi-ply LMR100 with fractional history, on 8.8 (Dec 2026)
 
 **Change** (branch `phase2-rfp-lmr100`, commit `915b3cb`): raised `RFP_DEPTH`

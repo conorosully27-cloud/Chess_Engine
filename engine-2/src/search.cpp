@@ -104,7 +104,7 @@ TUNE_PARAM(TT_NOISY_LMR, 1, 0, 2);
 // at or below alpha from a search at most TT_ALL_LMR_DEPTH plies shallower
 // (too shallow to cut off), every move failed low last time, so late quiet
 // moves get TT_ALL_LMR plies more reduction. 0 = off.
-TUNE_PARAM(TT_ALL_LMR, 1, 0, 2);
+TUNE_PARAM(TT_ALL_LMR, 0, 0, 2);  // lost on 8.10
 TUNE_PARAM(TT_ALL_LMR_DEPTH, 3, 1, 6);
 // Late quiet moves that give check are reduced too (1 on, 0 off: never
 // reduced), a ply less than other quiets.
