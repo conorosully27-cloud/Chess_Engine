@@ -5,6 +5,20 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.11: triple extension
+
+8.10 with `TRIPLE_EXT_MARGIN` 100 (`src/search.cpp`): when the singular test
+already gives the hash move a double extension, the move is quiet, and every
+alternative falls short of the singular bound by more than 100, it is
+extended three plies instead; it counts toward `DOUBLE_EXT_MAX`. Nothing else
+changed (`UPCOMING_REP` is present but off).
+
+Bench **882458** (8.10: 890946).
+
+**Against 8.10** (40+0.4, SPRT [0, 5], cloud 4 cores): released under the
+LOS rule at 1,002 games, +93 -73 =836, **+6.9 +/- 7.9**, LOS 95.7%, LLR 1.35.
+The SPRT continues for the final figure.
+
 ## 8.10: aspiration fail-high reduction
 
 8.9 with `ASP_FH_REDUCE` 1 (`src/search.cpp`): each fail high of the root
