@@ -203,6 +203,10 @@ TUNE_PARAM(SINGULAR_MARGIN, 12, 5, 80);
 // the hash move is searched a ply shallower.
 TUNE_PARAM(DOUBLE_EXT_MARGIN, 20, 0, 100);
 TUNE_PARAM(DOUBLE_EXT_MAX, 6, 0, 20);
+// Triple extension: a double-extended hash move that is quiet, and whose
+// alternatives fall short by more than TRIPLE_EXT_MARGIN, gets three
+// plies; it counts toward DOUBLE_EXT_MAX. 0 = off (8.10).
+TUNE_PARAM(TRIPLE_EXT_MARGIN, 100, 0, 400);
 // Cut-node negative extension: when the singular test fails at a cut
 // node and the table's score is below beta (the case the negative
 // extension above leaves alone), the hash move is searched CUT_NEG_EXT
@@ -946,6 +950,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (score < singular_beta) {
         extension = 1;
         if (!pv_node && score < singular_beta - DOUBLE_EXT_MARGIN && double_exts_[ply] < DOUBLE_EXT_MAX) extension = 2;
+        if (extension == 2 && TRIPLE_EXT_MARGIN && !move.is_capture() && !move.is_promotion() &&
+            score < singular_beta - TRIPLE_EXT_MARGIN)
+          extension = 3;  // nothing else comes anywhere near: look much deeper
       } else if (singular_beta >= beta) {
         return singular_beta;
       } else if (tt_score >= beta) {
@@ -955,7 +962,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
     }
     const int new_depth = depth - 1 + extension;
-    double_exts_[ply + 1] = double_exts_[ply] + (extension == 2);
+    double_exts_[ply + 1] = double_exts_[ply] + (extension >= 2);
 
     ply_move_[ply] = piece * 64 + move.to();
     ply_bucket_[ply] = bucket;
