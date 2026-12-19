@@ -193,6 +193,12 @@ the side to move can step straight back into a position from 3+ plies ago;
 there alpha is raised to the draw score. Bench 876982 (off = 890946 = 8.10).
 SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
+**Testing (Dec 19): quiet check-escape pruning in quiescence** (`QS_EVASION_PRUNE` 1,
+this session): in check in quiescence, once one evasion has been searched and
+the score is not a mate, quiet evasions that lose material by SEE are
+skipped. Bench 881970 (off = 882458 = 8.11). SPRT [0, 5] vs 8.11 at 40+0.4,
+`~/matches/qsevade-811.log`.
+
 **Current best: ChessMcEngineFace 8.11** (Dec 19) = 8.10 plus triple
 extension (`TRIPLE_EXT_MARGIN` 100 in `src/search.cpp`, from swarm-pruning
 08bc596): a double-extended quiet hash move whose alternatives fall short of

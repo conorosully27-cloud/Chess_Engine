@@ -354,6 +354,10 @@ TUNE_PARAM(QS_STANDPAT_SOFT, 1, 0, 1);
 // Quiescence capture fail-high softening: a capture that beats beta returns
 // (score + beta) / 2, as the stand-pat already does (8.3.1). 0 = off.
 TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
+// QS_EVASION_PRUNE: in check in quiescence, once an evasion has been
+// searched and the side is not being mated, quiet evasions that SEE says
+// lose material are skipped. 0 = off (8.11).
+TUNE_PARAM(QS_EVASION_PRUNE, 1, 0, 1);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -1214,6 +1218,9 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       // the square are played out.
       if (!pos.see_ge(move, 0)) continue;
     }
+    if (QS_EVASION_PRUNE && in_check && legal > 0 && !is_mate_score(best_score) && !move.is_capture() &&
+        !move.is_promotion() && !pos.see_ge(move, 0))
+      continue;  // a safe escape already exists: don't chase losing ones
     if (!pos.legal(move)) continue;
     ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();  // for the child's correction history
     pos.make_move(move);
