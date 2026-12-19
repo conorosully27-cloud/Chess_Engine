@@ -18,6 +18,20 @@ constexpr Key NO_PAWNS = 0x5D588B656C078965ULL;
 
 int CastlingMask[64];
 
+// Every reversible move (a knight, bishop, rook, queen or king going from one
+// square to another it reaches on an empty board), keyed by the change it
+// makes to the position hash: the two piece-square keys and the side key.
+// Open addressing with linear probing; about 3,700 entries in 8,192 slots.
+struct ReversibleMove {
+  Key key = 0;
+  Piece pc = NO_PIECE;
+  Square a = 0, b = 0;
+};
+constexpr int REVERSIBLE_SLOTS = 8192;
+ReversibleMove Reversible[REVERSIBLE_SLOTS];
+
+inline int reversible_slot(Key k) { return int(k & (REVERSIBLE_SLOTS - 1)); }
+
 const char PIECE_CHARS[] = "PNBRQKpnbrqk";
 
 }  // namespace
@@ -37,6 +51,20 @@ void init_all() {
   Zobrist::side = next();
   for (int i = 0; i < 16; i++) Zobrist::castling[i] = next();
   for (int i = 0; i < 8; i++) Zobrist::ep_file[i] = next();
+
+  for (auto& r : Reversible) r = ReversibleMove();
+  for (int p = 0; p < PIECE_NB; p++) {
+    const PieceType pt = type_of(Piece(p));
+    if (pt == PAWN) continue;
+    for (Square a = 0; a < 64; a++)
+      for (Square b = a + 1; b < 64; b++) {
+        if (!(attacks_bb(pt, a, 0) & square_bb(b))) continue;
+        const Key k = Zobrist::psq[p][a] ^ Zobrist::psq[p][b] ^ Zobrist::side;
+        int slot = reversible_slot(k);
+        while (Reversible[slot].key) slot = (slot + 1) & (REVERSIBLE_SLOTS - 1);
+        Reversible[slot] = {k, Piece(p), a, b};
+      }
+  }
 
   std::fill(std::begin(CastlingMask), std::end(CastlingMask), 15);
   CastlingMask[0] &= ~WHITE_OOO;
@@ -659,6 +687,26 @@ int Position::repetitions() const {
   for (int i = 4; i <= limit; i += 2)
     if (states_[ply_ - i].key == cur.key) count++;
   return count;
+}
+
+bool Position::has_upcoming_repetition() const {
+  const StateInfo& cur = st();
+  const int limit = std::min({cur.halfmove, cur.plies_from_null, ply_});
+  for (int i = 3; i <= limit; i += 2) {
+    const Key diff = cur.key ^ states_[ply_ - i].key;
+    for (int slot = reversible_slot(diff); Reversible[slot].key; slot = (slot + 1) & (REVERSIBLE_SLOTS - 1)) {
+      if (Reversible[slot].key != diff) continue;
+      const Square a = Reversible[slot].a, b = Reversible[slot].b;
+      if (BetweenBB[a][b] & occ_) break;
+      // The table's piece, ours, stands on one square and the other is
+      // empty: the move exists and leads back to the position i plies ago.
+      const Piece pc = Reversible[slot].pc;
+      if (color_of(pc) == side_ && ((board_[a] == pc && board_[b] == NO_PIECE) || (board_[b] == pc && board_[a] == NO_PIECE)))
+        return true;
+      break;
+    }
+  }
+  return false;
 }
 
 bool Position::insufficient_material_slow() const {
