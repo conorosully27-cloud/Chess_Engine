@@ -106,6 +106,10 @@ TUNE_PARAM(TT_NOISY_LMR, 1, 0, 2);
 // moves get TT_ALL_LMR plies more reduction. 0 = off.
 TUNE_PARAM(TT_ALL_LMR, 0, 0, 2);  // lost on 8.10
 TUNE_PARAM(TT_ALL_LMR_DEPTH, 3, 1, 6);
+// Hanging late quiets: a late quiet move that loses the moved piece in
+// an exchange (static exchange below zero, checked before the move is
+// made) gets SEE_LMR plies more reduction. 0 = off.
+TUNE_PARAM(SEE_LMR, 1, 0, 2);
 // Late quiet moves that give check are reduced too (1 on, 0 off: never
 // reduced), a ply less than other quiets.
 TUNE_PARAM(CHECK_LMR, 1, 0, 1);
@@ -985,6 +989,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     ply_bucket_[ply] = bucket;
     ply_bfly_[ply] = bfly * 64 + move.to();
     move_number_[ply] = legal;
+    const bool see_loses = SEE_LMR && quiet && depth >= 3 && legal > 2 && ply > 0 && !pos.see_ge(move, 0);
     const std::uint64_t nodes_before = nodes_;
     pos.make_move(move);
     if (new_depth > 0 || QS_TT) tt_.prefetch(pos.key());  // the child probes the table (quiescence only with QS_TT)
@@ -1008,6 +1013,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
+        if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
