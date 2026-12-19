@@ -15,6 +15,24 @@ code can be recovered), the results, how promising it looked beforehand
 8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
 below were measured against 8.7/8.8, and their code predates the butterfly table.
 
+## Upcoming repetition (cycle detection), on 8.10 (Dec 2026)
+
+**Change** (branch `claude/clever-hamilton-9d52iy`, commit `dc3ef82`; code kept
+but off as `UPCOMING_REP` 0 in 8.11): a hash table of every reversible
+non-pawn move keyed by its Zobrist change lets `Position::has_upcoming_repetition`
+spot nodes where the side to move can step straight back into a position
+from 3+ plies ago (path between the squares empty); there alpha is raised to
+the draw score. Own implementation. Bench 890946 -> 876982.
+
+**Result:** SPRT [0, 5] against 8.10 at 40+0.4 (cloud, 4 cores): **H0
+accepted** at 1,340 games, +93 -107 =1140, **-3.6 +/- 6.3 Elo**, LOS 12.8%,
+LLR -2.99.
+
+**Promise beforehand:** 6/10. **Why it failed:** the engine already scores
+repetitions exactly once they happen, and at 40+0.4 the earlier draw bound
+seems to cut lines where the side to move should play on; no node savings
+large enough to pay for it.
+
 ## Deeper RFP (depth 7) + centi-ply LMR100 with fractional history, on 8.8 (Dec 2026)
 
 **Change** (branch `phase2-rfp-lmr100`, commit `915b3cb`): raised `RFP_DEPTH`

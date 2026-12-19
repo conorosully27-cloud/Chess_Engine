@@ -186,7 +186,7 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Testing (Dec 18): upcoming repetition** (`UPCOMING_REP` 1, this session).
+**Failed (Dec 19): upcoming repetition** (`UPCOMING_REP`, now 0): H0 vs 8.10 at 1,340 games, -3.6 +/- 6.3 (see FAILED_EXPERIMENTS.md).
 A table of every reversible move keyed by its change to the position hash
 (`Position::has_upcoming_repetition`, own implementation) finds nodes where
 the side to move can step straight back into a position from 3+ plies ago;
