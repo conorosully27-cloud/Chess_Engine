@@ -293,6 +293,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Capture futility | `CAP_FUT_DEPTH` 5 (`claude/swarm-pruning`) | 1062546 | Paused vs 8.4 at 840 games (+4.1 +/- 8.9, LLR 0.40); then **released in 8.5** with low-ply history |
 | Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 890946 (on 8.9) | **Accepted: 8.10** (on 8.9: +3.6 +/- 5.4 at 40+0.4, +5.8 +/- 5.9 at 8+0.08). On 8.4 it had paused at +1.4 +/- 5.4 after 2,004 games |
 | All-node memory reductions (`claude/swarm-lmr`) | `TT_ALL_LMR` 1 | 771450 (on 8.10) | **Rejected**: H0 vs 8.10 at 1,298 games, -3.8 +/- 6.3 (`FAILED_EXPERIMENTS.md`) |
+| Hanging late quiet reductions (`claude/swarm-lmr`) | `SEE_LMR` 1 | 883428 (on 8.11) | **Rejected**: H0 vs 8.11 at 906 games, -6.5 +/- 7.7 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
 | Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |

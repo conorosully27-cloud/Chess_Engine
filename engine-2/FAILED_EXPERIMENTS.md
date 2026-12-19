@@ -15,6 +15,27 @@ code can be recovered), the results, how promising it looked beforehand
 8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
 below were measured against 8.7/8.8, and their code predates the butterfly table.
 
+## Hanging late quiet reductions, on 8.11 (Dec 2026)
+
+**Change** (`SEE_LMR` 1, commit `ef8c576` on `claude/swarm-lmr`): a late
+quiet move whose static exchange is below zero (checked before the move
+is made: the moved piece can be won) gets one more ply of reduction.
+Bench on 8.11: 882458 -> 883428 (most such moves are already removed by
+SEE pruning near the leaves, so it fires rarely).
+
+**Result:** SPRT [0, 5] against 8.11 at 40+0.4, 4 at a time: **H0
+accepted** at 906 games, +60 -77 =769, **Elo -6.5 +/- 7.7**, LOS 4.8%,
+LLR -2.97. Pentanomial [3, 52, 357, 41, 0] (`~/matches/seelmr-811.log`).
+
+**Prior:** 4/10.
+
+**Commentary:** a loss. The quiets that hang a piece yet survive SEE
+pruning are mostly deep-node sacrifices and moves into defended squares
+that work tactically (discovered attacks, deflections, pins the exchange
+test can't see); those are exactly the late moves that sometimes refute
+the line, and reducing them further hides them. History already demotes
+the ones that keep failing.
+
 ## All-node memory reductions, on 8.10 (Dec 2026)
 
 **Change** (`TT_ALL_LMR` 1, `TT_ALL_LMR_DEPTH` 3, commit `45a5ee9` on
