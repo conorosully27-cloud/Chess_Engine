@@ -228,6 +228,12 @@ TUNE_PARAM(CAPT_LMR_HISTORY, 3825, 500, 16000);
 TUNE_PARAM(PROBCUT_DEPTH, 4, 3, 10);
 TUNE_PARAM(PROBCUT_MARGIN, 190, 50, 500);
 TUNE_PARAM(PROBCUT_REDUCTION, 4, 2, 6);
+// Table ProbCut: a stored lower bound from a search up to TT_PROBCUT_SLACK
+// plies shallower than this one that beats beta by TT_PROBCUT_MARGIN is
+// taken as a cutoff here, without a search (the table already ran the
+// shallower search ProbCut would). 0 = off (8.12).
+TUNE_PARAM(TT_PROBCUT_MARGIN, 400, 0, 1000);
+TUNE_PARAM(TT_PROBCUT_SLACK, 4, 1, 8);
 
 // Time use, in percent of the planned time: after a depth, the search stops
 // once past the plan scaled by how settled it is. A best move just changed
@@ -831,6 +837,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const int eval = static_eval;
   if (!in_check) {
     if (!pv_node && !excluding && !is_mate_score(beta)) {
+      // Table ProbCut: a shallower stored search already beat beta by a wide margin.
+      if (TT_PROBCUT_MARGIN && tt_bound == BOUND_LOWER && tt_depth >= depth - TT_PROBCUT_SLACK &&
+          !is_mate_score(tt_score) && tt_score >= beta + TT_PROBCUT_MARGIN)
+        return tt_score - TT_PROBCUT_MARGIN;
       // Reverse futility: so far ahead that a shallow search won't change it
       // (a little sooner when the position is getting better).
       if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta)
