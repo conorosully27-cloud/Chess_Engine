@@ -755,16 +755,16 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   Move tt_move;
   int tt_eval = EVAL_NONE, tt_score = 0, tt_depth = 0;
   Bound tt_bound = BOUND_NONE;
-  if (tte.bound != BOUND_NONE && tte.key == check) {
+  if (tte.bound() != BOUND_NONE && tte.key == check) {
     tt_move = Move::from_raw(tte.move);
     tt_eval = tte.eval;
     tt_score = from_tt(tte.score, ply);
     tt_depth = tte.depth;
-    tt_bound = tte.bound;
+    tt_bound = tte.bound();
     if (!pv_node && !excluding && tte.depth >= depth) {
       const int score = tt_score;
-      if (tte.bound == BOUND_EXACT || (tte.bound == BOUND_LOWER && score >= beta) ||
-          (tte.bound == BOUND_UPPER && score <= alpha)) {
+      if (tte.bound() == BOUND_EXACT || (tte.bound() == BOUND_LOWER && score >= beta) ||
+          (tte.bound() == BOUND_UPPER && score <= alpha)) {
         if (TT_CUT_BONUS_PCT && score >= beta && tt_move && !tt_move.is_capture() && !tt_move.is_promotion()) {
           const Piece pc = pos.piece_on(tt_move.from());
           if (pc != NO_PIECE && color_of(pc) == pos.side_to_move()) {
@@ -797,7 +797,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         tte.move = 0;
         tte.score = std::int16_t(to_tt(score, ply));
         tte.depth = std::int8_t(std::min(depth + 6, MAX_PLY - 1));
-        tte.bound = bound;
+        tte.set_bound(bound, tt_.gen());
         tte.eval = EVAL_NONE;
         return score;
       }
@@ -879,13 +879,14 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           pos.unmake_move();
           if (stopped_) return 0;
           if (score >= probcut_beta) {
-            if (tte.key != check || tte.depth <= probcut_depth + 1) {
-              tte.key = check;
-              tte.move = move.raw();
-              tte.score = std::int16_t(to_tt(score, ply));
-              tte.depth = std::int8_t(probcut_depth + 1);
-              tte.bound = BOUND_LOWER;
-              tte.eval = std::int16_t(raw_eval);
+            TTEntry& slot = tt_.entry(pos.key());  // re-picked: the search below may have filled the bucket
+            if (slot.key != check || slot.depth <= probcut_depth + 1) {
+              slot.key = check;
+              slot.move = move.raw();
+              slot.score = std::int16_t(to_tt(score, ply));
+              slot.depth = std::int8_t(probcut_depth + 1);
+              slot.set_bound(BOUND_LOWER, tt_.gen());
+              slot.eval = std::int16_t(raw_eval);
             }
             return score;
           }
@@ -1162,17 +1163,18 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       c = std::int16_t(std::clamp<std::int64_t>((c * scale + std::int64_t(error) * weight * rate) / scale, -limit, limit));
     }
   }
-  if (!excluding && (tte.depth <= depth + TT_FRESH_MARGIN + (pv_node ? TT_PV_FRESH : 0) || tte.key != check || bound == BOUND_EXACT)) {
+  TTEntry& slot = tt_.entry(pos.key());  // re-picked: the search below may have filled the bucket
+  if (!excluding && (slot.depth <= depth + TT_FRESH_MARGIN + (pv_node ? TT_PV_FRESH : 0) || slot.key != check || bound == BOUND_EXACT)) {
     // After a fail low every move scored below alpha and the "best" of them
     // is noise: keep the move already stored for this position, or store
     // none (so a revisit gets IIR, as a node with no known best move should).
-    if (bound != BOUND_UPPER) tte.move = best_move.raw();
-    else if (tte.key != check) tte.move = 0;
-    tte.key = check;
-    tte.score = std::int16_t(to_tt(best_score, ply));
-    tte.depth = std::int8_t(depth);
-    tte.bound = bound;
-    tte.eval = std::int16_t(in_check ? EVAL_NONE : raw_eval);
+    if (bound != BOUND_UPPER) slot.move = best_move.raw();
+    else if (slot.key != check) slot.move = 0;
+    slot.key = check;
+    slot.score = std::int16_t(to_tt(best_score, ply));
+    slot.depth = std::int8_t(depth);
+    slot.set_bound(bound, tt_.gen());
+    slot.eval = std::int16_t(in_check ? EVAL_NONE : raw_eval);
   }
   return best_score;
 }
@@ -1199,13 +1201,13 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   if (QS_TT) {
     tte = &tt_.entry(pos.key());
     check = TranspositionTable::check(pos.key());
-    if (tte->bound != BOUND_NONE && tte->key == check) {
+    if (tte->bound() != BOUND_NONE && tte->key == check) {
       tt_eval = tte->eval;
       if (QS_TT_MOVE) tt_move = Move::from_raw(tte->move);
       if (beta - alpha == 1) {
         const int score = from_tt(tte->score, ply);
-        if (tte->bound == BOUND_EXACT || (tte->bound == BOUND_LOWER && score >= beta) ||
-            (tte->bound == BOUND_UPPER && score <= alpha))
+        if (tte->bound() == BOUND_EXACT || (tte->bound() == BOUND_LOWER && score >= beta) ||
+            (tte->bound() == BOUND_UPPER && score <= alpha))
           return score;
       }
     }
@@ -1272,13 +1274,14 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
     best_score = (best_score + beta) / 2;
   // Stored only over an empty slot or another quiescence result: a main
   // search entry is worth more than this one.
-  if (tte && (tte->bound == BOUND_NONE || tte->depth <= 0)) {
+  if (tte) tte = &tt_.entry(pos.key());  // re-picked: the captures searched may have filled the bucket
+  if (tte && (tte->bound() == BOUND_NONE || tte->depth <= 0)) {
     if (QS_TT_MOVE && best_move) tte->move = best_move.raw();
     else if (tte->key != check) tte->move = 0;
     tte->key = check;
     tte->score = std::int16_t(to_tt(best_score, ply));
     tte->depth = 0;
-    tte->bound = best_score >= beta ? BOUND_LOWER : best_score > alpha_at_start ? BOUND_EXACT : BOUND_UPPER;
+    tte->set_bound(best_score >= beta ? BOUND_LOWER : best_score > alpha_at_start ? BOUND_EXACT : BOUND_UPPER, tt_.gen());
     tte->eval = std::int16_t(raw_eval);
   }
   return best_score;
@@ -1307,6 +1310,7 @@ void Searcher::new_game() {
 void Searcher::start(const Position& pos, const SearchLimits& limits, int move_overhead_ms) {
   stop();
   wait();
+  tt_.new_search();  // ages the table's entries by one search
   budget_ = allocate_time(limits, pos.side_to_move(), move_overhead_ms, popcount(pos.pieces()));  // starts the clock
   if (budget_.adaptive && has_prediction_) {
     const int pct = pos.key() == predicted_key_ ? TM_EXPECTED_PCT : TM_SURPRISE_PCT;
