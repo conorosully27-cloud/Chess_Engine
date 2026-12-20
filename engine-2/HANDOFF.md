@@ -195,7 +195,16 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 19): quiet check-escape pruning in quiescence** (`QS_EVASION_PRUNE`, now 0): stopped by the owner near H0 vs 8.11 at 1,738 games, -1.4 +/- 5.3 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.11** (Dec 19) = 8.10 plus triple
+**Current best: ChessMcEngineFace 8.12** (Dec 20) = 8.11 plus best-move churn
+time management (`TM_CHURN_PCT` 15, `TM_CHURN_DECAY` 50 in `src/search.cpp`,
+from swarm-tm-corr ed48fc5): a decaying count of best-move changes across
+depths (each depth keeps 50%, a change adds 100) grows the soft time limit by
+15% of the count. Clock-only, so bench is unchanged at **882458**. Vs 8.11 at
+40+0.4 (cloud): released under the LOS rule at 2,620 games, +220 -190 =2210,
+**+4.0 +/- 4.5**, LOS 95.8%, LLR 1.38; the SPRT continues. Earlier vs 8.10:
+3,018 games, +3.8 +/- 4.1, LOS 96.4%. New experiments go on top of 8.12.
+
+**Previous: ChessMcEngineFace 8.11** (Dec 19) = 8.10 plus triple
 extension (`TRIPLE_EXT_MARGIN` 100 in `src/search.cpp`, from swarm-pruning
 08bc596): a double-extended quiet hash move whose alternatives fall short of
 the singular bound by more than 100 is extended three plies (counts toward
