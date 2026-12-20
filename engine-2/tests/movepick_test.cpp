@@ -195,6 +195,53 @@ void test_quiet_checks_and_skip_quiets(const std::vector<Position>& positions) {
   std::printf("quiet checks & skip_quiets: %zu positions, %ld checks verified\n", all_pos.size(), checked);
 }
 
+void test_capture_history_see_threshold() {
+  static HistoryTable history{};
+  static CaptureHistory capt{};
+  // White Bf4xBe5 (defended by d6 pawn) has SEE == 0; Ra1xBa6 (defended by b7 pawn) has SEE == -175.
+  Position pos("4k3/1p6/b2p4/4b3/5B2/8/8/R3K3 w - - 0 1");
+  Move rxa6, bxe5;
+  MoveList all;
+  generate<ALL>(pos, all);
+  for (Move m : all) {
+    if (m.uci() == "a1a6") rxa6 = m;
+    if (m.uci() == "f4e5") bxe5 = m;
+  }
+  CHECK(rxa6 && bxe5);
+  CHECK(pos.see_ge(bxe5, 0) && !pos.see_ge(bxe5, 1));       // SEE == 0
+  CHECK(pos.see_ge(rxa6, -175) && !pos.see_ge(rxa6, -174)); // SEE == -175
+
+  const auto pos_in_picker = [&](Move target) {
+    MovePicker picker(pos, Move(), Move(), Move(), history, nullptr, nullptr, &capt, nullptr, nullptr, 0, nullptr, 0,
+                      false, 128, 20);
+    int idx = 0;
+    while (const Move m = picker.next()) {
+      if (m == target) return idx;
+      idx++;
+    }
+    return -1;
+  };
+  const int quiet_count = [&] {
+    MoveList q;
+    generate<QUIETS>(pos, q);
+    return q.size();
+  }();
+
+  // Neutral history (ch = 0): Bxe5 (SEE 0) is GOOD (before quiets), Rxa6 (SEE -175) is BAD (after quiets).
+  CHECK(pos_in_picker(bxe5) == 0);
+  CHECK(pos_in_picker(rxa6) >= quiet_count + 1);
+
+  // Strongly negative history on Bxe5 (ch = -3000 -> see_thresh = -20 - (-23) = +3): demotes Bxe5 after quiets.
+  capt[W_BISHOP][bxe5.to()][BISHOP] = -3000;
+  CHECK(pos_in_picker(bxe5) >= quiet_count);
+
+  // Strongly positive history on Rxa6 (ch = +20000 -> see_thresh = -20 - 156 = -176): promotes Rxa6 before quiets.
+  capt[W_ROOK][rxa6.to()][BISHOP] = 20000;
+  CHECK(pos_in_picker(rxa6) == 0);
+
+  std::printf("capture-history SEE threshold: ok\n");
+}
+
 }  // namespace
 
 int main() {
@@ -203,6 +250,7 @@ int main() {
   test_generators(positions);
   test_picker(positions);
   test_quiet_checks_and_skip_quiets(positions);
+  test_capture_history_see_threshold();
   std::printf(g_failures ? "%d FAILED\n" : "all move picker tests pass\n", g_failures);
   return g_failures ? 1 : 0;
 }

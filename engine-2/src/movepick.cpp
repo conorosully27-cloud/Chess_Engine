@@ -129,9 +129,16 @@ Move MovePicker::next() {
         if (capture_scores_[next_capture_] < 0) break;  // the rest are losing promotions: after the quiet moves
         next_capture_++;
         if (m == tt_move_) continue;
-        if (!m.is_promotion() && !pos_.see_ge(m, 0)) {
-          bad_captures_.add(m);  // loses material: after the quiet moves
-          continue;
+        if (!m.is_promotion()) {
+          int see_thresh = 0;
+          if (capt_see_div_ > 0 && capt_) {
+            const int ch = (*capt_)[pos_.piece_on(m.from())][m.to()][captured_type(pos_, m)];
+            see_thresh = -capt_see_offset_ - ch / capt_see_div_;
+          }
+          if (!pos_.see_ge(m, see_thresh)) {
+            bad_captures_.add(m);  // loses material: after the quiet moves
+            continue;
+          }
         }
         return m;
       }

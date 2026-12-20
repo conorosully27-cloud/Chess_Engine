@@ -189,6 +189,14 @@ TUNE_PARAM(LOW_PLY_HIST, 200, 0, 800);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
+// Capture-history-modulated SEE threshold in MovePicker::GOOD_CAPTURES:
+// see_thresh = -CAPT_SEE_OFFSET - capt_history / CAPT_SEE_DIV. Since every
+// SEE_VALUE is a multiple of 25 cp, offset 20 leaves neutral captures (ch = 0)
+// identical to threshold 0 while requiring strongly negative capture history to
+// demote an equal trade and strongly positive history to promote a sacrifice.
+// CAPT_SEE_DIV = 0 disables modulation (fixed threshold 0, 8.12 behavior).
+TUNE_PARAM(CAPT_SEE_DIV, 128, 0, 512);
+TUNE_PARAM(CAPT_SEE_OFFSET, 20, 0, 100);
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -915,7 +923,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   std::int16_t* const low_ply_row = LOW_PLY_HIST && ply < LOW_PLY_N ? low_ply_history_[ply] : nullptr;
   MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST));
+                    pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST), CAPT_SEE_DIV,
+                    CAPT_SEE_OFFSET);
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;

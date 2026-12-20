@@ -95,10 +95,12 @@ class MovePicker {
   MovePicker(const Position& pos, Move tt_move, Move killer1, Move killer2, const HistoryTable& history,
              ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr, const CaptureHistory* capt = nullptr,
              ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0,
-             ContHistoryRow low_ply = nullptr, int low_ply_pct = 0, bool lazy_threats = false)
+             ContHistoryRow low_ply = nullptr, int low_ply_pct = 0, bool lazy_threats = false,
+             int capt_see_div = 0, int capt_see_offset = 0)
       : pos_(pos), tt_move_(tt_move), killer1_(killer1), killer2_(killer2), history_(history), cont1_(cont1),
         cont2_(cont2), cont4_(cont4), pawn_(pawn), low_ply_(low_ply), low_ply_pct_(low_ply_pct), capt_(capt),
-        threats_(threats), threats_ready_(!lazy_threats) {}
+        capt_see_div_(capt_see_div), capt_see_offset_(capt_see_offset), threats_(threats),
+        threats_ready_(!lazy_threats) {}
 
   Move next();
   // Returns the squares attacked by the opponent, computing them lazily on first use.
@@ -124,6 +126,8 @@ class MovePicker {
   const ContHistoryRow low_ply_;  // low-ply history row for this ply, or nullptr
   const int low_ply_pct_;          // its weight in percent
   const CaptureHistory* const capt_;
+  const int capt_see_div_;         // capture-history SEE threshold divisor (0 = fixed 0 threshold)
+  const int capt_see_offset_;      // base SEE offset in cp when capture-history SEE threshold is active
   Bitboard threats_;  // squares the opponent attacks (bucket 0 for all when 0)
   bool threats_ready_;
   Stage stage_ = HASH_MOVE;
