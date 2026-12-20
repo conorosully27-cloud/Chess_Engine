@@ -201,7 +201,7 @@ extension (`TRIPLE_EXT_MARGIN` 100 in `src/search.cpp`, from swarm-pruning
 the singular bound by more than 100 is extended three plies (counts toward
 `DOUBLE_EXT_MAX`). Bench **882458**. Vs 8.10 at 40+0.4 (cloud): released under
 the LOS rule at 1,002 games, +93 -73 =836, **+6.9 +/- 7.9**, LOS 95.7%,
-LLR 1.35; the SPRT continues for the final figure. `UPCOMING_REP` is in the
+LLR 1.35; final: **H1 at 4,292 games, +4.6 +/- 3.7**, LOS 99.3%. `UPCOMING_REP` is in the
 code but off (0) pending its own SPRT. New experiments go on top of 8.11.
 
 **Previous: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration

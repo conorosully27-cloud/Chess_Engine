@@ -17,7 +17,8 @@ Bench **882458** (8.10: 890946).
 
 **Against 8.10** (40+0.4, SPRT [0, 5], cloud 4 cores): released under the
 LOS rule at 1,002 games, +93 -73 =836, **+6.9 +/- 7.9**, LOS 95.7%, LLR 1.35.
-The SPRT continues for the final figure.
+Final: **H1 accepted** at 4,292 games, +364 -307 =3621, **+4.6 +/- 3.7**,
+LOS 99.3%, LLR 2.98, Ptnml [4, 225, 1633, 278, 6].
 
 ## 8.10: aspiration fail-high reduction
 
