@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Table ProbCut, on 8.12 (Dec 2026)
+
+**Change** (`TT_PROBCUT_MARGIN` 400, `TT_PROBCUT_SLACK` 4, commit `108de63` on
+`claude/swarm-pruning`): at non-PV nodes, a stored lower bound from a search up
+to 4 plies shallower that beats beta by 400 cp returns a cutoff (score - 400)
+without searching, before reverse futility. Bench 882458 -> 981775 (+11%).
+
+**Result:** SPRT [0, 5] against 8.12 at 40+0.4, 4 at a time, stopped by the
+owner at 400 games just short of H0: +15 -33 =352, **Elo -15.7 +/- 10.6**, LOS
+0.2%, LLR -2.83, pentanomial [0, 29, 160, 11, 0] (`~/matches/ttprobcut-812.log`).
+
+**Prior:** 4/10.
+
+**Commentary:** clearly negative. Shallow lower bounds are not reliable enough
+to cut on even with a 400 cp margin: the cut skips the real search (and its
+table store and history updates) in positions where the shallow result was
+wrong, and the bench grew 11%, so the lost information cost more search
+elsewhere. Off (`TT_PROBCUT_MARGIN` 0, bench 882458 = 8.12).
+
 ## Clock by score change since our last move, on 8.4 (Dec 2026)
 
 **Change** (`TM_MOVE_DROP_PER_CP` 1, commit `d4f2e03`, merged onto 8.4 at

@@ -195,6 +195,8 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 19): quiet check-escape pruning in quiescence** (`QS_EVASION_PRUNE`, now 0): stopped by the owner near H0 vs 8.11 at 1,738 games, -1.4 +/- 5.3 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Dec 20): table ProbCut** (`TT_PROBCUT_MARGIN`, now 0; swarm-pruning `108de63`): stopped by the owner near H0 vs 8.12 at 400 games, -15.7 +/- 10.6, LLR -2.83 (see FAILED_EXPERIMENTS.md).
+
 **Current best: ChessMcEngineFace 8.12** (Dec 20) = 8.11 plus best-move churn
 time management (`TM_CHURN_PCT` 15, `TM_CHURN_DECAY` 50 in `src/search.cpp`,
 from swarm-tm-corr ed48fc5): a decaying count of best-move changes across

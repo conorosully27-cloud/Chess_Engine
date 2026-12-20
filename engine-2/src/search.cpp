@@ -232,7 +232,7 @@ TUNE_PARAM(PROBCUT_REDUCTION, 4, 2, 6);
 // plies shallower than this one that beats beta by TT_PROBCUT_MARGIN is
 // taken as a cutoff here, without a search (the table already ran the
 // shallower search ProbCut would). 0 = off (8.12).
-TUNE_PARAM(TT_PROBCUT_MARGIN, 400, 0, 1000);
+TUNE_PARAM(TT_PROBCUT_MARGIN, 0, 0, 1000);  // stopped near H0 vs 8.12 (-15.7 at 400 games)
 TUNE_PARAM(TT_PROBCUT_SLACK, 4, 1, 8);
 
 // Time use, in percent of the planned time: after a depth, the search stops
