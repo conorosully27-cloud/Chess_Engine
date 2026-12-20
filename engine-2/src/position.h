@@ -138,6 +138,9 @@ class Position {
     const StateInfo& s = st();
     return s.halfmove >= 4 && s.plies_from_null >= 4 && repetitions() >= 1;
   }
+  // Whether the side to move has a reversible move that returns to a position
+  // seen at least 3 plies ago (since the last capture, pawn move or null move).
+  bool has_upcoming_repetition() const;
   bool is_threefold() const { return repetitions() >= 2; }
   bool is_fifty_move() const { return st().halfmove >= 100; }
   bool insufficient_material() const {

@@ -5,6 +5,36 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.12: best-move churn time management
+
+8.11 with `TM_CHURN_PCT` 15 and `TM_CHURN_DECAY` 50 (`src/search.cpp`): a
+running count of best-move changes across iterations (each depth keeps 50%
+of it, a change adds 100) extends the soft time limit by 15% of the count,
+so a best move that keeps flipping gets up to about 30% more time even after
+it has held for a few depths. Time management only; nothing else changed.
+
+Bench **882458** (unchanged from 8.11; the clock is not used in bench).
+
+**Against 8.11** (40+0.4, SPRT [0, 5], cloud 4 cores): released under the
+LOS rule at 2,620 games, +220 -190 =2210, **+4.0 +/- 4.5**, LOS 95.8%,
+LLR 1.38, Ptnml [3, 126, 1021, 158, 2]. The SPRT continues.
+Earlier against 8.10: 3,018 games, +255 -222 =2541, +3.8 +/- 4.1, LOS 96.4%.
+
+## 8.11: triple extension
+
+8.10 with `TRIPLE_EXT_MARGIN` 100 (`src/search.cpp`): when the singular test
+already gives the hash move a double extension, the move is quiet, and every
+alternative falls short of the singular bound by more than 100, it is
+extended three plies instead; it counts toward `DOUBLE_EXT_MAX`. Nothing else
+changed (`UPCOMING_REP` is present but off).
+
+Bench **882458** (8.10: 890946).
+
+**Against 8.10** (40+0.4, SPRT [0, 5], cloud 4 cores): released under the
+LOS rule at 1,002 games, +93 -73 =836, **+6.9 +/- 7.9**, LOS 95.7%, LLR 1.35.
+Final: **H1 accepted** at 4,292 games, +364 -307 =3621, **+4.6 +/- 3.7**,
+LOS 99.3%, LLR 2.98, Ptnml [4, 225, 1633, 278, 6].
+
 ## 8.10: aspiration fail-high reduction
 
 8.9 with `ASP_FH_REDUCE` 1 (`src/search.cpp`): each fail high of the root
