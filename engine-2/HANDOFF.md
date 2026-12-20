@@ -186,6 +186,8 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
+**Triple extension final figure** (swarm-pruning, Dec 20): the SPRT behind 8.11 (`TRIPLE_EXT_MARGIN` 100, commit `08bc596`, bench 882458) ran on to the end and **H1 was accepted** vs 8.10 at 40+0.4: 4,292 games, +364 -307 =3621, **+4.6 +/- 3.7**, LOS 99.3%, LLR 2.98, pentanomial [4, 225, 1633, 278, 6] (`~/matches/tripleext-810.log`). Released as 8.11 on `claude/clever-hamilton-9d52iy` (`8a72dee`) at the 1,002-game LOS rule (+6.9 +/- 7.9).
+
 **Current best: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration
 fail-high reduction (`ASP_FH_REDUCE` 1 in `src/search.cpp`: each fail high at
 the root re-searches a ply shallower, down to depth - 3). Bench **890946**.
