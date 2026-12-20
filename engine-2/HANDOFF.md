@@ -186,7 +186,34 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration
+**Failed (Dec 19): upcoming repetition** (`UPCOMING_REP`, now 0): H0 vs 8.10 at 1,340 games, -3.6 +/- 6.3 (see FAILED_EXPERIMENTS.md).
+A table of every reversible move keyed by its change to the position hash
+(`Position::has_upcoming_repetition`, own implementation) finds nodes where
+the side to move can step straight back into a position from 3+ plies ago;
+there alpha is raised to the draw score. Bench 876982 (off = 890946 = 8.10).
+SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
+
+**Failed (Dec 19): quiet check-escape pruning in quiescence** (`QS_EVASION_PRUNE`, now 0): stopped by the owner near H0 vs 8.11 at 1,738 games, -1.4 +/- 5.3 (see FAILED_EXPERIMENTS.md).
+
+**Current best: ChessMcEngineFace 8.12** (Dec 20) = 8.11 plus best-move churn
+time management (`TM_CHURN_PCT` 15, `TM_CHURN_DECAY` 50 in `src/search.cpp`,
+from swarm-tm-corr ed48fc5): a decaying count of best-move changes across
+depths (each depth keeps 50%, a change adds 100) grows the soft time limit by
+15% of the count. Clock-only, so bench is unchanged at **882458**. Vs 8.11 at
+40+0.4 (cloud): released under the LOS rule at 2,620 games, +220 -190 =2210,
+**+4.0 +/- 4.5**, LOS 95.8%, LLR 1.38; the SPRT continues. Earlier vs 8.10:
+3,018 games, +3.8 +/- 4.1, LOS 96.4%. New experiments go on top of 8.12.
+
+**Previous: ChessMcEngineFace 8.11** (Dec 19) = 8.10 plus triple
+extension (`TRIPLE_EXT_MARGIN` 100 in `src/search.cpp`, from swarm-pruning
+08bc596): a double-extended quiet hash move whose alternatives fall short of
+the singular bound by more than 100 is extended three plies (counts toward
+`DOUBLE_EXT_MAX`). Bench **882458**. Vs 8.10 at 40+0.4 (cloud): released under
+the LOS rule at 1,002 games, +93 -73 =836, **+6.9 +/- 7.9**, LOS 95.7%,
+LLR 1.35; final: **H1 at 4,292 games, +4.6 +/- 3.7**, LOS 99.3%. `UPCOMING_REP` is in the
+code but off (0) pending its own SPRT. New experiments go on top of 8.11.
+
+**Previous: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration
 fail-high reduction (`ASP_FH_REDUCE` 1 in `src/search.cpp`: each fail high at
 the root re-searches a ply shallower, down to depth - 3). Bench **890946**.
 Vs 8.9: **+3.6 +/- 5.4 at 40+0.4** (laptop, 2,254 games, LOS 90%) and
@@ -274,7 +301,9 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 |---|---|---|---|
 | Threat history | `THREAT_HIST` 1 | 1096068 | **Accepted: 8.4** (+3.2 +/- 3.8 vs 8.3.1, 4,700 games) |
 | Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`); also +3.9 +/- 5.1 vs 8.3.1 at 2,500 games (LLR 1.03) on `claude/swarm-pruning`, stopped for the new baselines |
+| Capture futility | `CAP_FUT_DEPTH` 5 (`claude/swarm-pruning`) | 1062546 | Paused vs 8.4 at 840 games (+4.1 +/- 8.9, LLR 0.40); then **released in 8.5** with low-ply history |
 | Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 890946 (on 8.9) | **Accepted: 8.10** (on 8.9: +3.6 +/- 5.4 at 40+0.4, +6.5 +/- 5.1 at 8+0.08, H1). On 8.4 it had paused at +1.4 +/- 5.4 after 2,004 games |
+| Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
 | Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
@@ -734,6 +763,13 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   entry up to 2 plies deeper still (Stockfish's rule). Stopped at 80
   games (+13 +/- 22) when 8.4 was found; off for now, to retest on 8.4
   plus fresher entries if those pass.
+- **Clock by score change since our last move** (`TM_MOVE_DROP_PER_CP`
+  1, 0 = off; on 8.4, bench unchanged 1096068): the soft limit grows 1%
+  per cp the score is below our previous move's final score (at most
+  +40%) and shrinks as much when it rose (at most -20%). SPRT [0, 5] vs
+  8.4 at 40+0.4, **killed by the owner** at 602 games: +45 -49 =508,
+  -2.3 +/- 9.7, LLR -0.95 (`~/matches/movedrop-84.log`); vs 8.3.1 it was
+  +1.4 +/- 6.3 at 1,520 games. Off (bench 1096068 = 8.4).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
