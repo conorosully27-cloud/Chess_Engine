@@ -11,6 +11,33 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Clock by score change since our last move, on 8.4 (Dec 2026)
+
+**Change** (`TM_MOVE_DROP_PER_CP` 1, commit `d4f2e03`, merged onto 8.4 at
+`6b9dec8`): the soft time limit grows 1% per centipawn that this depth's
+score is below our previous search's final score (two plies earlier, same
+side), at most +40% (`TM_MOVE_DROP_MAX`), and shrinks by as much when the
+score has risen, at most -20% (`TM_MOVE_RISE_MAX`), as Stockfish's
+falling-eval factor does across moves. Timed searches only, not on mate
+scores. Bench unchanged (1096068 on 8.4); clock only.
+
+**Result:** SPRT [0, 5] against 8.4 at 40+0.4, 4 at a time, **killed by
+the owner** at 602 games: +45 -49 =508, **Elo -2.3 +/- 9.7**, LOS 32.1%,
+LLR -0.95. Pentanomial [0, 37, 233, 29, 2]
+(`~/matches/movedrop-84.log`). Earlier legs on older baselines: vs
+8.3.1, 1,520 games, +121 -115 =1284, +1.4 +/- 6.3, LLR -0.54
+(`~/matches/movedrop-831.log`); vs 8.3.2 (withdrawn), 100 games,
++38 +/- 26.
+
+**Prior:** 4/10.
+
+**Commentary:** flat over about 2,100 games in all. The engine already
+adds time for a score drop within the current search (`TM_DROP_PER_CP`)
+and for an unstable best move, so a drop measured across moves is mostly
+the same signal counted twice; the saving on rising scores may also cut
+time in positions where the opponent has just blundered and precision
+still matters. Off (`TM_MOVE_DROP_PER_CP` 0, bench 1096068 = 8.4).
+
 **Phase 2 status (8.9, Dec 17):** butterfly main history (#3a) was accepted as
 8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
 below were measured against 8.7/8.8, and their code predates the butterfly table.
