@@ -17,6 +17,9 @@ mean, which bucket decay then treats like a trained run's own weights.
 4-bucket net's bucket for the same king squares (train.py's KING_MAPS), so
 the new net begins as the old one and the buckets then learn apart.
 
+--ft-only writes the first layer alone (l0w, l0f, l0b): the start for a
+`train --arch pairwise` run, whose layers after the first are new.
+
 Output: bullet's weights.bin format (per weight: its name, a newline, the
 count as a little-endian u64, then the f32 values), with the layouts
 bullet_to_e2nn.py reads from raw.bin.
@@ -84,6 +87,8 @@ def main():
     ap.add_argument("out", help="the weights file for train --init-from")
     ap.add_argument("--king-buckets", type=int, choices=sorted(k for k in KING_MAPS if k > 1),
                     help="king buckets of the new run (default: the net's)")
+    ap.add_argument("--ft-only", action="store_true",
+                    help="only the first layer (for train --arch pairwise, which starts its other layers fresh)")
     args = ap.parse_args()
 
     hidden, kb, ft, fb, ow, ob = read_e2nn(args.net)
@@ -97,13 +102,17 @@ def main():
     clipped = (np.abs(own) > OWN_CLIP).sum()
     if clipped:
         print(f"note: {clipped} own weights are beyond the trainer's clip and will be clipped on the first step")
-    write_weights(args.out, [
+    named = [
         ("l0w", own.reshape(INPUTS * kb_to, hidden)),  # column-major (hidden x rows): input by input
         ("l0f", shared),
         ("l0b", fb),
-        ("l1w", ow.T),                                  # column-major (8 x 2 hidden): input by input
-        ("l1b", ob),
-    ])
+    ]
+    if not args.ft_only:
+        named += [
+            ("l1w", ow.T),                              # column-major (8 x 2 hidden): input by input
+            ("l1b", ob),
+        ]
+    write_weights(args.out, named)
     print(f"{args.out}: {hidden} hidden units, {kb_to} king buckets (from {kb}), "
           f"own weights up to {np.abs(own).max():.2f}, shared up to {np.abs(shared).max():.2f}")
 
