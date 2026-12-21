@@ -1812,3 +1812,29 @@ blocks, and those null moves mostly failed low cheaply anyway. Our null
 move already needs eval >= beta, and the table's upper bounds are often
 from shallower searches, so the guard throws away more good cutoffs than
 bad ones.
+
+## 3-entry TT buckets with generation aging (Dec 2026, Phase 2 #5)
+
+**Change:** the transposition table's single always-replace 12-byte slot
+became three 10-byte entries per 32-byte bucket (half a cache line): 16-bit
+key tag, bound and a 6-bit search generation sharing one byte. A probe
+returns the matching entry (refreshing its age) or the slot to replace:
+empty first, else the lowest depth - 8 * searches since last use. Stores
+after a subtree search re-pick their slot. Commit `75c0501` on
+`claude/zealous-hopper-pz6olf` (reverted after the test). Bench 882458 ->
+917275; bench speed the same or slightly faster.
+
+**Result:** SPRT against 8.12 (40+0.4, 64 MB, 4 at a time): H0 after 1,196
+games, +81 -100 =1015, Elo -5.5 +/- 7.1, LOS 6.4%, LLR -2.97,
+Ptnml [2, 80, 453, 61, 2]. It led +17 +/- 15 at 260 games (LOS 98.7%), then
+went 53-85 over the rest.
+
+**Prior:** 6/10.
+
+**Commentary:** with one search per move at 40+0.4 and a table cleared only
+per game, 64 MB was evidently not under enough pressure for keeping deep
+entries to pay; meanwhile the 16-bit tag (vs 32-bit) lets more false hits
+through, and every probe now scans three entries. Untried: 2 entries of 12
+bytes per 32-byte bucket, keeping the full 32-bit key; or testing at 120+1
+or with a smaller hash, where replacement matters more. With 5-entry buckets
+failing on 7.1 as well, the plain table seems well suited to this engine.
