@@ -11,6 +11,30 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## 2-entry and 3-entry TT buckets with generation aging, on 8.12 (Dec 2026)
+
+**Change:**
+- **2-entry 24-byte buckets** (`phase2-tt2-buckets`, commit `d5f30f1`): packed two 12-byte `TTEntry` slots (full 32-bit key tag, 6-bit generation + 2-bit `Bound` in `genbound`) into each 24-byte `TTBucket`, replacing empty slots or the lower `depth - 8 * age`. Bench 882458 -> 916708.
+- **3-entry 32-byte buckets** (`claude/zealous-hopper-pz6olf`, commit `75c0501`): packed three 10-byte `TTEntry` slots (16-bit key tag, 2-byte padding) into each 32-byte `TTBucket`. Bench 882458 -> 917275.
+
+**Result:**
+- **2-entry** vs 8.12 at 40+0.4 (64 MB, laptop 8 cores, SPRT [0, 5]): **H0 accepted** at 1,174 games, +106 -134 =934, **-8.3 +/- 8.3 Elo**, LOS 2.6%, LLR -2.96, pentanomial [5, 101, 400, 79, 2].
+- **3-entry** vs 8.12 at 40+0.4 (Claude session): also failed.
+
+**Prior:** 7/10.
+
+**Commentary:** single-slot Lemire fast-range indexing already achieves high slot utilization at 64 MB, and 2-slot/3-slot buckets add probing/replacement overhead (plus 24-byte cache-line straddling or 16-bit tag collisions) while enlarging the tree (+3.9% bench nodes) without a net Elo gain.
+
+## Capture-history-modulated SEE threshold in `GOOD_CAPTURES`, on 8.12 (Dec 2026)
+
+**Change** (`phase2-capt-hist-see`, commit `57798c5`; `CAPT_SEE_DIV` 128, `CAPT_SEE_OFFSET` 20): in `MovePicker::GOOD_CAPTURES`, replaced the fixed `0` SEE threshold with `see_thresh = -CAPT_SEE_OFFSET - capt_history / CAPT_SEE_DIV` so strongly negative capture history demotes equal trades (`SEE == 0`) to `BAD_CAPTURES` and strongly positive capture history promotes sacrifices ahead of quiet moves. Bench 882458 -> 923599.
+
+**Result:** SPRT [0, 5] vs 8.12 at 40+0.4 (64 MB, laptop 8 cores): **stopped by the owner** at 336 games, +27 -46 =263, **-19.7 +/- 16.6 Elo**, LOS 1.0%, LLR -1.47, pentanomial [3, 34, 111, 19, 1].
+
+**Prior:** 6/10.
+
+**Commentary:** `MovePicker::score_tactical` already orders captures using capture history (`capt_history / CAPT_HIST_DIV`), so promoting `SEE < 0` sacrifices ahead of killers and good quiets (or demoting `SEE == 0` trades behind all quiets) hurts move ordering and bloats the tree (+4.7% bench nodes).
+
 ## Clock by score change since our last move, on 8.4 (Dec 2026)
 
 **Change** (`TM_MOVE_DROP_PER_CP` 1, commit `d4f2e03`, merged onto 8.4 at
