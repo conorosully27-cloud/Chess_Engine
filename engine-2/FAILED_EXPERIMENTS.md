@@ -11,6 +11,23 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Capture-history pruning in quiescence, on 8.12 (Dec 2026)
+
+**Change** (`QS_CHIST_PRUNE` 6000, commit `d80792c`): out of check in
+quiescence, once one capture has been searched, later captures whose
+capture history is below -6000 are skipped (after the SEE filter). Bench
+877149 with it on; 882458 (= 8.12) with it off.
+
+**Result:** SPRT [0, 5] against 8.12 at 40+0.4, 4 at a time, **H0** at
+2,684 games: +202 -209 =2273, **Elo -0.9 +/- 4.7**, LOS 35.3%, LLR -2.95.
+Pentanomial [2, 168, 1008, 163, 1] (`~/matches/qschist-812.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. The SEE filter
+already drops most bad captures in quiescence, so skipping the remaining
+low-history ones saved little search (bench only -0.6%) and the odd
+skipped tactic cost about as much as it saved. Switched off
+(`QS_CHIST_PRUNE` 0), bench back to 882458.
+
 ## Clock by score change since our last move, on 8.4 (Dec 2026)
 
 **Change** (`TM_MOVE_DROP_PER_CP` 1, commit `d4f2e03`, merged onto 8.4 at

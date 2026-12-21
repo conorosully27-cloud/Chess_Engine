@@ -195,11 +195,7 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 19): quiet check-escape pruning in quiescence** (`QS_EVASION_PRUNE`, now 0): stopped by the owner near H0 vs 8.11 at 1,738 games, -1.4 +/- 5.3 (see FAILED_EXPERIMENTS.md).
 
-**Testing (Dec 20): capture-history pruning in quiescence** (`QS_CHIST_PRUNE` 6000,
-this session): out of check in quiescence, once a capture has been searched,
-later captures whose capture history is below -6000 are skipped. Bench
-877149 (off = 882458 = 8.12). SPRT [0, 5] vs 8.12 at 40+0.4,
-`~/matches/qschist-812.log`.
+**Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
 **Current best: ChessMcEngineFace 8.12** (Dec 20) = 8.11 plus best-move churn
 time management (`TM_CHURN_PCT` 15, `TM_CHURN_DECAY` 50 in `src/search.cpp`,

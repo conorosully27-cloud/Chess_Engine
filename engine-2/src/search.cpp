@@ -376,7 +376,7 @@ TUNE_PARAM(QS_EVASION_PRUNE, 0, 0, 1);
 // QS_CHIST_PRUNE: out of check in quiescence, once a capture has been
 // searched, later captures whose capture history is below -QS_CHIST_PRUNE
 // are skipped (they keep failing in similar positions). 0 = off (8.12).
-TUNE_PARAM(QS_CHIST_PRUNE, 6000, 0, 20000);
+TUNE_PARAM(QS_CHIST_PRUNE, 0, 0, 20000);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
