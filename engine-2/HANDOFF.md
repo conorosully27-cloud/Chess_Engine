@@ -207,7 +207,9 @@ from swarm-tm-corr ed48fc5): a decaying count of best-move changes across
 depths (each depth keeps 50%, a change adds 100) grows the soft time limit by
 15% of the count. Clock-only, so bench is unchanged at **882458**. Vs 8.11 at
 40+0.4 (cloud): released under the LOS rule at 2,620 games, +220 -190 =2210,
-**+4.0 +/- 4.5**, LOS 95.8%, LLR 1.38; the SPRT continues. Earlier vs 8.10:
+**+4.0 +/- 4.5**, LOS 95.8%, LLR 1.38. Final: H0 at 4,498 games,
++338 -330 =3830, +0.6 +/- 3.5, LOS 63.7%, LLR -3.03, so churn is roughly
+neutral; the owner chose to keep it on (Dec 21). Earlier vs 8.10:
 3,018 games, +3.8 +/- 4.1, LOS 96.4%. New experiments go on top of 8.12.
 
 **Previous: ChessMcEngineFace 8.11** (Dec 19) = 8.10 plus triple

@@ -17,7 +17,10 @@ Bench **882458** (unchanged from 8.11; the clock is not used in bench).
 
 **Against 8.11** (40+0.4, SPRT [0, 5], cloud 4 cores): released under the
 LOS rule at 2,620 games, +220 -190 =2210, **+4.0 +/- 4.5**, LOS 95.8%,
-LLR 1.38, Ptnml [3, 126, 1021, 158, 2]. The SPRT continues.
+LLR 1.38, Ptnml [3, 126, 1021, 158, 2]. Final: the SPRT ended **H0** at
+4,498 games, +338 -330 =3830, **+0.6 +/- 3.5**, LOS 63.7%, LLR -3.03,
+Ptnml [4, 239, 1755, 247, 4]. Churn is roughly neutral; kept on by the
+owner's decision (Dec 21).
 Earlier against 8.10: 3,018 games, +255 -222 =2541, +3.8 +/- 4.1, LOS 96.4%.
 
 ## 8.11: triple extension
