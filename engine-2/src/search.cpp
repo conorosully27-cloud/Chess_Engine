@@ -72,6 +72,10 @@ TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
 TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
 TUNE_PARAM(SEE_CAPTURE_MARGIN, 67, 20, 300);
+// History-modulated quiet SEE pruning: shifts the quiet SEE threshold by
+// quiet_history / SEE_QUIET_HIST_DIV (clamped to <= 0 so SEE == 0 moves are
+// never pruned). 0 = off (8.12 behavior).
+TUNE_PARAM(SEE_QUIET_HIST_DIV, 128, 0, 512);
 // Capture futility: at depth <= CAP_FUT_DEPTH off the main line, a
 // capture is skipped when the static evaluation plus the captured piece,
 // CAP_FUT_BASE + CAP_FUT_MARGIN per ply and its capture history / 64
@@ -949,18 +953,26 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         picker.skip_quiets();
         continue;
       }
+      int quiet_history = 0;
+      const bool need_quiet_hist =
+          !pv_node && !in_check && quiet && (depth <= HIST_PRUNE_DEPTH || (see_prune && SEE_QUIET_HIST_DIV > 0));
+      if (need_quiet_hist) {
+        const int index = piece * 64 + move.to();
+        quiet_history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
+                        (cont4 ? cont4[index] : 0);
+      }
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
-      if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH) {
-        const int index = piece * 64 + move.to();
-        const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
-                            (cont4 ? cont4[index] : 0);
-        if (history < -HIST_PRUNE_MARGIN * depth && !gives_check()) continue;
-      }
-      // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
-      if (see_prune && !pos.see_ge(move, quiet ? -SEE_QUIET_MARGIN * depth * depth : -SEE_CAPTURE_MARGIN * depth) &&
-          !gives_check())
+      if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH &&
+          quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check())
         continue;
+      // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
+      if (see_prune) {
+        const int see_margin =
+            quiet ? std::min(0, -SEE_QUIET_MARGIN * depth * depth - (SEE_QUIET_HIST_DIV > 0 ? quiet_history / SEE_QUIET_HIST_DIV : 0))
+                  : -SEE_CAPTURE_MARGIN * depth;
+        if (!pos.see_ge(move, see_margin) && !gives_check()) continue;
+      }
       // Capture futility: even winning this piece with room to spare can't reach alpha.
       if (!pv_node && !in_check && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
           static_eval + CAP_FUT_BASE + CAP_FUT_MARGIN * depth + SEE_VALUE[captured_type(pos, move)] + *capt_entry / 64 <= alpha &&
