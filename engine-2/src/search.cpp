@@ -110,6 +110,12 @@ TUNE_PARAM(TT_ALL_LMR_DEPTH, 3, 1, 6);
 // an exchange (static exchange below zero, checked before the move is
 // made) gets SEE_LMR plies more reduction. 0 = off.
 TUNE_PARAM(SEE_LMR, 0, 0, 2);  // lost on 8.11
+// Surprise reductions: once a reduced late move at this node has beaten
+// alpha and its full-depth re-search agreed, the move ordering here is
+// not to be trusted, so later reduced moves at the node get a ply less.
+// Only at depth <= LMR_SURPRISE_DEPTH (deeper nodes trigger far more
+// often and the wider search costs depth). 0 = off.
+TUNE_PARAM(LMR_SURPRISE_DEPTH, 10, 0, 20);
 // Late quiet moves that give check are reduced too (1 on, 0 off: never
 // reduced), a ply less than other quiets.
 TUNE_PARAM(CHECK_LMR, 1, 0, 1);
@@ -945,6 +951,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   int best_score = -INF;
   Move best_move;
   int legal = 0;
+  bool lmr_surprised = false;  // a reduced move here beat alpha at full depth
 
   while (const Move move = picker.next()) {
     if (move == excluded || !pos.legal(move)) continue;
@@ -1075,6 +1082,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (move.from() == threat_sq) reduction -= THREAT_LMR;
         reduction = std::clamp(reduction, 0, depth - 2);
       }
+      if (lmr_surprised && reduction > 0) reduction--;  // the ordering here already missed one
       // Principal variation search: prove the move is no better with a null
       // window, and only search it fully if it is.
       score = -negamax(new_depth - reduction, -alpha - 1, -alpha, ply + 1, true, false);
@@ -1088,6 +1096,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
         if (full_depth > new_depth - reduction) {
           score = -negamax(full_depth, -alpha - 1, -alpha, ply + 1, !cut_node, false);
+          if (score > alpha && depth <= LMR_SURPRISE_DEPTH) lmr_surprised = true;
           if (POST_LMR_PCT && quiet && !stopped_) {
             const int amount = std::min(HIST_BONUS_MUL * full_depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * POST_LMR_PCT / 100 *
                                (score > alpha ? 1 : -1);
