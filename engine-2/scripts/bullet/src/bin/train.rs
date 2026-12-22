@@ -12,6 +12,7 @@
 //!   --lr X                   starting learning rate [0.001]
 //!   --lr-end F               the learning rate ends at F x --lr, on a cosine [0.01]
 //!   --wdl X                  weight of the game result in the target [0.4]
+//!   --wdl-end X              slide the game-result weight linearly from --wdl to X over the run [= --wdl]
 //!   --bucket-decay X         decoupled decay of the buckets' own first-layer weights [1.0]
 //!   --threads N              data-loading threads [4]
 //!   --save-rate N            checkpoint every N superbatches [10]
@@ -110,6 +111,7 @@ struct Args {
     lr: f32,
     lr_end: f32,
     wdl: f32,
+    wdl_end: Option<f32>,
     bucket_decay: f32,
     threads: usize,
     save_rate: usize,
@@ -130,6 +132,7 @@ fn parse() -> Args {
         lr: 0.001,
         lr_end: 0.01,
         wdl: 0.4,
+        wdl_end: None,
         bucket_decay: 1.0,
         threads: 4,
         save_rate: 10,
@@ -153,6 +156,7 @@ fn parse() -> Args {
             "--lr" => a.lr = v.parse().unwrap(),
             "--lr-end" => a.lr_end = v.parse().unwrap(),
             "--wdl" => a.wdl = v.parse().unwrap(),
+            "--wdl-end" => a.wdl_end = Some(v.parse().unwrap()),
             "--bucket-decay" => a.bucket_decay = v.parse().unwrap(),
             "--threads" => a.threads = v.parse().unwrap(),
             "--save-rate" => a.save_rate = v.parse().unwrap(),
@@ -281,7 +285,7 @@ fn main() {
             start_superbatch: start,
             end_superbatch: a.superbatches,
         },
-        wdl_scheduler: wdl::ConstantWDL { value: a.wdl },
+        wdl_scheduler: wdl::LinearWDL { start: a.wdl, end: a.wdl_end.unwrap_or(a.wdl) },
         lr_scheduler: lr::CosineDecayLR { initial_lr: a.lr, final_lr: a.lr * a.lr_end, final_superbatch: a.superbatches },
         save_rate: a.save_rate,
     };
