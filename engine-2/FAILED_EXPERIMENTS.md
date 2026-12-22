@@ -1862,3 +1862,25 @@ through, and every probe now scans three entries. Untried: 2 entries of 12
 bytes per 32-byte bucket, keeping the full 32-bit key; or testing at 120+1
 or with a smaller hash, where replacement matters more. With 5-entry buckets
 failing on 7.1 as well, the plain table seems well suited to this engine.
+
+## Threat correction history (Dec 2026)
+
+**Change:** one more correction-history table, keyed by a 14-bit hash of
+which of the side to move's non-pawn, non-king pieces are attacked by the
+opponent. It learns at rate 25, and its correction is capped at
+`CORR_THREAT_LIMIT_CP` 32. The opponent's attack map it computes is passed
+on to the move picker (threat history), so it is not computed twice.
+`CORR_THREAT_RATE` (0 = off) is committed off in `2f76dbd` on
+`claude/zealous-hopper-pz6olf`. Bench 916278 -> 914736.
+
+**Result:** SPRT against 8.13 (40+0.4, 64 MB, 4 at a time): H0 after 838
+games, +59 -77 =702, Elo -7.5 +/- 8.1, LOS 3.5%, LLR -2.95,
+Ptnml [3, 50, 328, 38, 0].
+
+**Prior:** 4/10.
+
+**Commentary:** a key built from hanging pieces mostly repeats what
+quiescence search already resolves (the captures get searched anyway), so
+the table probably learns noise and adds another correction on top of the
+pawn, material and continuation tables. Untried: keying it by the
+opponent's hanging pieces instead, or a lower rate or cap.

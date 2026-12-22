@@ -306,7 +306,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | 3-entry TT buckets with aging (Phase 2 #5) | code, not a switch (commit `75c0501`, reverted) | 917275 (on 8.12) | **Rejected**: H0 vs 8.12 after 1,196 games, -5.5 +/- 7.1 (`FAILED_EXPERIMENTS.md`); led +17 at 260 games |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
-| Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
+| Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Rejected: H0 vs 8.13 after 838 games, -7.5 ± 8.1 (`2f76dbd`, left off) |
 | Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
 
 To test one of the untested three: build with its switch on, copy the
