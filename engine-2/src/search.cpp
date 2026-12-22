@@ -481,11 +481,13 @@ std::string score_to_uci(int score) {
 bool SearchWorker::corr_minmaj_on() { return CORR_MINMAJ_RATE > 0; }
 bool SearchWorker::corr_threat_on() { return CORR_THREAT_RATE > 0; }
 
-void SearchWorker::set_threat_key(const Position& pos, int ply) {
-  if (!corr_threat_on()) return;
+Bitboard SearchWorker::set_threat_key(const Position& pos, int ply) {
+  if (!corr_threat_on()) return 0;
   const Color us = pos.side_to_move();
-  const Bitboard hanging = attacks_by_them(pos) & pos.pieces(us) & ~pos.pieces(us, PAWN) & ~pos.pieces(us, KING);
+  const Bitboard attacks = attacks_by_them(pos);
+  const Bitboard hanging = attacks & pos.pieces(us) & ~pos.pieces(us, PAWN) & ~pos.pieces(us, KING);
   threat_key_[ply] = (hanging * 0x9E3779B97F4A7C15ULL) >> 50;  // 14 bits: CORR_SIZE
+  return attacks;
 }
 
 void search_params_changed() {
@@ -813,11 +815,12 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (ply > 0 && depth >= 4 && !tt_move) depth--;
 
   int raw_eval = 0, static_eval = 0;
+  Bitboard node_attacks = 0;  // the opponent's attacks, when threat correction already computed them
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
   if (!in_check) {
     // The table keeps the static evaluation: reuse it rather than evaluate again.
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
-    set_threat_key(pos, ply);
+    node_attacks = set_threat_key(pos, ply);
     // Corrected by what searches of this pawn structure have found.
     static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
   }
@@ -919,7 +922,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   std::int16_t* const low_ply_row = LOW_PLY_HIST && ply < LOW_PLY_N ? low_ply_history_[ply] : nullptr;
   MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST));
+                    pawn_row, cont4, THREAT_HIST ? node_attacks : 0, low_ply_row, LOW_PLY_HIST / (ply + 1),
+                    bool(THREAT_HIST) && !node_attacks);
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;

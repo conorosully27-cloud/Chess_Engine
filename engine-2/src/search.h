@@ -145,7 +145,9 @@ class SearchWorker {
   // when off): threat_key_[ply], set by set_threat_key before each use.
   std::int16_t corr_threat_[COLOR_NB][CORR_SIZE] = {};
   std::uint32_t threat_key_[MAX_PLY + 1] = {};
-  void set_threat_key(const Position& pos, int ply);
+  // Returns the opponent's attack map it computed (0 when off), so negamax
+  // can hand it to the move picker instead of computing it again.
+  Bitboard set_threat_key(const Position& pos, int ply);
   static constexpr int CORR_TABLES = 7;
   static bool corr_minmaj_on();  // search.cpp: CORR_MINMAJ_RATE > 0
   static bool corr_threat_on();  // search.cpp: CORR_THREAT_RATE > 0
