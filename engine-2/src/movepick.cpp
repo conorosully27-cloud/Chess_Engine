@@ -7,7 +7,7 @@ namespace chess {
 
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2, ContHistoryRow pawn,
-                 ContHistoryRow cont4) {
+                 ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct) {
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
     const int promo = m.is_promotion() ? ORDER_VALUE[m.promotion_type()] : 0;
@@ -21,11 +21,12 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
     else if (m == killer2) score = KILLER2_SCORE;
     else {
       const int index = pos.piece_on(m.from()) * 64 + m.to();
-      score = history[index / 64][index % 64];
+      score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][m.to()];
       if (cont1) score += cont1[index];
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
       if (pawn) score += pawn[index];
+      if (low_ply) score += low_ply[index] * low_ply_pct / 100;
     }
     scores[i] = score;
   }
@@ -57,11 +58,49 @@ bool push_promotion(const Position& pos) {
   return us == WHITE ? (shift<8>(pawns & (RANK_8 >> 8)) & empty) : (shift<-8>(pawns & (RANK_1 << 8)) & empty);
 }
 
+// Fast quiet-only move scoring for MovePicker::GEN_QUIETS. Compacts out
+// already-emitted moves (tt_move and any emitted killers) in place so
+// pick_next scans fewer entries, and skips capture/promotion branches in the
+// common case (no push promotions).
+void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move, bool k1_done, bool k2_done,
+                  Move killer1, Move killer2, const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2,
+                  ContHistoryRow pawn, ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct,
+                  bool has_push_promos) {
+  int out = 0;
+  for (int i = 0; i < list.count; i++) {
+    const Move m = list.moves[i];
+    if (m == tt_move || (k1_done && m == killer1) || (k2_done && m == killer2)) continue;
+    int score;
+    if (has_push_promos && m.is_promotion()) {
+      score = PROMOTION_SCORE + ORDER_VALUE[m.promotion_type()];
+    } else if (!k1_done && m == killer1) {
+      score = KILLER1_SCORE;
+    } else if (!k2_done && m == killer2) {
+      score = KILLER2_SCORE;
+    } else {
+      const Piece pc = pos.piece_on(m.from());
+      const Square to = m.to();
+      const int index = pc * 64 + to;
+      score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][to];
+      if (cont1) score += cont1[index];
+      if (cont2) score += cont2[index];
+      if (cont4) score += cont4[index];
+      if (pawn) score += pawn[index];
+      if (low_ply) score += low_ply[index] * low_ply_pct / 100;
+    }
+    list.moves[out] = m;
+    scores[out] = score;
+    out++;
+  }
+  list.count = out;
+}
+
 }  // namespace
 
 // Two passes, the first of which the compiler vectorizes: it is cheaper
 // than one branchy pass.
 Move pick_next(MoveList& list, int* scores, int i) {
+  if (i + 1 >= list.count) return list.moves[i];
   int top = scores[i];
   for (int j = i + 1; j < list.count; j++) top = std::max(top, scores[j]);
   int best = i;
@@ -100,25 +139,49 @@ Move MovePicker::next() {
       killers_first_ = !push_promotion(pos_);
       [[fallthrough]];
     case KILLERS:
-      while (killers_first_ && next_killer_ < 2) {
-        const Move k = next_killer_++ == 0 ? killer1_ : killer2_;
-        if (k && k != tt_move_ && !k.is_capture() && !k.is_promotion() && (next_killer_ == 1 || k != killer1_) &&
-            pseudo_legal(pos_, k))
-          return k;
+      if (!skip_quiets_ && killers_first_) {
+        while (next_killer_ < 2) {
+          const int slot = next_killer_++;
+          const Move k = slot == 0 ? killer1_ : killer2_;
+          if (k && k != tt_move_ && !k.is_capture() && !k.is_promotion() && (slot == 0 || k != killer1_) &&
+              pseudo_legal(pos_, k)) {
+            if (slot == 0) killer1_emitted_ = true;
+            else killer2_emitted_ = true;
+            return k;
+          }
+        }
       }
       stage_ = GEN_QUIETS;
       [[fallthrough]];
     case GEN_QUIETS:
-      generate<QUIETS>(pos_, quiets_);
-      if (!skip_quiets_) score_moves(pos_, quiets_, quiet_scores_, Move(), killer1_, killer2_, history_, cont1_, cont2_, pawn_, cont4_);
+      if (skip_quiets_) {
+        // Futility/LMP already active: generate only quiet checks (and push promotions if any),
+        // skipping full quiet generation, enemy_attacks, and history scoring.
+        generate_quiet_checks(pos_, quiets_, !killers_first_);
+        checks_only_ = true;
+      } else {
+        generate<QUIETS>(pos_, quiets_);
+        score_quiets(pos_, quiets_, quiet_scores_, tt_move_, killer1_emitted_, killer2_emitted_, killer1_, killer2_,
+                     history_, cont1_, cont2_, pawn_, cont4_, threats(), low_ply_, low_ply_pct_, !killers_first_);
+      }
       stage_ = QUIET_MOVES;
       [[fallthrough]];
     case QUIET_MOVES:
-      // The killers keep their scores, so the other moves come out in the
-      // same order as when the killers came from this list.
-      while (next_quiet_ < quiets_.count) {
-        const Move m = skip_quiets_ ? quiets_.moves[next_quiet_++] : pick_next(quiets_, quiet_scores_, next_quiet_++);
-        if (m != tt_move_ && !(killers_first_ && (m == killer1_ || m == killer2_))) return m;
+      if (checks_only_) {
+        while (next_quiet_ < quiets_.count) {
+          const Move m = quiets_.moves[next_quiet_++];
+          if (m != tt_move_ && !(killer1_emitted_ && m == killer1_) && !(killer2_emitted_ && m == killer2_)) return m;
+        }
+      } else {
+        // score_quiets already stripped tt_move and any emitted killers.
+        while (next_quiet_ < quiets_.count) {
+          if (skip_quiets_) {
+            const Move m = quiets_.moves[next_quiet_++];
+            if (m.is_promotion() || pos_.gives_check(m)) return m;
+            continue;
+          }
+          return pick_next(quiets_, quiet_scores_, next_quiet_++);
+        }
       }
       stage_ = BAD_CAPTURES;
       [[fallthrough]];
