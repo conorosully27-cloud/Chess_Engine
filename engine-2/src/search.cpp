@@ -403,8 +403,9 @@ TUNE_PARAM(ASP_FH_REDUCE, 1, 0, 1);
 // ASP_TREND_PCT (new): the aspiration window is centred not on the last
 // depth's score but ahead of it along the trend of the last two depths, by
 // this percentage of the change between them, at most the window's
-// half-width: a score that keeps rising usually rises again. 0 = off.
-TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
+// half-width: a score that keeps rising usually rises again. 0 = off;
+// 50 (half the last change) under SPRT vs 8.13.
+TUNE_PARAM(ASP_TREND_PCT, 50, 0, 100);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
