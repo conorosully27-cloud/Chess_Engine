@@ -121,7 +121,8 @@ class SearchWorker {
   int move_number_[MAX_PLY + 1] = {};  // how many legal moves had been tried at each ply, this one included
   int ply_move_[MAX_PLY + 1] = {};
   int ply_bfly_[MAX_PLY + 1] = {};  // bfly_row * 64 + to of the quiet move made at each ply (main history)
-  int ply_bucket_[MAX_PLY + 1] = {};  // threat bucket of the move made at each ply (main history)  // piece * 64 + to of the move made at each ply; -1 for a null move
+  int ply_bucket_[MAX_PLY + 1] = {};  // threat bucket of the move made at each ply (main history)
+  int ply_red_[MAX_PLY + 1] = {};  // LMR reduction applied to the move searched at each ply (for hindsight)
   // The continuation history row after the move made `back` plies before
   // ply, or nullptr if there was none (before the root, a null move).
   std::int16_t* cont_row(int ply, int back) {

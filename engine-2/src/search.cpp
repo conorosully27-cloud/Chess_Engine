@@ -113,10 +113,20 @@ TUNE_PARAM(NULL_DEEP_START, 7, 6, 30);
 TUNE_PARAM(NULL_DEEP_DIV, 3, 1, 12);
 TUNE_PARAM(NULL_EVAL_DIV, 65, 0, 1000);
 TUNE_PARAM(NULL_EVAL_MAX, 3, 0, 6);
-// Null-move table guard: no null move when the table holds an upper bound
-// below beta for this position (a search already found nothing reaching
-// beta here, so passing is unlikely to). 0 = off (8.3.1).
-TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);  // H0 vs 8.4; +3.9 at 2,500 vs 8.3.1
+// Null-move table guard (depth-limited): skip null move when the table holds
+// an upper bound below beta at depth >= depth - 1 - reduction (at least as
+// deep as the null search itself). 0 = off.
+TUNE_PARAM(NULL_TT_GUARD, 1, 0, 1);
+// Razoring: at non-PV, non-tt_pv nodes near the leaves (depth <= RAZOR_DEPTH)
+// far below alpha, verify with quiescence before doing a full search. 0 = off.
+TUNE_PARAM(RAZOR_DEPTH, 2, 0, 4);
+TUNE_PARAM(RAZOR_BASE, 275, 100, 800);
+TUNE_PARAM(RAZOR_SCALE, 250, 50, 600);
+// Hindsight depth adjustment: after a reduced move, adjust depth based on how
+// the static eval compares to the parent's expectation. 0 = off.
+TUNE_PARAM(HINDSIGHT, 1, 0, 1);
+TUNE_PARAM(HINDSIGHT_EXT_RED, 3, 2, 6);
+TUNE_PARAM(HINDSIGHT_CP, 180, 60, 400);
 // Threat-aware reductions: when the null move fails, the reply that refuted
 // it is the opponent's threat. If it captures one of our pieces, moves of
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
@@ -387,10 +397,13 @@ TUNE_PARAM(QS_EVASION_PRUNE, 0, 0, 1);
 // repetition is ours to take. 0 = off (8.10).
 TUNE_PARAM(UPCOMING_REP, 0, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
-// TT_PV_FRESH: extra slack for a PV node's result to replace a deeper
-// entry of the same position (Stockfish adds 2), since PV results matter
-// most. 0 = off.
-TUNE_PARAM(TT_PV_FRESH, 0, 0, 4);  // waits: stopped at 80 games when 8.4 was found
+// TT_PV_FRESH: extra slack for a PV / was-PV node's result to replace a deeper
+// entry of the same position, since PV results matter most. 0 = off.
+TUNE_PARAM(TT_PV_FRESH, 2, 0, 4);
+// Multi-use was-PV flag (tt_pv): stored in TTEntry::flags bit 2; used in LMR,
+// RFP (+TT_PV_RFP_BONUS cp), Razoring guard, and TT replacement freshness.
+TUNE_PARAM(TT_PV_USE, 1, 0, 1);
+TUNE_PARAM(TT_PV_RFP_BONUS, 20, 0, 100);
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
@@ -759,16 +772,18 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   Move tt_move;
   int tt_eval = EVAL_NONE, tt_score = 0, tt_depth = 0;
   Bound tt_bound = BOUND_NONE;
-  if (tte.bound != BOUND_NONE && tte.key == check) {
+  bool tt_was_pv = false;
+  if (tte.bound() != BOUND_NONE && tte.key == check) {
     tt_move = Move::from_raw(tte.move);
     tt_eval = tte.eval;
     tt_score = from_tt(tte.score, ply);
     tt_depth = tte.depth;
-    tt_bound = tte.bound;
+    tt_bound = tte.bound();
+    tt_was_pv = tte.was_pv();
     if (!pv_node && !excluding && tte.depth >= depth) {
       const int score = tt_score;
-      if (tte.bound == BOUND_EXACT || (tte.bound == BOUND_LOWER && score >= beta) ||
-          (tte.bound == BOUND_UPPER && score <= alpha)) {
+      if (tt_bound == BOUND_EXACT || (tt_bound == BOUND_LOWER && score >= beta) ||
+          (tt_bound == BOUND_UPPER && score <= alpha)) {
         if (TT_CUT_BONUS_PCT && score >= beta && tt_move && !tt_move.is_capture() && !tt_move.is_promotion()) {
           const Piece pc = pos.piece_on(tt_move.from());
           if (pc != NO_PIECE && color_of(pc) == pos.side_to_move()) {
@@ -788,6 +803,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
     }
   }
+  const bool tt_pv = pv_node || (TT_PV_USE && tt_was_pv);
   // Tablebases: an exact result for this position. Off the root, only right
   // after a capture or pawn move (the tables don't know the fifty-move count).
   if (ply > 0 && !excluding && pos.halfmove_clock() == 0 && tb_applies(pos)) {
@@ -801,7 +817,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         tte.move = 0;
         tte.score = std::int16_t(to_tt(score, ply));
         tte.depth = std::int8_t(std::min(depth + 6, MAX_PLY - 1));
-        tte.bound = bound;
+        tte.set_flags(bound, tt_pv);
         tte.eval = EVAL_NONE;
         return score;
       }
@@ -831,33 +847,54 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       h = std::int16_t(h + amount - h * std::abs(amount) / HIST_GRAVITY);
     }
   }
+  // Hindsight depth adjustment: after a reduced move, adjust depth based on
+  // whether the resulting static eval outperformed or underperformed the parent's expectation.
+  if (HINDSIGHT && !pv_node && !in_check && !excluding && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE &&
+      ply_move_[ply - 1] >= 0) {
+    const int prev_red = ply_red_[ply - 1];
+    const int eval_sum = eval_stack_[ply - 1] + static_eval;
+    if (prev_red >= HINDSIGHT_EXT_RED && eval_sum <= 0 && depth < 14) depth++;
+    else if (prev_red >= 2 && depth >= 2 && eval_sum >= HINDSIGHT_CP) depth--;
+  }
   const bool improving = !in_check && (ply < 2 || eval_stack_[ply - 2] == EVAL_NONE || static_eval > eval_stack_[ply - 2]);
   const int eval = static_eval;
   if (!in_check) {
     if (!pv_node && !excluding && !is_mate_score(beta)) {
       // Reverse futility: so far ahead that a shallow search won't change it
-      // (a little sooner when the position is getting better).
-      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta)
+      // (a little sooner when the position is getting better; more cautious on was-PV nodes).
+      if (depth <= RFP_DEPTH &&
+          eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) -
+                  (tt_pv ? int(TT_PV_RFP_BONUS) : 0) >=
+              beta)
         return RFP_SOFT && !is_mate_score(eval) ? (eval + beta) / 2 : eval;
+      // Razoring: far below alpha near the leaves, verify with quiescence.
+      if (RAZOR_DEPTH && !tt_pv && depth <= RAZOR_DEPTH && !is_mate_score(alpha) &&
+          eval + RAZOR_BASE + RAZOR_SCALE * depth * depth <= alpha) {
+        const int rscore = quiesce(alpha, alpha + 1, ply);
+        if (stopped_) return 0;
+        if (rscore <= alpha) return rscore;
+      }
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
-      if (!after_null && depth >= 3 && eval >= beta && has_pieces(pos) &&
-          !(NULL_TT_GUARD && tt_bound == BOUND_UPPER && tt_score < beta)) {
+      if (!after_null && depth >= 3 && eval >= beta && has_pieces(pos)) {
         const int reduction = (depth >= 7 ? 3 : 2) + (depth >= NULL_DEEP_START ? 1 + (depth - NULL_DEEP_START) / NULL_DEEP_DIV : 0) +
                               (NULL_EVAL_DIV > 0 ? std::min((eval - beta) / std::max(int(NULL_EVAL_DIV), 1), int(NULL_EVAL_MAX)) : 0);
-        ply_move_[ply] = -1;
-        pos.make_null_move();
-        tt_.prefetch(pos.key());
-        const int score = -negamax(depth - 1 - reduction, -beta, -beta + 1, ply + 1, !cut_node, true);
-        pos.unmake_null_move();
-        if (stopped_) return 0;
-        if (score >= beta) return is_mate_score(score) ? beta : score;
-        // The child's PV starts with its refutation of the pass: the threat.
-        if (pv_length_[ply + 1] > ply + 1) {
-          const Move threat = pv_table_[ply + 1][ply + 1];
-          if (threat.is_capture() && pos.piece_on(threat.to()) != NO_PIECE &&
-              color_of(pos.piece_on(threat.to())) == pos.side_to_move())
-            threat_sq = threat.to();
+        if (!(NULL_TT_GUARD && tt_bound == BOUND_UPPER && tt_score < beta && tt_depth >= depth - 1 - reduction)) {
+          ply_move_[ply] = -1;
+          ply_red_[ply] = 0;
+          pos.make_null_move();
+          tt_.prefetch(pos.key());
+          const int score = -negamax(depth - 1 - reduction, -beta, -beta + 1, ply + 1, !cut_node, true);
+          pos.unmake_null_move();
+          if (stopped_) return 0;
+          if (score >= beta) return is_mate_score(score) ? beta : score;
+          // The child's PV starts with its refutation of the pass: the threat.
+          if (pv_length_[ply + 1] > ply + 1) {
+            const Move threat = pv_table_[ply + 1][ply + 1];
+            if (threat.is_capture() && pos.piece_on(threat.to()) != NO_PIECE &&
+                color_of(pos.piece_on(threat.to())) == pos.side_to_move())
+              threat_sq = threat.to();
+          }
         }
       }
       // ProbCut: a good capture that beats beta by a wide margin in a
@@ -875,6 +912,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           const Move move = pick_next(captures, scores, i);
           if (!pos.see_ge(move, probcut_beta - static_eval) || !pos.legal(move)) continue;
           ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();
+          ply_red_[ply] = 0;
           pos.make_move(move);
           // A quiescence search first, which is cheap; the real test only if it passes.
           int score = -quiesce(-probcut_beta, -probcut_beta + 1, ply + 1);
@@ -888,7 +926,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
               tte.move = move.raw();
               tte.score = std::int16_t(to_tt(score, ply));
               tte.depth = std::int8_t(probcut_depth + 1);
-              tte.bound = BOUND_LOWER;
+              tte.set_flags(BOUND_LOWER, tt_pv);
               tte.eval = std::int16_t(raw_eval);
             }
             return score;
@@ -1018,6 +1056,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
     int score;
     if (legal == 1) {
+      ply_red_[ply] = 0;
       score = -negamax(new_depth, -beta, -alpha, ply + 1, !pv_node && !cut_node, false);
     } else {
       // Late move reductions: moves ordered late are rarely best, so search
@@ -1027,7 +1066,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (depth >= 3 && legal > 2 && quiet && !in_check && (CHECK_LMR || !pos.in_check()) && ply > 0) {  // pos: after the move
         reduction = LMR[std::min(depth, 63)][std::min(legal, 63)];
         if (pos.in_check()) reduction--;  // a checking move: a ply less
-        if (pv_node) reduction--;  // less on the main line
+        if (tt_pv) reduction--;  // less on the main line or former-PV nodes
         if (cut_node) reduction += CUT_NODE_LMR;  // a refutation is expected: the late moves matter less
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
@@ -1043,7 +1082,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         // get a milder reduction, steered by capture history.
         // Rounded down after the offset (adding 10000 keeps the division a floor).
         reduction = (LMR100[std::min(depth, 63)][std::min(legal, 63)] - CAPT_LMR_BASE + 10000) / 100 - 100;
-        if (pv_node) reduction--;
+        if (tt_pv) reduction--;
         if (cut_node) reduction += CUT_NODE_LMR;
         reduction -= std::clamp(*capt_entry / CAPT_LMR_HISTORY, -2, 2);
         if (move.from() == threat_sq) reduction -= THREAT_LMR;
@@ -1051,6 +1090,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
       // Principal variation search: prove the move is no better with a null
       // window, and only search it fully if it is.
+      ply_red_[ply] = reduction;
       score = -negamax(new_depth - reduction, -alpha - 1, -alpha, ply + 1, true, false);
       int full_depth = new_depth;
       if (reduction > 0 && score > alpha) {
@@ -1060,9 +1100,13 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           else if (RESEARCH_SHALLOWER_CP && score < best_score + RESEARCH_SHALLOWER_CP)
             full_depth--;
         }
+        ply_red_[ply] = 0;
         if (full_depth > new_depth - reduction) score = -negamax(full_depth, -alpha - 1, -alpha, ply + 1, !cut_node, false);
       }
-      if (score > alpha && score < beta) score = -negamax(new_depth, -beta, -alpha, ply + 1, false, false);
+      if (score > alpha && score < beta) {
+        ply_red_[ply] = 0;
+        score = -negamax(new_depth, -beta, -alpha, ply + 1, false, false);
+      }
     }
     pos.unmake_move();
     if (ply == 0) root_move_nodes_[move.from() * 64 + move.to()] += nodes_ - nodes_before;
@@ -1174,7 +1218,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       c = std::int16_t(std::clamp<std::int64_t>((c * scale + std::int64_t(error) * weight * rate) / scale, -limit, limit));
     }
   }
-  if (!excluding && (tte.depth <= depth + TT_FRESH_MARGIN + (pv_node ? TT_PV_FRESH : 0) || tte.key != check || bound == BOUND_EXACT)) {
+  if (!excluding && (tte.depth <= depth + TT_FRESH_MARGIN + (tt_pv ? TT_PV_FRESH : 0) || tte.key != check || bound == BOUND_EXACT)) {
     // After a fail low every move scored below alpha and the "best" of them
     // is noise: keep the move already stored for this position, or store
     // none (so a revisit gets IIR, as a node with no known best move should).
@@ -1183,7 +1227,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     tte.key = check;
     tte.score = std::int16_t(to_tt(best_score, ply));
     tte.depth = std::int8_t(depth);
-    tte.bound = bound;
+    tte.set_flags(bound, tt_pv);
     tte.eval = std::int16_t(in_check ? EVAL_NONE : raw_eval);
   }
   return best_score;
@@ -1211,13 +1255,13 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   if (QS_TT) {
     tte = &tt_.entry(pos.key());
     check = TranspositionTable::check(pos.key());
-    if (tte->bound != BOUND_NONE && tte->key == check) {
+    if (tte->bound() != BOUND_NONE && tte->key == check) {
       tt_eval = tte->eval;
       if (QS_TT_MOVE) tt_move = Move::from_raw(tte->move);
       if (beta - alpha == 1) {
         const int score = from_tt(tte->score, ply);
-        if (tte->bound == BOUND_EXACT || (tte->bound == BOUND_LOWER && score >= beta) ||
-            (tte->bound == BOUND_UPPER && score <= alpha))
+        const Bound b = tte->bound();
+        if (b == BOUND_EXACT || (b == BOUND_LOWER && score >= beta) || (b == BOUND_UPPER && score <= alpha))
           return score;
       }
     }
@@ -1284,13 +1328,15 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
     best_score = (best_score + beta) / 2;
   // Stored only over an empty slot or another quiescence result: a main
   // search entry is worth more than this one.
-  if (tte && (tte->bound == BOUND_NONE || tte->depth <= 0)) {
+  if (tte && (tte->bound() == BOUND_NONE || tte->depth <= 0)) {
+    const bool keep_pv = tte->key == check && tte->was_pv();
     if (QS_TT_MOVE && best_move) tte->move = best_move.raw();
     else if (tte->key != check) tte->move = 0;
     tte->key = check;
     tte->score = std::int16_t(to_tt(best_score, ply));
     tte->depth = 0;
-    tte->bound = best_score >= beta ? BOUND_LOWER : best_score > alpha_at_start ? BOUND_EXACT : BOUND_UPPER;
+    const Bound qbound = best_score >= beta ? BOUND_LOWER : best_score > alpha_at_start ? BOUND_EXACT : BOUND_UPPER;
+    tte->set_flags(qbound, keep_pv);
     tte->eval = std::int16_t(raw_eval);
   }
   return best_score;

@@ -20,8 +20,12 @@ struct TTEntry {
   std::uint16_t move;
   std::int16_t score;
   std::int8_t depth;
-  Bound bound;
-  std::int16_t eval;  // the position's static evaluation, or EVAL_NONE
+  std::uint8_t flags;  // bits 0-1: Bound, bit 2: was-PV (tt_pv)
+  std::int16_t eval;   // the position's static evaluation, or EVAL_NONE
+
+  Bound bound() const { return Bound(flags & 3); }
+  bool was_pv() const { return (flags & 4) != 0; }
+  void set_flags(Bound b, bool pv) { flags = std::uint8_t(b | (pv ? 4 : 0)); }
 };
 static_assert(sizeof(TTEntry) == 12, "the evaluation fills what was padding");
 
