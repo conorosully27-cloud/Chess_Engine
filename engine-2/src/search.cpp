@@ -436,6 +436,11 @@ TUNE_PARAM(ASP_FH_REDUCE, 1, 0, 1);
 // this percentage of the change between them, at most the window's
 // half-width: a score that keeps rising usually rises again. 0 = off.
 TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
+// IIR_CUT_DEPTH (new): at a cut node with no remembered best move, from
+// this depth, internal iterative reduction takes two plies instead of one:
+// such a node only needs one refutation, and one the table didn't predict
+// is rarely worth a full-depth search. 0 = off.
+TUNE_PARAM(IIR_CUT_DEPTH, 0, 0, 20);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -843,7 +848,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
   // Internal iterative reduction: with no remembered best move the ordering
   // here is poor, so a full-depth search is mostly wasted; go a ply shallower.
-  if (ply > 0 && depth >= 4 && !tt_move) depth--;
+  if (ply > 0 && depth >= 4 && !tt_move) depth -= 1 + (IIR_CUT_DEPTH && cut_node && depth >= IIR_CUT_DEPTH);
 
   int raw_eval = 0, static_eval = 0;
   Bitboard node_attacks = 0;  // the opponent's attacks, when threat correction already computed them
