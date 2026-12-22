@@ -436,7 +436,18 @@ TUNE_PARAM(ASP_FH_REDUCE, 1, 0, 1);
 // this percentage of the change between them, at most the window's
 // half-width: a score that keeps rising usually rises again. 0 = off;
 // 50 (half the last change) under SPRT vs 8.13.
-TUNE_PARAM(ASP_TREND_PCT, 50, 0, 100);
+TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
+// Optimism (OPT_*): the side the engine plays rates its own positions a
+// little higher when the last finished depth said it was ahead, and a little
+// lower when behind (the opponent's positions get the mirror shift). The
+// shift is OPT_MAX * s / (|s| + OPT_SCALE) for the last depth's score s, and
+// fades with the material left (factor (OPT_MAT_BASE + m) / (OPT_MAT_BASE +
+// 78), m = 1/3/3/5/9 per piece): a uniform shift would change nothing, so the
+// effect is to keep pieces on (and avoid draws) when ahead, and to welcome
+// trades and draws when behind. 0 = off.
+TUNE_PARAM(OPT_MAX, 30, 0, 100);
+TUNE_PARAM(OPT_SCALE, 150, 20, 600);
+TUNE_PARAM(OPT_MAT_BASE, 40, 0, 400);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -578,6 +589,14 @@ void SearchWorker::new_game() {
   last_search_ply_ = -1;
 }
 
+int SearchWorker::optimism(const Position& pos) const {
+  const int o = optimism_[pos.side_to_move()];
+  if (!o) return 0;
+  const int m = popcount(pos.pieces(PAWN)) + 3 * popcount(pos.pieces(KNIGHT) | pos.pieces(BISHOP)) +
+                5 * popcount(pos.pieces(ROOK)) + 9 * popcount(pos.pieces(QUEEN));
+  return o * (int(OPT_MAT_BASE) + m) / (int(OPT_MAT_BASE) + 78);
+}
+
 std::int64_t SearchWorker::elapsed_ms() const {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_).count();
 }
@@ -651,6 +670,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   }
 
   const int max_depth = limits.depth > 0 ? std::min(limits.depth, MAX_PLY - 1) : MAX_PLY - 1;
+  optimism_[WHITE] = optimism_[BLACK] = 0;
   int previous = 0;
   int before_previous = 0;
   int stable_depths = 0;  // depths the best move has stayed the same
@@ -703,6 +723,11 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     const int drop = depth > 1 ? previous - score : 0;
     before_previous = depth > 1 ? previous : score;
     previous = score;
+    if (OPT_MAX && !is_mate_score(score)) {
+      const int o = int(OPT_MAX) * score / (std::abs(score) + int(OPT_SCALE));
+      optimism_[pos.side_to_move()] = o;
+      optimism_[~pos.side_to_move()] = -o;
+    }
     const Move last_best = result.best;
     if (pv_length_[0] > 0) {
       result.pv.assign(pv_table_[0], pv_table_[0] + pv_length_[0]);
@@ -851,7 +876,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
     set_threat_key(pos, ply);
     // Corrected by what searches of this pawn structure have found.
-    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
+    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN + optimism(pos);
   }
   eval_stack_[ply] = in_check ? EVAL_NONE : static_eval;
   if (EVAL_HIST_MUL && !in_check && !excluding && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0) {
@@ -1286,7 +1311,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   } else {
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate_lazy(pos, alpha, beta);
     set_threat_key(pos, ply);
-    best_score = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
+    best_score = raw_eval + corr_total(pos, ply) / CORR_GRAIN + optimism(pos);
     if (best_score >= beta) return QS_STANDPAT_SOFT && !is_mate_score(beta) && !is_mate_score(best_score) ? (best_score + beta) / 2 : best_score;
     if (best_score > alpha) alpha = best_score;
   }
