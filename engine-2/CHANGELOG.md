@@ -5,6 +5,20 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.13: history-modulated quiet SEE pruning
+
+8.12 with `SEE_QUIET_HIST_DIV` 128 (`src/search.cpp`): shifts the quiet SEE
+pruning threshold by `quiet_history / SEE_QUIET_HIST_DIV` (main + cont1 +
+cont2 + cont4), clamped to `<= 0` so `SEE == 0` quiet moves are never pruned by
+SEE pruning while tactical sacrifices with strong positive history are spared
+and losing quiet moves with negative history are pruned earlier.
+
+Bench **916278** (8.12: 882458).
+
+**Against 8.12** (40+0.4, SPRT [0, 5], 64 MB, laptop 8 cores): released under
+the LOS rule at 3,840 games, +378 -336 =3126, **+3.8 +/- 4.3**, LOS 95.8%,
+LLR 1.34, Ptnml [8, 241, 1383, 277, 11].
+
 ## 8.12: best-move churn time management
 
 8.11 with `TM_CHURN_PCT` 15 and `TM_CHURN_DECAY` 50 (`src/search.cpp`): a
