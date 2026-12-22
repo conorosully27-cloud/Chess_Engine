@@ -436,15 +436,6 @@ TUNE_PARAM(ASP_FH_REDUCE, 1, 0, 1);
 // this percentage of the change between them, at most the window's
 // half-width: a score that keeps rising usually rises again. 0 = off.
 TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
-// OPT_K (new): optimism. Before each depth, the last depth's root score s
-// gives the root side a bonus of OPT_K * s / (|s| + OPT_M) centipawns (the
-// other side gets its negative) added to every static evaluation, scaled by
-// (OPT_MAT_BASE + material) / (OPT_MAT_BASE + 78): the side that is better
-// plays on rather than settle, most of all with pieces on the board. The
-// correction tables still learn from the network's score. 0 = off.
-TUNE_PARAM(OPT_K, 0, 0, 100);
-TUNE_PARAM(OPT_M, 90, 10, 400);
-TUNE_PARAM(OPT_MAT_BASE, 20, 0, 200);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -520,14 +511,6 @@ std::string score_to_uci(int score) {
 
 bool SearchWorker::corr_minmaj_on() { return CORR_MINMAJ_RATE > 0; }
 bool SearchWorker::corr_threat_on() { return CORR_THREAT_RATE > 0; }
-
-int SearchWorker::optimism(const Position& pos) const {
-  const int opt = optimism_[pos.side_to_move()];
-  if (!opt) return 0;
-  const int material = popcount(pos.pieces(PAWN)) + 3 * popcount(pos.pieces(KNIGHT) | pos.pieces(BISHOP)) +
-                       5 * popcount(pos.pieces(ROOK)) + 9 * popcount(pos.pieces(QUEEN));
-  return opt * (int(OPT_MAT_BASE) + std::min(material, 78)) / (int(OPT_MAT_BASE) + 78);
-}
 
 Bitboard SearchWorker::set_threat_key(const Position& pos, int ply) {
   if (!corr_threat_on()) return 0;
@@ -677,11 +660,6 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     root_depth_ = depth;
     root_prev_best_ = result.best;
     root_prev_searched_ = false;
-    {
-      const int opt = depth > 1 && OPT_K && !is_mate_score(previous) ? int(OPT_K) * previous / (std::abs(previous) + int(OPT_M)) : 0;
-      optimism_[pos.side_to_move()] = opt;
-      optimism_[~pos.side_to_move()] = -opt;
-    }
     int score;
     if (depth >= 5 && !is_mate_score(previous)) {
       // Aspiration window: expect a score near the last one, widen if wrong.
@@ -875,7 +853,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
     node_attacks = set_threat_key(pos, ply);
     // Corrected by what searches of this pawn structure have found.
-    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN + optimism(pos);
+    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
   }
   eval_stack_[ply] = in_check ? EVAL_NONE : static_eval;
   if (EVAL_HIST_MUL && !in_check && !excluding && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0) {
@@ -1311,7 +1289,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   } else {
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate_lazy(pos, alpha, beta);
     set_threat_key(pos, ply);
-    best_score = raw_eval + corr_total(pos, ply) / CORR_GRAIN + optimism(pos);
+    best_score = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
     if (best_score >= beta) return QS_STANDPAT_SOFT && !is_mate_score(beta) && !is_mate_score(best_score) ? (best_score + beta) / 2 : best_score;
     if (best_score > alpha) alpha = best_score;
   }
