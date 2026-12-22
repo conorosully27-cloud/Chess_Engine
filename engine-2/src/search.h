@@ -197,6 +197,9 @@ class SearchWorker {
   int root_depth_ = 0;  // the iteration in progress
   Move root_prev_best_;  // the best move of the last finished depth
   bool root_prev_searched_ = false;  // ... and whether this depth has searched it yet
+  int optimism_ = 0;           // root side's optimism this iteration (cp, full material)
+  Color root_side_ = WHITE;    // side to move at the root
+  int optimism(const Position& pos) const;
   int root_pv_score_ = 0;  // the score of the root PV's first move in the depth in progress
   bool root_pv_lower_ = false;  // ... and whether it failed high (a lower bound)
   bool stopped_ = false;

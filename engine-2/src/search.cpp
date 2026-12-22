@@ -441,6 +441,14 @@ TUNE_PARAM(ASP_FH_REDUCE, 1, 0, 1);
 // this percentage of the change between them, at most the window's
 // half-width: a score that keeps rising usually rises again. 0 = off.
 TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
+// Optimism (new): each iteration, the root side's last score sets an
+// optimism of OPT_MAX * score / (|score| + OPT_DIV) cp. Static evaluations
+// shift by it in the root side's favour (against it at the other side's
+// nodes), scaled by the non-pawn material left, so a side that is better
+// keeps pieces on and plays for more while a worse side looks for trades.
+// 0 = off.
+TUNE_PARAM(OPT_MAX, 0, 0, 200);
+TUNE_PARAM(OPT_DIV, 150, 10, 1000);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -657,12 +665,16 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   const int max_depth = limits.depth > 0 ? std::min(limits.depth, MAX_PLY - 1) : MAX_PLY - 1;
   int previous = 0;
   int before_previous = 0;
+  root_side_ = pos.side_to_move();
+  optimism_ = 0;
   int stable_depths = 0;  // depths the best move has stayed the same
   int churn = 0;          // decaying count of best-move changes, x100
   for (int depth = 1; depth <= max_depth; depth++) {
     root_depth_ = depth;
     root_prev_best_ = result.best;
     root_prev_searched_ = false;
+    optimism_ = OPT_MAX && depth >= 5 && !is_mate_score(previous)
+                    ? int(OPT_MAX) * previous / (std::abs(previous) + int(OPT_DIV)) : 0;
     int score;
     if (depth >= 5 && !is_mate_score(previous)) {
       // Aspiration window: expect a score near the last one, widen if wrong.
@@ -755,6 +767,16 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   last_search_ply_ = budget.adaptive && result.depth > 0 && !is_mate_score(result.score) ? pos.game_ply() : -1;
   last_search_score_ = result.score;
   return result;
+}
+
+// The root side's optimism, by how much non-pawn material is left (full
+// at 24 = all minors, rooks and queens; knight/bishop 1, rook 2, queen 4).
+int SearchWorker::optimism(const Position& pos) const {
+  if (!optimism_) return 0;
+  const int material = popcount(pos.pieces(KNIGHT) | pos.pieces(BISHOP)) + 2 * popcount(pos.pieces(ROOK)) +
+                       4 * popcount(pos.pieces(QUEEN));
+  const int opt = optimism_ * std::min(material, 24) / 24;
+  return pos.side_to_move() == root_side_ ? opt : -opt;
 }
 
 int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node, bool after_null, Move excluded) {
@@ -855,7 +877,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
     set_threat_key(pos, ply);
     // Corrected by what searches of this pawn structure have found.
-    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
+    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN + optimism(pos);
   }
   eval_stack_[ply] = in_check ? EVAL_NONE : static_eval;
   if (EVAL_HIST_MUL && !in_check && !excluding && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0) {
@@ -1293,7 +1315,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   } else {
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate_lazy(pos, alpha, beta);
     set_threat_key(pos, ply);
-    best_score = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
+    best_score = raw_eval + corr_total(pos, ply) / CORR_GRAIN + optimism(pos);
     if (best_score >= beta) return QS_STANDPAT_SOFT && !is_mate_score(beta) && !is_mate_score(best_score) ? (best_score + beta) / 2 : best_score;
     if (best_score > alpha) alpha = best_score;
   }
