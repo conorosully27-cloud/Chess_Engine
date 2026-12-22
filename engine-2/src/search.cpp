@@ -134,13 +134,13 @@ TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
 TUNE_PARAM(HIST_BONUS_MUL, 323, 50, 600);
 TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
 TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
-// Quiet history curves (swarm-ordering, on 8.12): with HIST_CURVE 1 the quiet
+// Quiet history curves (swarm-ordering, on 8.13): with HIST_CURVE 1 the quiet
 // history updates (main, continuation, pawn, low-ply) use their own curves,
 // quadratic in depth and separate for the cutoff move's bonus and the earlier
 // quiets' malus: (QUAD * d * d + LIN * d - OFF), capped at MAX. Smaller than
 // the linear bonus at depth 1-4 and steeper after; the malus runs about 10%
 // above the bonus (8.9's 75% malus lost). Captures keep the linear bonus.
-// 0 = off (8.12).
+// 0 = off (8.13).
 TUNE_PARAM(HIST_CURVE, 1, 0, 1);
 TUNE_PARAM(HIST_BONUS_QUAD, 16, 0, 100);
 TUNE_PARAM(HIST_BONUS_LIN, 240, 0, 600);
