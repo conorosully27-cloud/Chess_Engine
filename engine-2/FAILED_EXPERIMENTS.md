@@ -24,7 +24,9 @@ correlation 0.979 on 500 positions).
 
 **Result:** SPRT [0, 5] against 8.13 at 8+0.08, 4 at a time: **H0
 after 646 games, -20.5 +/- 12.0**, +58 -96 =492, pentanomial
-[5, 70, 207, 40, 1] (`matches/sprt-v23-8s.log`). Not run at 40+0.4.
+[5, 70, 207, 40, 1] (`matches/sprt-v23-8s.log`). At 40+0.4 (4 cores), stopped by hand after 182 games:
+-19.1 +/- 21.6 (+16 -26 =140, pentanomial [1, 18, 63, 8, 1], LLR -0.79,
+`matches/sprt-v23-40s.log`); the same deficit as at 8s, so more time does not help.
 
 **Speed:** about 10-15% fewer nodes/s than 8.6's net (bench, noisy VM;
 callgrind +10% instructions a node). The trained first layer is far
