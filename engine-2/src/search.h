@@ -148,6 +148,8 @@ class SearchWorker {
   // Returns the opponent's attack map it computed (0 when off), so negamax
   // can hand it to the move picker instead of computing it again.
   Bitboard set_threat_key(const Position& pos, int ply);
+  // Optimism for the side to move (0 when off), scaled by material.
+  int optimism(const Position& pos) const;
   static constexpr int CORR_TABLES = 7;
   static bool corr_minmaj_on();  // search.cpp: CORR_MINMAJ_RATE > 0
   static bool corr_threat_on();  // search.cpp: CORR_THREAT_RATE > 0
@@ -197,6 +199,7 @@ class SearchWorker {
   int last_search_score_ = 0;  // its final score, for the next move's clock
   std::int64_t hard_fail_low_ms_ = -1;  // hard_ms_ once the best move has failed low at the root
   int root_depth_ = 0;  // the iteration in progress
+  int optimism_[COLOR_NB] = {0, 0};  // eval bonus per side to move, from the last depth's score
   Move root_prev_best_;  // the best move of the last finished depth
   bool root_prev_searched_ = false;  // ... and whether this depth has searched it yet
   int root_pv_score_ = 0;  // the score of the root PV's first move in the depth in progress
