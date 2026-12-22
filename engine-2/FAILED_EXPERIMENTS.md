@@ -11,9 +11,86 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Capture-history pruning in quiescence, on 8.12 (Dec 2026)
+
+**Change** (`QS_CHIST_PRUNE` 6000, commit `d80792c`): out of check in
+quiescence, once one capture has been searched, later captures whose
+capture history is below -6000 are skipped (after the SEE filter). Bench
+877149 with it on; 882458 (= 8.12) with it off.
+
+**Result:** SPRT [0, 5] against 8.12 at 40+0.4, 4 at a time, **H0** at
+2,684 games: +202 -209 =2273, **Elo -0.9 +/- 4.7**, LOS 35.3%, LLR -2.95.
+Pentanomial [2, 168, 1008, 163, 1] (`~/matches/qschist-812.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. The SEE filter
+already drops most bad captures in quiescence, so skipping the remaining
+low-history ones saved little search (bench only -0.6%) and the odd
+skipped tactic cost about as much as it saved. Switched off
+(`QS_CHIST_PRUNE` 0), bench back to 882458.
+
+## Clock by score change since our last move, on 8.4 (Dec 2026)
+
+**Change** (`TM_MOVE_DROP_PER_CP` 1, commit `d4f2e03`, merged onto 8.4 at
+`6b9dec8`): the soft time limit grows 1% per centipawn that this depth's
+score is below our previous search's final score (two plies earlier, same
+side), at most +40% (`TM_MOVE_DROP_MAX`), and shrinks by as much when the
+score has risen, at most -20% (`TM_MOVE_RISE_MAX`), as Stockfish's
+falling-eval factor does across moves. Timed searches only, not on mate
+scores. Bench unchanged (1096068 on 8.4); clock only.
+
+**Result:** SPRT [0, 5] against 8.4 at 40+0.4, 4 at a time, **killed by
+the owner** at 602 games: +45 -49 =508, **Elo -2.3 +/- 9.7**, LOS 32.1%,
+LLR -0.95. Pentanomial [0, 37, 233, 29, 2]
+(`~/matches/movedrop-84.log`). Earlier legs on older baselines: vs
+8.3.1, 1,520 games, +121 -115 =1284, +1.4 +/- 6.3, LLR -0.54
+(`~/matches/movedrop-831.log`); vs 8.3.2 (withdrawn), 100 games,
++38 +/- 26.
+
+**Prior:** 4/10.
+
+**Commentary:** flat over about 2,100 games in all. The engine already
+adds time for a score drop within the current search (`TM_DROP_PER_CP`)
+and for an unstable best move, so a drop measured across moves is mostly
+the same signal counted twice; the saving on rising scores may also cut
+time in positions where the opponent has just blundered and precision
+still matters. Off (`TM_MOVE_DROP_PER_CP` 0, bench 1096068 = 8.4).
+
 **Phase 2 status (8.9, Dec 17):** butterfly main history (#3a) was accepted as
 8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
 below were measured against 8.7/8.8, and their code predates the butterfly table.
+
+## Quiet check-escape pruning in quiescence, on 8.11 (Dec 2026)
+
+**Change** (commit `cd7aed3`; code kept but off as `QS_EVASION_PRUNE` 0): in
+check in quiescence, once one evasion has been searched and the score is
+not a mate, quiet evasions that lose material by SEE are skipped. Own
+implementation. Bench 882458 -> 881970.
+
+**Result:** SPRT [0, 5] against 8.11 at 40+0.4 (cloud, 4 cores): stopped by
+the owner at 1,738 games, +104 -111 =1523, **-1.4 +/- 5.3 Elo**, LOS 30.2%,
+LLR -2.63 (near H0).
+
+**Promise beforehand:** 5/10. **Why it failed:** it only touches the rare
+in-check quiescence nodes, so the node savings (0.06% in bench) are too
+small to matter, and skipping a losing block can miss the only defence.
+
+## Upcoming repetition (cycle detection), on 8.10 (Dec 2026)
+
+**Change** (branch `claude/clever-hamilton-9d52iy`, commit `dc3ef82`; code kept
+but off as `UPCOMING_REP` 0 in 8.11): a hash table of every reversible
+non-pawn move keyed by its Zobrist change lets `Position::has_upcoming_repetition`
+spot nodes where the side to move can step straight back into a position
+from 3+ plies ago (path between the squares empty); there alpha is raised to
+the draw score. Own implementation. Bench 890946 -> 876982.
+
+**Result:** SPRT [0, 5] against 8.10 at 40+0.4 (cloud, 4 cores): **H0
+accepted** at 1,340 games, +93 -107 =1140, **-3.6 +/- 6.3 Elo**, LOS 12.8%,
+LLR -2.99.
+
+**Promise beforehand:** 6/10. **Why it failed:** the engine already scores
+repetitions exactly once they happen, and at 40+0.4 the earlier draw bound
+seems to cut lines where the side to move should play on; no node savings
+large enough to pay for it.
 
 ## Hanging late quiet reductions, on 8.11 (Dec 2026)
 
