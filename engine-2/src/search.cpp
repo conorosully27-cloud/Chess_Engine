@@ -447,7 +447,7 @@ TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
 // nodes), scaled by the non-pawn material left, so a side that is better
 // keeps pieces on and plays for more while a worse side looks for trades.
 // 0 = off.
-TUNE_PARAM(OPT_MAX, 0, 0, 200);
+TUNE_PARAM(OPT_MAX, 40, 0, 200);
 TUNE_PARAM(OPT_DIV, 150, 10, 1000);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
