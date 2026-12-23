@@ -437,7 +437,7 @@ TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_PV_FRESH: extra slack for a PV node's result to replace a deeper
 // entry of the same position (Stockfish adds 2), since PV results matter
 // most. 0 = off.
-TUNE_PARAM(TT_PV_FRESH, 0, 0, 4);  // waits: stopped at 80 games when 8.4 was found
+TUNE_PARAM(TT_PV_FRESH, 2, 0, 4);  // testing 2 alone on 8.14 (swarm-ordering)
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
