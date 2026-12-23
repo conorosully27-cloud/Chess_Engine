@@ -195,7 +195,6 @@ class SearchWorker {
   int last_search_score_ = 0;  // its final score, for the next move's clock
   std::int64_t hard_fail_low_ms_ = -1;  // hard_ms_ once the best move has failed low at the root
   int root_depth_ = 0;  // the iteration in progress
-  int optimism_ = 0;    // eval bias toward the root side (OPTIMISM), root's view
   Move root_prev_best_;  // the best move of the last finished depth
   bool root_prev_searched_ = false;  // ... and whether this depth has searched it yet
   int root_pv_score_ = 0;  // the score of the root PV's first move in the depth in progress
