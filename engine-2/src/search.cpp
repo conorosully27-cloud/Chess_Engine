@@ -244,8 +244,8 @@ TUNE_PARAM(CHECK_EXT_DEPTH, 7, 1, 128);
 // Seventh-rank push extension: a pawn move to its seventh rank that does not
 // lose material (SEE >= 0) gets a ply more while the remaining depth is
 // below PUSH7_EXT_DEPTH, so the promotion threat is seen before the leaves.
-// Only for moves no other extension already touched. 0 = off.
-TUNE_PARAM(PUSH7_EXT_DEPTH, 6, 0, 20);
+// Only for moves no other extension already touched. 0 = off (lost on 8.14).
+TUNE_PARAM(PUSH7_EXT_DEPTH, 0, 0, 20);
 // Late move reductions for captures: the table's value less
 // CAPT_LMR_BASE hundredths of a ply (rounded down after), a ply less per CAPT_LMR_HISTORY of capture
 // history (or more below zero), at most two either way.

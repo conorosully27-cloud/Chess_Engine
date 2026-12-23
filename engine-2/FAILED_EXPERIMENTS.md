@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Seventh-rank pawn push extension, on 8.14 (Dec 2026)
+
+**Change** (`PUSH7_EXT_DEPTH` 6, commit `300bda7`): a non-promoting pawn
+move to its seventh rank that does not lose material (SEE >= 0) gets one
+ply more while the remaining depth is below 6, when no other extension
+applied. Bench 889486 with it on; 867311 (= 8.14) with it off.
+
+**Result:** SPRT [0, 5] against 8.14 at 8+0.08, 4 at a time, **H0** at
+2,542 games: +248 -268 =2026, **Elo -2.7 +/- 5.8**, LOS 17.8%, LLR -2.95.
+Pentanomial [4, 221, 848, 187, 11] (`~/matches/push7-814-stc.log`). Not
+run at 40+0.4.
+
+**Promise beforehand:** 4/10. **Why it failed:** neutral to slightly
+negative. The check extension, singular extensions and the net's own
+passed-pawn knowledge already see most of these pushes; the extra ply was
+spent on many pushes that were never dangerous (blocked or easily stopped
+pawns), costing more nodes (+2.6% bench) than the few promotions it found
+earlier were worth. Switched off (`PUSH7_EXT_DEPTH` 0), bench back to 867311.
+
 ## Capture-history pruning in quiescence, on 8.12 (Dec 2026)
 
 **Change** (`QS_CHIST_PRUNE` 6000, commit `d80792c`): out of check in
