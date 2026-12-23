@@ -337,7 +337,8 @@ TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
 // network's estimate is least reliable with pieces en prise, and which
 // ones are hanging is a pattern it can learn to correct. Learns at
 // CORR_THREAT_RATE percent, held within +/-CORR_THREAT_LIMIT_CP. 0 = off.
-TUNE_PARAM(CORR_THREAT_RATE, 0, 0, 100);
+// Testing 20 on 8.14 (swarm-ordering): the same rate as the non-pawn tables.
+TUNE_PARAM(CORR_THREAT_RATE, 20, 0, 100);
 TUNE_PARAM(CORR_THREAT_LIMIT_CP, 32, 8, 127);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
