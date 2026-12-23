@@ -97,11 +97,6 @@ TUNE_PARAM(LMR_HISTORY, 5319, 500, 12000);
 // added before rounding down once, instead of each rounded on its own.
 // 0 = off (whole plies each).
 TUNE_PARAM(LMR_FRAC, 0, 0, 1);  // flat on 8.3.1
-// DRAW_DRIFT: off the main line, when nothing irreversible has happened for
-// DRAW_DRIFT_PLY plies and the static eval is within DRAW_DRIFT_CP of 0, the
-// game is drifting toward a draw: late quiet moves get a ply more reduction.
-TUNE_PARAM(DRAW_DRIFT_PLY, 30, 4, 100);
-TUNE_PARAM(DRAW_DRIFT_CP, 25, 0, 200);
 // Extra late move reduction at cut nodes (null-window nodes expected to
 // fail high).
 TUNE_PARAM(CUT_NODE_LMR, 1, 0, 3);
@@ -1074,7 +1069,6 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
         if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
-        if (!pv_node && pos.halfmove_clock() >= DRAW_DRIFT_PLY && std::abs(static_eval) <= DRAW_DRIFT_CP) reduction++;  // drifting to a draw
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
