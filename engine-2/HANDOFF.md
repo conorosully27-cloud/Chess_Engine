@@ -366,20 +366,25 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   Bench 1071462. At 8s: 1,186 games, -1.2 +/- 9.0, +135 -139 =912, H0
   (LLR -2.97). At 40s: the owner killed it at 1,060 games, -1.3 +/- 7.9,
   +84 -88 =888, LLR -1.17.
+- **SE_DEPTH_GAP** (`bd032ca`): the singular margin shrinks to 75%
+  (`SE_DEEP_PCT`) when the hash entry is deeper than the node. On 8.13
+  (bench 897332): at 8s, stopped at 1,478 games, +3.3 +/- 7.5, +172 -158
+  =1148, LLR -1.16. At 40s (two logs), stopped at 1,922 games, +3.1 +/-
+  5.5, +131 -114 =1677, LLR 0.36, so that it could be retested on 8.14.
+  On 8.14 (bench 898347), at 40s: 1,422 games, -3.2 +/- 6.0, +94 -107
+  =1221, H0 (LLR -2.95).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
 
 Untested ideas, in queue order:
-- **SE_DEPTH_GAP**: a smaller singular margin when the hash entry is much
-  deeper than the singular search.
 - **PIECE_LMR**: slightly less reduction as pieces come off the board.
 - **PV2_TM**: the time manager also counts changes in the PV's second
   move as instability.
 - **DRAW_DRIFT**: reduce late quiet moves more when the halfmove clock is
   high and the eval is near 0.
-- **SEE_HIST**: loosen the quiet SEE-pruning threshold for moves with
-  good history.
+- **OPTIMISM**: bias the static eval toward the side that the root score
+  favours (Stockfish's optimism).
 
 **Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
 v17-1536-warm's final net (epoch 10, `nets/engine-8.3.nnue`, x1.021 to
