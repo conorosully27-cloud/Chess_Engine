@@ -6,6 +6,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 `../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
 history behind the search and evaluation.
 
+## Failed: threat correction history (Dec 23, swarm-ordering)
+
+`CORR_THREAT_RATE` 20 (commit e698e66) vs 8.14: 8+0.08 **H0** at 966 games, +98 -134 =734, -13.0 +/- 9.8 Elo, LLR -2.98; 40+0.4 stopped at 344 games (-1.0 +/- 13.0). Switched off (0); bench 867311. Details in FAILED_EXPERIMENTS.md.
+
 ## Failed: separate quadratic quiet-history bonus/malus (Dec 23, swarm-ordering)
 
 `HIST_CURVE` (commit 300d61b) vs 8.13: 8+0.08 stopped unresolved at 2,260 games (+2.3 +/- 6.4, LLR -0.09); 40+0.4 **H0** at 1,354 games, +93 -110 =1151, -4.4 +/- 6.7 Elo, LLR -3.01. Switched off (0); bench 867311 on 8.14. Details in FAILED_EXPERIMENTS.md.

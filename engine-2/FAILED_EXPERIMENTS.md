@@ -11,6 +11,31 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Threat correction history, on 8.14 (Dec 2026)
+
+**Change** (`CORR_THREAT_RATE` 20, commit `e698e66`): turns on the
+seventh correction-history table, already in the code but never tested.
+It is keyed by a hash of which of the side to move's pieces (not pawns or
+king) the opponent attacks, learns at 20% of the pawn table's speed (the
+non-pawn tables' rate) and is held within +/-32 cp. Bench 870260 with it
+on; 867311 (= 8.14) with it off.
+
+**Result:** SPRT [0, 5] against 8.14, 4 at a time.
+- 8+0.08: **H0** at 966 games: +98 -134 =734, **Elo -13.0 +/- 9.8**, LOS
+  0.5%, LLR -2.98. Pentanomial [4, 101, 308, 67, 3]
+  (`~/matches/corrthreat-814-stc.log`).
+- 40+0.4: stopped on the owner's word at 344 games after the short time
+  control's H0: +24 -25 =295, Elo -1.0 +/- 13.0, LOS 43.9%, LLR -0.40.
+  Pentanomial [0, 22, 129, 21, 0] (`~/matches/corrthreat-814-ltc.log`).
+
+**Promise beforehand:** 4/10. **Why it failed:** most positions have no
+piece attacked, so they all share one entry, which then acts as a global
+bias on every quiet position's evaluation and drifts with whatever was
+searched last; the attacked-piece patterns are also already seen by the
+network and the quiescence search. A key that leaves out the empty set,
+or a lower rate, might do better but was not tried. Switched off
+(`CORR_THREAT_RATE` 0), bench back to 867311.
+
 ## Separate quadratic quiet-history bonus and malus, on 8.13 (Dec 2026)
 
 **Change** (`HIST_CURVE` 1, commit `300d61b`): the quiet history updates
