@@ -221,9 +221,6 @@ TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
 // SINGULAR_MARGIN / 10 per ply (before tuning: 2 x depth).
 TUNE_PARAM(SINGULAR_DEPTH, 8, 4, 14);
 TUNE_PARAM(SINGULAR_MARGIN, 12, 5, 80);
-// SE_DEPTH_GAP: when the hash entry was searched deeper than this node, its
-// score is more trustworthy, so the singular margin shrinks to this percent.
-TUNE_PARAM(SE_DEEP_PCT, 75, 25, 100);
 // Double extension: off the main line, a hash move whose alternatives fall
 // short by more than DOUBLE_EXT_MARGIN gets two plies, at most
 // DOUBLE_EXT_MAX times on one line. Negative extension: when the
@@ -1022,8 +1019,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     int extension = 0;
     if (move == tt_move && !excluding && ply > 0 && ply < 2 * root_depth_ && depth >= SINGULAR_DEPTH &&
         tt_depth >= depth - 3 && (tt_bound == BOUND_LOWER || tt_bound == BOUND_EXACT) && !is_mate_score(tt_score)) {
-      const int singular_margin = SINGULAR_MARGIN * depth / 10 * (tt_depth > depth ? int(SE_DEEP_PCT) : 100) / 100;
-      const int singular_beta = tt_score - singular_margin;
+      const int singular_beta = tt_score - SINGULAR_MARGIN * depth / 10;
       const int score = negamax((depth - 1) / 2, singular_beta - 1, singular_beta, ply, cut_node, false, move);
       pv_length_[ply] = ply;  // the test search wrote this node's PV
       if (stopped_) return 0;
