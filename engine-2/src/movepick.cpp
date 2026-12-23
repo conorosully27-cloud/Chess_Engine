@@ -16,6 +16,13 @@ namespace chess {
 // 2,212 games, -1.3 +/- 4.9 vs 8.10 (FAILED_EXPERIMENTS.md).
 TUNE_PARAM(ESCAPE_ORDER, 0, 0, 16000);
 
+// Quiet-check ordering (swarm-ordering, on 8.14): a quiet move that gives
+// check and does not lose material by SEE gains CHECK_ORDER on its history
+// score, so safe checks are searched before quiets of similar history. Only
+// the quiet history-scored moves; killers, the hash move and the late
+// checks-only stage are unchanged. 0 = off (8.14).
+TUNE_PARAM(CHECK_ORDER, 8000, 0, 32000);
+
 namespace {
 
 // Squares the side not to move attacks with pieces cheaper than a minor,
@@ -79,6 +86,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
       if (ESCAPE_ORDER) score += lesser.adjust(type_of(pos.piece_on(m.from())), m);
+      if (CHECK_ORDER && pos.gives_check(m) && pos.see_ge(m, 0)) score += CHECK_ORDER;
     }
     scores[i] = score;
   }
@@ -141,6 +149,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
       if (ESCAPE_ORDER) score += lesser.adjust(type_of(pc), m);
+      if (CHECK_ORDER && pos.gives_check(m) && pos.see_ge(m, 0)) score += CHECK_ORDER;
     }
     list.moves[out] = m;
     scores[out] = score;
