@@ -441,6 +441,11 @@ TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
 // such a node only needs one refutation, and one the table didn't predict
 // is rarely worth a full-depth search. 0 = off.
 TUNE_PARAM(IIR_CUT_DEPTH, 0, 0, 20);
+// NULL_THREAT_MARGIN (new): when the null move's search finds that passing
+// loses at least this many centipawns against the static evaluation (a real
+// threat, up to mate), every move here is reduced a ply less: the defence
+// is often a quiet move late in the ordering. 0 = off.
+TUNE_PARAM(NULL_THREAT_MARGIN, 0, 0, 2000);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -853,6 +858,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   int raw_eval = 0, static_eval = 0;
   Bitboard node_attacks = 0;  // the opponent's attacks, when threat correction already computed them
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
+  bool big_threat = false;  // passing here loses a lot
   if (!in_check) {
     // The table keeps the static evaluation: reuse it rather than evaluate again.
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
@@ -891,6 +897,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         pos.unmake_null_move();
         if (stopped_) return 0;
         if (score >= beta) return is_mate_score(score) ? beta : score;
+        big_threat = NULL_THREAT_MARGIN && eval - score >= NULL_THREAT_MARGIN;
         // The child's PV starts with its refutation of the pass: the threat.
         if (pv_length_[ply + 1] > ply + 1) {
           const Move threat = pv_table_[ply + 1][ply + 1];
@@ -1074,6 +1081,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
+        if (big_threat) reduction--;  // a defence must be found
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
@@ -1101,6 +1109,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (cut_node) reduction += CUT_NODE_LMR;
         reduction -= std::clamp(*capt_entry / CAPT_LMR_HISTORY, -2, 2);
         if (move.from() == threat_sq) reduction -= THREAT_LMR;
+        if (big_threat) reduction--;
         reduction = std::clamp(reduction, 0, depth - 2);
       }
       if (lmr_surprised && reduction > 0) reduction--;  // the ordering here already missed one
