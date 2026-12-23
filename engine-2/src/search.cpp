@@ -97,10 +97,6 @@ TUNE_PARAM(LMR_HISTORY, 5319, 500, 12000);
 // added before rounding down once, instead of each rounded on its own.
 // 0 = off (whole plies each).
 TUNE_PARAM(LMR_FRAC, 0, 0, 1);  // flat on 8.3.1
-// PIECE_LMR: with PIECE_LMR_MAX or fewer pieces left (kings and pawns
-// included), quiet moves get a ply less reduction: endgames have fewer
-// moves and each one matters more.
-TUNE_PARAM(PIECE_LMR_MAX, 10, 0, 32);
 // Extra late move reduction at cut nodes (null-window nodes expected to
 // fail high).
 TUNE_PARAM(CUT_NODE_LMR, 1, 0, 3);
@@ -1073,7 +1069,6 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
         if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
-        if (popcount(pos.pieces()) <= PIECE_LMR_MAX) reduction--;  // few pieces left
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
