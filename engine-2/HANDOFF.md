@@ -334,7 +334,8 @@ enough evidence (`~/matches/831-vs-83-8s.log`). Bench **1003661**. Baseline for 
 `~/matches/engine2-8.3.1`.
 
 **Search ideas tried Dec 11-13 (branch `claude/cool-bardeen-9xe4gd`).**
-None passed, and each was reverted, so the branch's engine equals 8.3.1.
+None passed, and each was reverted, so the branch's engine equals 8.14
+(except LATE_CUT_BONUS, still under test).
 They were tested at 8+0.08 first, with SPRT [0, 10]. An idea that scored
 -3 Elo or better there went on to 40+0.4 with SPRT [0, 5]. The first
 seven were tested against 8.3 and the last against 8.3.1. Logs are
@@ -373,18 +374,28 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   5.5, +131 -114 =1677, LLR 0.36, so that it could be retested on 8.14.
   On 8.14 (bench 898347), at 40s: 1,422 games, -3.2 +/- 6.0, +94 -107
   =1221, H0 (LLR -2.95).
+- **OPTIMISM** (`ff0c84b` revert): stopped at once, because it is being
+  tested elsewhere.
+- **PIECE_LMR** (`43824d6`, vs 8.14): a ply less quiet-move reduction
+  with 10 or fewer pieces left. At 8s: 256 games, -17.7, +21 -34 =201,
+  H0 (LLR -3.02).
+- **DRAW_DRIFT** (`35e9be8`, vs 8.14): a ply more quiet reduction off the
+  main line when the halfmove clock is 30+ and |eval| <= 25cp. At 8s:
+  406 games, -9.4, +41 -52 =313, H0 (LLR -2.98).
+- **PV2_TM** (`6c2212d`, vs 8.14): a changed expected reply under the
+  same best move adds 40 to the time manager's churn count. At 8s: 398
+  games, -10.5, +36 -48 =314, H0 (LLR -2.97).
+- **LATE_CUT_BONUS** (`98c9ff4`, vs 8.14): a quiet move that cuts off
+  gets 10% (`LATE_CUT_PCT`) more history bonus for each quiet tried
+  before it, up to 8. Bench 953911. At 8s: 1,776 games, +1.0 +/- 7.1,
+  +206 -201 =1369, H0 (LLR -3.01). At 40s: running (`~/latecut-40s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
 
 Untested ideas, in queue order:
-- **PIECE_LMR**: slightly less reduction as pieces come off the board.
-- **PV2_TM**: the time manager also counts changes in the PV's second
-  move as instability.
-- **DRAW_DRIFT**: reduce late quiet moves more when the halfmove clock is
-  high and the eval is near 0.
-- **OPTIMISM**: bias the static eval toward the side that the root score
-  favours (Stockfish's optimism).
+- **VOLATILE_RFP**: raise the reverse-futility margin when the static
+  eval swung a lot since our previous move (|eval - eval two plies ago|).
 
 **Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
 v17-1536-warm's final net (epoch 10, `nets/engine-8.3.nnue`, x1.021 to
