@@ -1996,3 +1996,24 @@ quiescence search already resolves (the captures get searched anyway), so
 the table probably learns noise and adds another correction on top of the
 pawn, material and continuation tables. Untried: keying it by the
 opponent's hanging pieces instead, or a lower rate or cap.
+
+## Trend-shifted aspiration window (Dec 2026)
+
+**Change:** each depth's aspiration window is centred not on the last
+depth's score but ahead of it along the trend of the last two depths, by
+`ASP_TREND_PCT` 50% of the change between them, clamped to the window's
+half-width (so the old score always stays inside the window). Switch
+committed off on `claude/zealous-hopper-pz6olf`. Bench 867311 -> 898328.
+
+**Result:** SPRT against 8.14 (40+0.4, 64 MB, 4 at a time): H0 after 1,664
+games, +118 -132 =1414, Elo -2.9 +/- 5.9, LOS 16.5%, LLR -3.04,
+Ptnml [4, 98, 638, 92, 0]. Flat to slightly positive for the first 700
+games, then drifted down.
+
+**Prior:** 4/10.
+
+**Commentary:** scores between depths alternate (odd/even effects) as much
+as they trend, so extrapolating moves the window the wrong way about as
+often as the right way; and since 8.10 a fail high already re-searches
+shallower and cheaply. Untried: a trend over three depths, or shifting only
+when two successive changes agree in sign.
