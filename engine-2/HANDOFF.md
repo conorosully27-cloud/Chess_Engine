@@ -6,6 +6,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 `../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
 history behind the search and evaluation.
 
+## Failed: TT_PV_FRESH 2 alone (Dec 23, swarm-ordering)
+
+`TT_PV_FRESH` 2 (commit 67dd3c7) vs 8.14: 8+0.08 stopped at 2,640 games, -1.3 +/- 6.0 (LLR -2.02, "+1 or less after 2,500" rule); 40+0.4 stopped at 260 games (-6.7 +/- 14.6) to start a new idea. Switched off (0); bench 867311.
+
 ## Failed: threat correction history (Dec 23, swarm-ordering)
 
 `CORR_THREAT_RATE` 20 (commit e698e66) vs 8.14: 8+0.08 **H0** at 966 games, +98 -134 =734, -13.0 +/- 9.8 Elo, LLR -2.98; 40+0.4 stopped at 344 games (-1.0 +/- 13.0). Switched off (0); bench 867311. Details in FAILED_EXPERIMENTS.md.

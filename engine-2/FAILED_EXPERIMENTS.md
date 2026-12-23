@@ -11,6 +11,27 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Hash replacement slack for PV nodes alone, on 8.14 (Dec 2026)
+
+**Change** (`TT_PV_FRESH` 2, commit `67dd3c7`): a PV node's result may
+replace a stored entry of the same position up to `TT_FRESH_MARGIN` + 2
+plies deeper (instead of + 0). Already coded; an earlier run on 8.3.2 was
+stopped at 80 games. Bench 896598 with it on; 867311 (= 8.14) with it off.
+
+**Result:** SPRT [0, 5] against 8.14, 4 at a time.
+- 8+0.08: stopped at 2,640 games under the "+1 or less after 2,500" rule:
+  +306 -316 =2018, **Elo -1.3 +/- 6.0**, LOS 33.4%, LLR -2.02. Pentanomial
+  [4, 251, 829, 223, 13] (`~/matches/ttpvfresh-814-stc.log`).
+- 40+0.4: stopped on the owner's word (start a new idea) at 260 games:
+  +17 -22 =221, Elo -6.7 +/- 14.6, LOS 18.4%, LLR -0.82. Pentanomial
+  [0, 18, 99, 13, 0] (`~/matches/ttpvfresh-814-ltc.log`).
+
+**Promise beforehand:** 4/10. **Why it failed:** neutral. 8.4.1's
+`TT_FRESH_MARGIN` 3 already lets nearly-as-deep results replace older
+ones everywhere; two more plies for PV nodes only trades a few deeper
+entries for fresher ones and makes no measurable difference. Switched off
+(`TT_PV_FRESH` 0), bench back to 867311.
+
 ## Threat correction history, on 8.14 (Dec 2026)
 
 **Change** (`CORR_THREAT_RATE` 20, commit `e698e66`): turns on the
