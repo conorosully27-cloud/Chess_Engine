@@ -315,7 +315,8 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Rejected: H0 vs 8.13 after 838 games, -7.5 ± 8.1 (`2f76dbd`, left off) |
 | Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 898328 (on 8.14) | **Rejected**: H0 vs 8.14 after 1,664 games, -2.9 +/- 5.9 (`FAILED_EXPERIMENTS.md`) |
-| Cut-node double IIR (new idea) | `IIR_CUT_DEPTH` 8 | 885249 (on 8.14) | Running vs 8.14 (`~/matches/iircut814.log`) |
+| Cut-node double IIR (new idea) | `IIR_CUT_DEPTH` 8 | 885249 (on 8.14) | **Rejected**: H0 vs 8.14 after 1,146 games, -5.5 +/- 7.1 (`FAILED_EXPERIMENTS.md`) |
+| Null-move threat reductions (new idea) | `NULL_THREAT_MARGIN` 250 | 1016142 (on 8.14) | Running vs 8.14 (`~/matches/nullthreat814.log`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then

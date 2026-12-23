@@ -2017,3 +2017,20 @@ as they trend, so extrapolating moves the window the wrong way about as
 often as the right way; and since 8.10 a fail high already re-searches
 shallower and cheaply. Untried: a trend over three depths, or shifting only
 when two successive changes agree in sign.
+
+## Cut-node double IIR (Dec 2026)
+
+**Change:** internal iterative reduction takes two plies instead of one at a
+cut node with no hash move from depth `IIR_CUT_DEPTH` 8 (switch committed
+off on `claude/zealous-hopper-pz6olf`, `7c83d86`). Bench 867311 -> 885249.
+
+**Result:** SPRT against 8.14 (40+0.4, 64 MB, 4 at a time): H0 after 1,146
+games, +76 -94 =976, Elo -5.5 +/- 7.1, LOS 6.5%, LLR -3.02,
+Ptnml [2, 73, 440, 57, 1].
+
+**Prior:** 5/10.
+
+**Commentary:** cut nodes are already reduced more in LMR (`CUT_NODE_LMR`),
+by the cut-node negative extension and by 8.14's surprise reductions; one
+more ply off the whole node when the table has nothing seems to cut away
+real refutations. Untried: the extra ply only from a deeper depth (12+).
