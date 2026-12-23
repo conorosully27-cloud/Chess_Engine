@@ -294,10 +294,6 @@ TUNE_PARAM(TM_MOVE_RISE_MAX, 20, 0, 80);
 // latest move has held for a few depths. 0 = off.
 TUNE_PARAM(TM_CHURN_PCT, 15, 0, 60);
 TUNE_PARAM(TM_CHURN_DECAY, 50, 0, 90);
-// PV2_TM: when the best move holds but the expected reply (the PV's second
-// move) changes, the churn count also grows by PV2_CHURN: we keep the move
-// but no longer agree on why, so the plan isn't settled yet.
-TUNE_PARAM(PV2_CHURN, 40, 0, 100);
 
 // Correction history entries are in 1/CORR_GRAIN centipawns, each within
 // +/-CORR_LIMIT_CP; each update moves every table's entry by depth + 1
@@ -707,16 +703,12 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     before_previous = depth > 1 ? previous : score;
     previous = score;
     const Move last_best = result.best;
-    const Move last_reply = result.pv.size() > 1 ? result.pv[1] : Move();
     if (pv_length_[0] > 0) {
       result.pv.assign(pv_table_[0], pv_table_[0] + pv_length_[0]);
       result.best = result.pv[0];
     }
     stable_depths = result.best == last_best ? stable_depths + 1 : 0;
-    if (depth > 1) {
-      const bool reply_changed = result.pv.size() > 1 && last_reply != Move() && result.pv[1] != last_reply;
-      churn = churn * int(TM_CHURN_DECAY) / 100 + (result.best != last_best ? 100 : reply_changed ? int(PV2_CHURN) : 0);
-    }
+    if (depth > 1) churn = churn * int(TM_CHURN_DECAY) / 100 + (result.best == last_best ? 0 : 100);
     result.score = score;
     result.depth = depth;
 
