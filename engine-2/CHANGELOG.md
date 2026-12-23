@@ -5,6 +5,23 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.14: capped surprise reductions
+
+8.13 with `LMR_SURPRISE_DEPTH` 10 (`src/search.cpp`): once a reduced late
+move at a node has beaten alpha and its full-depth re-search agreed, the move
+ordering at that node is not trusted, so every later reduced move there (quiet
+or capture) is reduced one ply less. Only nodes at depth <= 10 can be
+"surprised"; the earlier uncapped version (commit 9b60145, see
+`FAILED_EXPERIMENTS.md`) triggered far more often at deep nodes and lost.
+
+Bench **867311** (8.13: 916278).
+
+**Against 8.13** (4 cores, SPRT [0, 5], 64 MB, cloud container):
+- 8+0.08: released under the LOS rule at 1,358 games, +162 -128 =1068,
+  **+8.7 +/- 7.9**, LOS 98.5%, LLR 1.92, Ptnml [4, 88, 464, 116, 7].
+- 40+0.4: **H1 accepted** at 884 games, +74 -47 =763, **+10.6 +/- 7.3**,
+  LOS 99.8%, LLR 2.95, Ptnml [0, 31, 354, 56, 1].
+
 ## 8.13: history-modulated quiet SEE pruning
 
 8.12 with `SEE_QUIET_HIST_DIV` 128 (`src/search.cpp`): shifts the quiet SEE
