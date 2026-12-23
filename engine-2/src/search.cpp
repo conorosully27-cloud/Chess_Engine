@@ -219,6 +219,11 @@ TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
 // rates well above every alternative is searched a ply deeper. The test
 // searches the other moves to half depth against the table's score less
 // SINGULAR_MARGIN / 10 per ply (before tuning: 2 x depth).
+// OPTIMISM: the static evaluation leans toward the side the root score
+// favours, OPT_MUL * score / (|score| + OPT_DIV) (Stockfish's optimism), so
+// the side ahead avoids drawish lines and the side behind seeks them.
+TUNE_PARAM(OPT_MUL, 20, 0, 100);
+TUNE_PARAM(OPT_DIV, 100, 20, 400);
 TUNE_PARAM(SINGULAR_DEPTH, 8, 4, 14);
 TUNE_PARAM(SINGULAR_MARGIN, 12, 5, 80);
 // Double extension: off the main line, a hash move whose alternatives fall
@@ -656,6 +661,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   int churn = 0;          // decaying count of best-move changes, x100
   for (int depth = 1; depth <= max_depth; depth++) {
     root_depth_ = depth;
+    optimism_ = is_mate_score(previous) ? 0 : int(OPT_MUL) * previous / (std::abs(previous) + int(OPT_DIV));
     root_prev_best_ = result.best;
     root_prev_searched_ = false;
     int score;
@@ -850,7 +856,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
     set_threat_key(pos, ply);
     // Corrected by what searches of this pawn structure have found.
-    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
+    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN + (ply % 2 ? -optimism_ : optimism_);
   }
   eval_stack_[ply] = in_check ? EVAL_NONE : static_eval;
   if (EVAL_HIST_MUL && !in_check && !excluding && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0) {
@@ -1285,7 +1291,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   } else {
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate_lazy(pos, alpha, beta);
     set_threat_key(pos, ply);
-    best_score = raw_eval + corr_total(pos, ply) / CORR_GRAIN;
+    best_score = raw_eval + corr_total(pos, ply) / CORR_GRAIN + (ply % 2 ? -optimism_ : optimism_);
     if (best_score >= beta) return QS_STANDPAT_SOFT && !is_mate_score(beta) && !is_mate_score(best_score) ? (best_score + beta) / 2 : best_score;
     if (best_score > alpha) alpha = best_score;
   }
