@@ -72,6 +72,10 @@ TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
 TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
 TUNE_PARAM(SEE_CAPTURE_MARGIN, 67, 20, 300);
+// History-modulated quiet SEE pruning: shifts the quiet SEE threshold by
+// quiet_history / SEE_QUIET_HIST_DIV (clamped to <= 0 so SEE == 0 moves are
+// never pruned). 0 = off (8.12 behavior).
+TUNE_PARAM(SEE_QUIET_HIST_DIV, 128, 0, 512);
 // Capture futility: at depth <= CAP_FUT_DEPTH off the main line, a
 // capture is skipped when the static evaluation plus the captured piece,
 // CAP_FUT_BASE + CAP_FUT_MARGIN per ply and its capture history / 64
@@ -88,6 +92,11 @@ TUNE_PARAM(LMR_DIV, 280, 100, 500);
 // a ply off the reduction per LMR_HISTORY of score, or adds one per
 // LMR_HISTORY below zero, at most two either way.
 TUNE_PARAM(LMR_HISTORY, 5319, 500, 12000);
+// Fractional quiet reductions: the table value (in hundredths) and the
+// history term (a continuous LMR_HISTORY per ply, still at most two) are
+// added before rounding down once, instead of each rounded on its own.
+// 0 = off (whole plies each).
+TUNE_PARAM(LMR_FRAC, 0, 0, 1);  // flat on 8.3.1
 // Extra late move reduction at cut nodes (null-window nodes expected to
 // fail high).
 TUNE_PARAM(CUT_NODE_LMR, 1, 0, 3);
@@ -95,6 +104,22 @@ TUNE_PARAM(CUT_NODE_LMR, 1, 0, 3);
 // or promotion: the position is tactical and its best move is a noisy one,
 // so the late quiets are less likely to matter.
 TUNE_PARAM(TT_NOISY_LMR, 1, 0, 2);
+// All-node memory: at a non-PV node whose table entry is an upper bound
+// at or below alpha from a search at most TT_ALL_LMR_DEPTH plies shallower
+// (too shallow to cut off), every move failed low last time, so late quiet
+// moves get TT_ALL_LMR plies more reduction. 0 = off.
+TUNE_PARAM(TT_ALL_LMR, 0, 0, 2);  // lost on 8.10
+TUNE_PARAM(TT_ALL_LMR_DEPTH, 3, 1, 6);
+// Hanging late quiets: a late quiet move that loses the moved piece in
+// an exchange (static exchange below zero, checked before the move is
+// made) gets SEE_LMR plies more reduction. 0 = off.
+TUNE_PARAM(SEE_LMR, 0, 0, 2);  // lost on 8.11
+// Surprise reductions: once a reduced late move at this node has beaten
+// alpha and its full-depth re-search agreed, the move ordering here is
+// not to be trusted, so later reduced moves at the node get a ply less.
+// Only at depth <= LMR_SURPRISE_DEPTH (deeper nodes trigger far more
+// often and the wider search costs depth). 0 = off.
+TUNE_PARAM(LMR_SURPRISE_DEPTH, 10, 0, 20);
 // Late quiet moves that give check are reduced too (1 on, 0 off: never
 // reduced), a ply less than other quiets.
 TUNE_PARAM(CHECK_LMR, 1, 0, 1);
@@ -316,6 +341,12 @@ TUNE_PARAM(CORR_THREAT_LIMIT_CP, 32, 8, 127);
 // +12 +/- 9 at 40+0.4, +9 +/- 10 at 8+0.08, vs 6.8.
 TUNE_PARAM(RESEARCH_DEEPER_CP, 40, 0, 200);
 TUNE_PARAM(RESEARCH_SHALLOWER_CP, 8, 0, 50);
+// Re-search history: a reduced late quiet move that is searched again at
+// full depth trains its continuation history entries on that second
+// search: the usual bonus for its depth when it beats alpha again, the
+// same against it when it doesn't (as Stockfish), times POST_LMR_PCT / 100.
+// 0 = off.
+TUNE_PARAM(POST_LMR_PCT, 0, 0, 200);  // lost on 8.4
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).
@@ -379,6 +410,10 @@ TUNE_PARAM(QS_FH_SOFT, 0, 0, 1);  // flat on 8.3.1
 // searched and the side is not being mated, quiet evasions that SEE says
 // lose material are skipped. 0 = off (8.11).
 TUNE_PARAM(QS_EVASION_PRUNE, 0, 0, 1);
+// QS_CHIST_PRUNE: out of check in quiescence, once a capture has been
+// searched, later captures whose capture history is below -QS_CHIST_PRUNE
+// are skipped (they keep failing in similar positions). 0 = off (8.12).
+TUNE_PARAM(QS_CHIST_PRUNE, 0, 0, 20000);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -930,6 +965,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   int best_score = -INF;
   Move best_move;
   int legal = 0;
+  bool lmr_surprised = false;  // a reduced move here beat alpha at full depth
 
   while (const Move move = picker.next()) {
     if (move == excluded || !pos.legal(move)) continue;
@@ -959,18 +995,26 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         picker.skip_quiets();
         continue;
       }
+      int quiet_history = 0;
+      const bool need_quiet_hist =
+          !pv_node && !in_check && quiet && (depth <= HIST_PRUNE_DEPTH || (see_prune && SEE_QUIET_HIST_DIV > 0));
+      if (need_quiet_hist) {
+        const int index = piece * 64 + move.to();
+        quiet_history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
+                        (cont4 ? cont4[index] : 0);
+      }
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
-      if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH) {
-        const int index = piece * 64 + move.to();
-        const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
-                            (cont4 ? cont4[index] : 0);
-        if (history < -HIST_PRUNE_MARGIN * depth && !gives_check()) continue;
-      }
-      // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
-      if (see_prune && !pos.see_ge(move, quiet ? -SEE_QUIET_MARGIN * depth * depth : -SEE_CAPTURE_MARGIN * depth) &&
-          !gives_check())
+      if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH &&
+          quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check())
         continue;
+      // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
+      if (see_prune) {
+        const int see_margin =
+            quiet ? std::min(0, -SEE_QUIET_MARGIN * depth * depth - (SEE_QUIET_HIST_DIV > 0 ? quiet_history / SEE_QUIET_HIST_DIV : 0))
+                  : -SEE_CAPTURE_MARGIN * depth;
+        if (!pos.see_ge(move, see_margin) && !gives_check()) continue;
+      }
       // Capture futility: even winning this piece with room to spare can't reach alpha.
       if (!pv_node && !in_check && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
           static_eval + CAP_FUT_BASE + CAP_FUT_MARGIN * depth + SEE_VALUE[captured_type(pos, move)] + *capt_entry / 64 <= alpha &&
@@ -1010,6 +1054,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     ply_bucket_[ply] = bucket;
     ply_bfly_[ply] = bfly * 64 + move.to();
     move_number_[ply] = legal;
+    const bool see_loses = SEE_LMR && quiet && depth >= 3 && legal > 2 && ply > 0 && !pos.see_ge(move, 0);
     const std::uint64_t nodes_before = nodes_;
     pos.make_move(move);
     if (new_depth > 0 || QS_TT) tt_.prefetch(pos.key());  // the child probes the table (quiescence only with QS_TT)
@@ -1031,10 +1076,22 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
+        if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
+          reduction += TT_ALL_LMR;  // everything failed low here before
+        if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
-        reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
+        if (LMR_FRAC) {
+          // reduction so far: the table's whole plies plus adjustments; swap
+          // in the table's hundredths and a continuous history term.
+          const int r100 = LMR100[std::min(depth, 63)][std::min(legal, 63)] +
+                           100 * (reduction - LMR[std::min(depth, 63)][std::min(legal, 63)]) -
+                           std::clamp(history * 100 / LMR_HISTORY, -200, 200);
+          reduction = (r100 + 10000) / 100 - 100;  // rounded down
+        } else {
+          reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
+        }
         reduction = std::clamp(reduction, 0, depth - 2);
       } else if (depth >= 3 && legal > 2 && capt_entry && !in_check && !pos.in_check() && ply > 0) {
         // Captures ordered late (losing ones, or ones that did badly before)
@@ -1047,6 +1104,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (move.from() == threat_sq) reduction -= THREAT_LMR;
         reduction = std::clamp(reduction, 0, depth - 2);
       }
+      if (lmr_surprised && reduction > 0) reduction--;  // the ordering here already missed one
       // Principal variation search: prove the move is no better with a null
       // window, and only search it fully if it is.
       score = -negamax(new_depth - reduction, -alpha - 1, -alpha, ply + 1, true, false);
@@ -1058,7 +1116,17 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           else if (RESEARCH_SHALLOWER_CP && score < best_score + RESEARCH_SHALLOWER_CP)
             full_depth--;
         }
-        if (full_depth > new_depth - reduction) score = -negamax(full_depth, -alpha - 1, -alpha, ply + 1, !cut_node, false);
+        if (full_depth > new_depth - reduction) {
+          score = -negamax(full_depth, -alpha - 1, -alpha, ply + 1, !cut_node, false);
+          if (score > alpha && depth <= LMR_SURPRISE_DEPTH) lmr_surprised = true;
+          if (POST_LMR_PCT && quiet && !stopped_) {
+            const int amount = std::min(HIST_BONUS_MUL * full_depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * POST_LMR_PCT / 100 *
+                               (score > alpha ? 1 : -1);
+            const int index = piece * 64 + move.to();
+            for (std::int16_t* row : {cont1, cont2, cont4})
+              if (row) row[index] = std::int16_t(row[index] + amount - row[index] * std::abs(amount) / CONT_HIST_GRAVITY);
+          }
+        }
       }
       if (score > alpha && score < beta) score = -negamax(new_depth, -beta, -alpha, ply + 1, false, false);
     }
@@ -1255,6 +1323,11 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       // Bad captures: skip any that lose material once the recaptures on
       // the square are played out.
       if (!pos.see_ge(move, 0)) continue;
+      // Captures that keep failing here: once one capture has been tried,
+      // skip those the capture history rates very poorly.
+      if (QS_CHIST_PRUNE && legal > 0 &&
+          capt_history_[pos.piece_on(move.from())][move.to()][victim] < -int(QS_CHIST_PRUNE))
+        continue;
     }
     if (QS_EVASION_PRUNE && in_check && legal > 0 && !is_mate_score(best_score) && !move.is_capture() &&
         !move.is_promotion() && !pos.see_ge(move, 0))

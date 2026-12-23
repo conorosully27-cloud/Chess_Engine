@@ -197,13 +197,17 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 20): table ProbCut** (`TT_PROBCUT_MARGIN`, now 0; swarm-pruning `108de63`): stopped by the owner near H0 vs 8.12 at 400 games, -15.7 +/- 10.6, LLR -2.83 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
+
 **Current best: ChessMcEngineFace 8.12** (Dec 20) = 8.11 plus best-move churn
 time management (`TM_CHURN_PCT` 15, `TM_CHURN_DECAY` 50 in `src/search.cpp`,
 from swarm-tm-corr ed48fc5): a decaying count of best-move changes across
 depths (each depth keeps 50%, a change adds 100) grows the soft time limit by
 15% of the count. Clock-only, so bench is unchanged at **882458**. Vs 8.11 at
 40+0.4 (cloud): released under the LOS rule at 2,620 games, +220 -190 =2210,
-**+4.0 +/- 4.5**, LOS 95.8%, LLR 1.38; the SPRT continues. Earlier vs 8.10:
+**+4.0 +/- 4.5**, LOS 95.8%, LLR 1.38. Final: H0 at 4,498 games,
++338 -330 =3830, +0.6 +/- 3.5, LOS 63.7%, LLR -3.03, so churn is roughly
+neutral; the owner chose to keep it on (Dec 21). Earlier vs 8.10:
 3,018 games, +3.8 +/- 4.1, LOS 96.4%. New experiments go on top of 8.12.
 
 **Previous: ChessMcEngineFace 8.11** (Dec 19) = 8.10 plus triple
@@ -305,6 +309,9 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`); also +3.9 +/- 5.1 vs 8.3.1 at 2,500 games (LLR 1.03) on `claude/swarm-pruning`, stopped for the new baselines |
 | Capture futility | `CAP_FUT_DEPTH` 5 (`claude/swarm-pruning`) | 1062546 | Paused vs 8.4 at 840 games (+4.1 +/- 8.9, LLR 0.40); then **released in 8.5** with low-ply history |
 | Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 890946 (on 8.9) | **Accepted: 8.10** (on 8.9: +3.6 +/- 5.4 at 40+0.4, +5.8 +/- 5.9 at 8+0.08). On 8.4 it had paused at +1.4 +/- 5.4 after 2,004 games |
+| All-node memory reductions (`claude/swarm-lmr`) | `TT_ALL_LMR` 1 | 771450 (on 8.10) | **Rejected**: H0 vs 8.10 at 1,298 games, -3.8 +/- 6.3 (`FAILED_EXPERIMENTS.md`) |
+| Hanging late quiet reductions (`claude/swarm-lmr`) | `SEE_LMR` 1 | 883428 (on 8.11) | **Rejected**: H0 vs 8.11 at 906 games, -6.5 +/- 7.7 (`FAILED_EXPERIMENTS.md`) |
+| Capped surprise reductions (`claude/swarm-lmr`) | `LMR_SURPRISE_DEPTH` 10 | 867311 (on 8.13) | **Accepted: 8.14** (vs 8.13: H1 at 40+0.4, +10.6 +/- 7.3, 884 games; +8.7 +/- 7.9 at 8+0.08, 1,358 games) |
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |

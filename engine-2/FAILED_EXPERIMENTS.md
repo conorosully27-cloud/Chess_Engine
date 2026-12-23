@@ -30,6 +30,47 @@ table store and history updates) in positions where the shallow result was
 wrong, and the bench grew 11%, so the lost information cost more search
 elsewhere. Off (`TT_PROBCUT_MARGIN` 0, bench 882458 = 8.12).
 
+## Capture-history pruning in quiescence, on 8.12 (Dec 2026)
+
+**Change** (`QS_CHIST_PRUNE` 6000, commit `d80792c`): out of check in
+quiescence, once one capture has been searched, later captures whose
+capture history is below -6000 are skipped (after the SEE filter). Bench
+877149 with it on; 882458 (= 8.12) with it off.
+
+**Result:** SPRT [0, 5] against 8.12 at 40+0.4, 4 at a time, **H0** at
+2,684 games: +202 -209 =2273, **Elo -0.9 +/- 4.7**, LOS 35.3%, LLR -2.95.
+Pentanomial [2, 168, 1008, 163, 1] (`~/matches/qschist-812.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. The SEE filter
+already drops most bad captures in quiescence, so skipping the remaining
+low-history ones saved little search (bench only -0.6%) and the odd
+skipped tactic cost about as much as it saved. Switched off
+(`QS_CHIST_PRUNE` 0), bench back to 882458.
+
+## 2-entry and 3-entry TT buckets with generation aging, on 8.12 (Dec 2026)
+
+**Change:**
+- **2-entry 24-byte buckets** (`phase2-tt2-buckets`, commit `d5f30f1`): packed two 12-byte `TTEntry` slots (full 32-bit key tag, 6-bit generation + 2-bit `Bound` in `genbound`) into each 24-byte `TTBucket`, replacing empty slots or the lower `depth - 8 * age`. Bench 882458 -> 916708.
+- **3-entry 32-byte buckets** (`claude/zealous-hopper-pz6olf`, commit `75c0501`): packed three 10-byte `TTEntry` slots (16-bit key tag, 2-byte padding) into each 32-byte `TTBucket`. Bench 882458 -> 917275.
+
+**Result:**
+- **2-entry** vs 8.12 at 40+0.4 (64 MB, laptop 8 cores, SPRT [0, 5]): **H0 accepted** at 1,174 games, +106 -134 =934, **-8.3 +/- 8.3 Elo**, LOS 2.6%, LLR -2.96, pentanomial [5, 101, 400, 79, 2].
+- **3-entry** vs 8.12 at 40+0.4 (Claude session): also failed.
+
+**Prior:** 7/10.
+
+**Commentary:** single-slot Lemire fast-range indexing already achieves high slot utilization at 64 MB, and 2-slot/3-slot buckets add probing/replacement overhead (plus 24-byte cache-line straddling or 16-bit tag collisions) while enlarging the tree (+3.9% bench nodes) without a net Elo gain.
+
+## Capture-history-modulated SEE threshold in `GOOD_CAPTURES`, on 8.12 (Dec 2026)
+
+**Change** (`phase2-capt-hist-see`, commit `57798c5`; `CAPT_SEE_DIV` 128, `CAPT_SEE_OFFSET` 20): in `MovePicker::GOOD_CAPTURES`, replaced the fixed `0` SEE threshold with `see_thresh = -CAPT_SEE_OFFSET - capt_history / CAPT_SEE_DIV` so strongly negative capture history demotes equal trades (`SEE == 0`) to `BAD_CAPTURES` and strongly positive capture history promotes sacrifices ahead of quiet moves. Bench 882458 -> 923599.
+
+**Result:** SPRT [0, 5] vs 8.12 at 40+0.4 (64 MB, laptop 8 cores): **stopped by the owner** at 336 games, +27 -46 =263, **-19.7 +/- 16.6 Elo**, LOS 1.0%, LLR -1.47, pentanomial [3, 34, 111, 19, 1].
+
+**Prior:** 6/10.
+
+**Commentary:** `MovePicker::score_tactical` already orders captures using capture history (`capt_history / CAPT_HIST_DIV`), so promoting `SEE < 0` sacrifices ahead of killers and good quiets (or demoting `SEE == 0` trades behind all quiets) hurts move ordering and bloats the tree (+4.7% bench nodes).
+
 ## Clock by score change since our last move, on 8.4 (Dec 2026)
 
 **Change** (`TM_MOVE_DROP_PER_CP` 1, commit `d4f2e03`, merged onto 8.4 at
@@ -93,6 +134,51 @@ LLR -2.99.
 repetitions exactly once they happen, and at 40+0.4 the earlier draw bound
 seems to cut lines where the side to move should play on; no node savings
 large enough to pay for it.
+
+## Hanging late quiet reductions, on 8.11 (Dec 2026)
+
+**Change** (`SEE_LMR` 1, commit `ef8c576` on `claude/swarm-lmr`): a late
+quiet move whose static exchange is below zero (checked before the move
+is made: the moved piece can be won) gets one more ply of reduction.
+Bench on 8.11: 882458 -> 883428 (most such moves are already removed by
+SEE pruning near the leaves, so it fires rarely).
+
+**Result:** SPRT [0, 5] against 8.11 at 40+0.4, 4 at a time: **H0
+accepted** at 906 games, +60 -77 =769, **Elo -6.5 +/- 7.7**, LOS 4.8%,
+LLR -2.97. Pentanomial [3, 52, 357, 41, 0] (`~/matches/seelmr-811.log`).
+
+**Prior:** 4/10.
+
+**Commentary:** a loss. The quiets that hang a piece yet survive SEE
+pruning are mostly deep-node sacrifices and moves into defended squares
+that work tactically (discovered attacks, deflections, pins the exchange
+test can't see); those are exactly the late moves that sometimes refute
+the line, and reducing them further hides them. History already demotes
+the ones that keep failing.
+
+## All-node memory reductions, on 8.10 (Dec 2026)
+
+**Change** (`TT_ALL_LMR` 1, `TT_ALL_LMR_DEPTH` 3, commit `45a5ee9` on
+`claude/swarm-lmr`, merged onto 8.10 in `bbfb002`): at a non-PV node whose
+table entry is an upper bound at or below alpha, from a search at most 3
+plies shallower (too shallow to cut off), every move failed low last
+time, so late quiet moves get one more ply of reduction. Bench on 8.10:
+890946 -> 771450 (-13% nodes).
+
+**Result:** SPRT [0, 5] against 8.10 at 40+0.4, 4 at a time: **H0
+accepted** at 1,298 games, +83 -97 =1118, **Elo -3.8 +/- 6.3**, LOS
+12.3%, LLR -2.94. Pentanomial [1, 76, 509, 62, 1]
+(`~/matches/ttall-810.log`; resumed once from `config.json` after a
+container restart at game 660).
+
+**Prior:** 5/10.
+
+**Commentary:** a small loss. The entry's bound says the node failed low
+at a shallower depth, which the existing cut-node reduction and the
+history term already capture for most of these moves; a whole extra ply
+on top over-reduces the few late quiets that do refute the deeper
+search. A fractional (half-ply) version or one limited to cut nodes
+might break even, but the 13% node saving did not turn into strength.
 
 ## Deeper RFP (depth 7) + centi-ply LMR100 with fractional history, on 8.8 (Dec 2026)
 
@@ -189,6 +275,56 @@ version (only bounds at least as deep as the null search) would be a
 different twist, but the evidence across two baselines is weak. Off
 (`NULL_TT_GUARD` 0).
 
+## Re-search continuation history, on 8.4 (Dec 2026)
+
+**Change** (`POST_LMR_PCT` 100, commit `58b7bdd`, merged onto 8.4 in
+`79112db`; as Stockfish): a reduced late quiet move that is searched
+again at full depth trains its continuation history entries (one, two
+and, when on, four plies back) on that second search: the usual cutoff
+bonus for its depth when it beats alpha again, the same against it when
+it doesn't. Bench on 8.4: 1096068 -> 1106787.
+
+**Result:** SPRT [0, 5] against 8.4 at 40+0.4, 4 at a time, killed by
+the owner at 460 games: +29 -44 =387, **Elo -11.3 +/- 11.3**, LOS 2.5%,
+LLR -2.03. Pentanomial [0, 37, 171, 22, 0]
+(`~/matches/postlmr-84.log`). Earlier legs, each stopped when a new
+baseline was released: 518 games against 8.3.1, +46 -47 =425, -0.7 +/-
+11.8 (`~/matches/postlmr-831.log`); 98 games against 8.3.2 (withdrawn),
++11 -5 =82 (`~/matches/postlmr-832.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** a loss on 8.4. Most re-searched moves fail low again,
+so the change is mostly an extra malus on late quiets that already got
+one at the next cutoff, which counts their failures twice. With 8.4's
+threat history now steering the same moves' ordering and reductions,
+the extra noise in the continuation tables seems to hurt more than on
+8.3.1, where it was flat. Off (`POST_LMR_PCT` 0, bench 1096068 = 8.4).
+
+## Fractional quiet late move reductions, on 8.3.1 (Dec 2026)
+
+**Change** (`LMR_FRAC` 1, commit `146d1c2`): a late quiet move's
+reduction adds the table's value in hundredths of a ply and a continuous
+history term (history x 100 / `LMR_HISTORY`, still at most two plies
+either way) before rounding down once, instead of rounding the table
+value and the history term to whole plies separately. Bench 1003661 ->
+1036836 (3% more nodes).
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, stopped
+at 2,540 games under the +1-after-2,500 rule: +215 -209 =2116, **Elo
++0.8 +/- 5.1**, LOS 62.3%, LLR -1.23. Pentanomial [9, 148, 945, 164, 4]
+(`~/matches/lmrfrac-831.log`). It sat between -0.7 and +1.5 from 560
+games on.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. Moves with good history get slightly less
+reduction and bad ones slightly more, but the old rounding toward zero
+was already absorbed by the tuned `LMR_BASE`, `LMR_DIV` and
+`LMR_HISTORY`; a finer step without retuning those mostly moves the
+same moves by fractions that rarely cross a whole ply. A fair retry
+would be inside an SPSA of the three values. Off (`LMR_FRAC` 0, bench
+1003661 = 8.3.1).
 ## Hash move in quiescence, on 8.3.1 (Dec 2026)
 
 **Change** (`QS_TT_MOVE` 1, commit `4dbd393`): quiescence put the
