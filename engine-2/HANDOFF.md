@@ -6,6 +6,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 `../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
 history behind the search and evaluation.
 
+## Failed: separate quadratic quiet-history bonus/malus (Dec 23, swarm-ordering)
+
+`HIST_CURVE` (commit 300d61b) vs 8.13: 8+0.08 stopped unresolved at 2,260 games (+2.3 +/- 6.4, LLR -0.09); 40+0.4 **H0** at 1,354 games, +93 -110 =1151, -4.4 +/- 6.7 Elo, LLR -3.01. Switched off (0); bench 867311 on 8.14. Details in FAILED_EXPERIMENTS.md.
+
 ## Failed: lesser-attacker quiet ordering (Dec 19, swarm-ordering)
 
 `ESCAPE_ORDER` (commit adf1d6a, 4000) vs 8.10: H0 at 2,212 games, +155 -163 =1894, -1.3 +/- 4.9 Elo, LLR -2.96. Switched off (0, bench 890946); details in FAILED_EXPERIMENTS.md.

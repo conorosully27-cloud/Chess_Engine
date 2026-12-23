@@ -11,6 +11,35 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Separate quadratic quiet-history bonus and malus, on 8.13 (Dec 2026)
+
+**Change** (`HIST_CURVE` 1, commit `300d61b`): the quiet history updates
+(main, continuation, pawn, low-ply) at a beta cutoff stop using the shared
+linear bonus and get their own curves, quadratic in depth: bonus
+`16 d^2 + 240 d - 40` capped at 2461, and for the quiets searched before
+the cutoff move a separate, slightly larger malus `18 d^2 + 264 d - 40`
+capped at 2700. Smaller than the linear bonus at depth 1-4 and steeper
+after. Capture history kept the linear bonus. Bench 934684 with it on;
+916278 (= 8.13) with it off. Written from scratch (not the SPSA-tuned
+curve on `phase2-hist-bonus-curve`).
+
+**Result:** SPRT [0, 5] against 8.13, 4 at a time.
+- 8+0.08: stopped unresolved at 2,260 games on the owner's word to move
+  to 40+0.4: +273 -258 =1729, Elo +2.3 +/- 6.4, LOS 76.0%, LLR -0.09.
+  Pentanomial [9, 183, 730, 200, 8] (`~/matches/histcurve-813-stc.log`).
+- 40+0.4: **H0** at 1,354 games: +93 -110 =1151, **Elo -4.4 +/- 6.7**,
+  LOS 9.9%, LLR -3.01. Pentanomial [4, 84, 514, 75, 0]
+  (`~/matches/histcurve-813-ltc.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** flat at the short time
+control and slightly worse at the long one. The deeper cutoffs dominate
+at 40+0.4, and there the steeper curve with a heavier malus pushes
+history values to the cap faster, so ordering reacts to the most recent
+deep cutoffs and forgets more. Together with 8.9's lighter malus (75%,
+lost) this suggests the shared linear bonus/malus is close to right as
+it is. Switched off (`HIST_CURVE` 0); after merging 8.14, bench 867311
+(= 8.14).
+
 ## Capture-history pruning in quiescence, on 8.12 (Dec 2026)
 
 **Change** (`QS_CHIST_PRUNE` 6000, commit `d80792c`): out of check in

@@ -162,7 +162,7 @@ TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
 // the linear bonus at depth 1-4 and steeper after; the malus runs about 10%
 // above the bonus (8.9's 75% malus lost). Captures keep the linear bonus.
 // 0 = off (8.13).
-TUNE_PARAM(HIST_CURVE, 1, 0, 1);
+TUNE_PARAM(HIST_CURVE, 0, 0, 1);
 TUNE_PARAM(HIST_BONUS_QUAD, 16, 0, 100);
 TUNE_PARAM(HIST_BONUS_LIN, 240, 0, 600);
 TUNE_PARAM(HIST_BONUS_OFF, 40, -300, 600);
