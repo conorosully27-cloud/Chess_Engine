@@ -11,6 +11,26 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Trend-shifted aspiration window, on 8.13 (Dec 2026)
+
+**Change** (`ASP_TREND_PCT` 50, commit `bb18611`): the first aspiration
+window at each depth is centred not on the last depth's score but half the
+last change further along (at most the window's half-width), on the idea
+that a rising score keeps rising. Bench 876420 with it on; 916278 (= 8.13)
+with it off.
+
+**Result:** SPRT [0, 5] against 8.13, 4 at a time. At 8+0.08 it was
+stopped by the owner at 2,240 games: +247 -259 =1734, Elo -1.9 +/- 6.5,
+LLR -2.00. At 40+0.4, **H0** at 1,872 games: +131 -142 =1599, **Elo -2.0
++/- 5.4**, LOS 23.0%, LLR -2.95. Pentanomial [1, 111, 724, 98, 2]
+(`~/matches/asptrend-stc.log`, `~/matches/asptrend-ltc.log`).
+
+**Promise beforehand:** 4/10. **Why it failed:** neutral to slightly
+negative. The 16-centipawn window is already narrow, and the score's
+change between depths is mostly odd-even noise rather than a trend, so
+shifting the centre caused about as many extra re-searches as it saved.
+Switched off (`ASP_TREND_PCT` 0) in `b63f753`.
+
 ## Capture-history pruning in quiescence, on 8.12 (Dec 2026)
 
 **Change** (`QS_CHIST_PRUNE` 6000, commit `d80792c`): out of check in
