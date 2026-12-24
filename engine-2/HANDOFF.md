@@ -1654,6 +1654,10 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
   choice is gone) and its analysis shows 1 to 5 lines, 3 by default. After
   each engine release run `scripts/build_wasm.sh`; a test in `engine-1`
   fails until then.
+  APK: `npm run sync`, then `./gradlew --max-workers=1 :app:assembleDebug`
+  (plain `assembleDebug` also packages Capacitor's own library, more
+  downloads for Maven Central to answer 429), 11.1 MB, signed with
+  `keys/debug.keystore` (SHA-256 `45c53a1f...a36bb`).
 - Before: **Phone app: ChessMcEngineFace 8.3** (Dec 6; WebAssembly rebuilt from
   8.3, Android `versionCode` 11 / `versionName` "8.3"). `node
   scripts/wasm_bench.mjs`: 990463, the native bench. APK built in the cloud
