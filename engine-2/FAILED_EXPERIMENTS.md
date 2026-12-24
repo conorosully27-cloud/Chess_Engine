@@ -53,6 +53,7 @@ negative. The 16-centipawn window is already narrow, and the score's
 change between depths is mostly odd-even noise rather than a trend, so
 shifting the centre caused about as many extra re-searches as it saved.
 Switched off (`ASP_TREND_PCT` 0) in `b63f753`.
+
 ## Pairwise net v23 (pairwise -> 16 -> 32 -> 1), on 8.13 (Dec 2026)
 
 **Change:** network only. bullet `train --arch pairwise`: 1536 units

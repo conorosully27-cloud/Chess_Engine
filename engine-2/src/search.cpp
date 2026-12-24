@@ -408,6 +408,11 @@ TUNE_PARAM(QS_EVASION_PRUNE, 0, 0, 1);
 // searched, later captures whose capture history is below -QS_CHIST_PRUNE
 // are skipped (they keep failing in similar positions). 0 = off (8.12).
 TUNE_PARAM(QS_CHIST_PRUNE, 0, 0, 20000);
+// QS_FUT_MARGIN (new): out of check in quiescence, when the stand pat is
+// at least this far below alpha, captures that don't win material (SEE
+// below 1) are skipped: an even trade leaves the side still short of alpha.
+// 0 = off.
+TUNE_PARAM(QS_FUT_MARGIN, 120, 0, 600);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -1340,6 +1345,8 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       // Bad captures: skip any that lose material once the recaptures on
       // the square are played out.
       if (!pos.see_ge(move, 0)) continue;
+      // Even trades when well short of alpha: they can't close the gap.
+      if (QS_FUT_MARGIN && best_score + int(QS_FUT_MARGIN) <= alpha && !pos.see_ge(move, 1)) continue;
       // Captures that keep failing here: once one capture has been tried,
       // skip those the capture history rates very poorly.
       if (QS_CHIST_PRUNE && legal > 0 &&
