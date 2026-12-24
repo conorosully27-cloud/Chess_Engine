@@ -451,6 +451,11 @@ TUNE_PARAM(NULL_THREAT_MARGIN, 0, 0, 2000);
 // other move, searched shallower, stayed below the table's score less a
 // margin), the other moves are reduced this many plies more. 0 = off.
 TUNE_PARAM(SING_LMR, 0, 0, 3);
+// ASP_VOL_PCT (new): the first aspiration window's half-width grows by this
+// percentage of how far the score moved between the last two depths: a
+// jumpy score gets a wider window and fewer re-searches, a steady one keeps
+// the tight window. 0 = off.
+TUNE_PARAM(ASP_VOL_PCT, 0, 0, 200);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -623,7 +628,7 @@ int SearchWorker::search_root(int depth, int previous, int before_previous) {
   if (depth < 5 || is_mate_score(previous)) return negamax(depth, -INF, INF, 0, false, false);
   // Aspiration window: expect a score near the last one, widen if wrong.
   int score;
-  int delta = ASP_DELTA;
+  int delta = ASP_DELTA + std::abs(previous - before_previous) * int(ASP_VOL_PCT) / 100;
   const int centre = previous + std::clamp((previous - before_previous) * int(ASP_TREND_PCT) / 100, -delta, delta);
   int alpha = centre - delta, beta = centre + delta;
   int fail_highs = 0;

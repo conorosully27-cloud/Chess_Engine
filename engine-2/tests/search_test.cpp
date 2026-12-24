@@ -151,6 +151,7 @@ void test_search_finds_mates_and_tactics() {
 // move a normal search finds.
 void test_multipv() {
   const auto run = [](const char* fen, int multipv, int depth, std::vector<std::string>& last) {
+    clear_eval_cache();  // the global cache (lazy evaluation) would carry over between runs
     TranspositionTable tt(16);
     SearchWorker worker(tt);
     Position pos(fen);
