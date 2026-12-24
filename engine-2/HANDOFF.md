@@ -197,7 +197,23 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.12** (Dec 20) = 8.11 plus best-move churn
+**Current best: ChessMcEngineFace 8.15** (Dec 24) = 8.14 plus a new net,
+`nets/engine-8.15.nnue` (v24: 8.6's v22 fine-tuned, 140 superbatches,
+LR 1e-5 to 1e-7, result weight 0.3 to 0.6), and a `Threads` option (Lazy
+SMP; default 1, so single-thread play is unchanged). Bench **907235**.
+Vs 8.14 at 40+0.4, SPRT [0, 5]: **H1 at 2,402 games, +6.1 +/- 4.8**,
+LOS 99.4%. Level at 8+0.08 (vs 8.13: -1.0 +/- 5.6, 2,700 games).
+2 threads vs 1: +44.8 +/- 10.9 at 8+0.08. New experiments go on top of 8.15.
+
+**Previous: ChessMcEngineFace 8.14** (Dec 22) = 8.13 plus capped surprise
+reductions (`LMR_SURPRISE_DEPTH` 10). Bench **867311**. Vs 8.13: H1 at
+40+0.4, +10.6 +/- 7.3, 884 games.
+
+**Previous: ChessMcEngineFace 8.13** (Dec 21) = 8.12 plus history-modulated
+quiet SEE pruning (`SEE_QUIET_HIST_DIV` 128). Bench **916278**. Vs 8.12 at
+40+0.4: +3.8 +/- 4.3, 3,840 games, LOS 95.8%.
+
+**Previous: ChessMcEngineFace 8.12** (Dec 20) = 8.11 plus best-move churn
 time management (`TM_CHURN_PCT` 15, `TM_CHURN_DECAY` 50 in `src/search.cpp`,
 from swarm-tm-corr ed48fc5): a decaying count of best-move changes across
 depths (each depth keeps 50%, a change adds 100) grows the soft time limit by
@@ -310,6 +326,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | All-node memory reductions (`claude/swarm-lmr`) | `TT_ALL_LMR` 1 | 771450 (on 8.10) | **Rejected**: H0 vs 8.10 at 1,298 games, -3.8 +/- 6.3 (`FAILED_EXPERIMENTS.md`) |
 | Hanging late quiet reductions (`claude/swarm-lmr`) | `SEE_LMR` 1 | 883428 (on 8.11) | **Rejected**: H0 vs 8.11 at 906 games, -6.5 +/- 7.7 (`FAILED_EXPERIMENTS.md`) |
 | Capped surprise reductions (`claude/swarm-lmr`) | `LMR_SURPRISE_DEPTH` 10 | 867311 (on 8.13) | **Accepted: 8.14** (vs 8.13: H1 at 40+0.4, +10.6 +/- 7.3, 884 games; +8.7 +/- 7.9 at 8+0.08, 1,358 games) |
+| Fine-tuned net v24 (`claude/sweet-ptolemy-sp040f`) | `nets/engine-8.15.nnue` | 907235 (on 8.14) | **Accepted: 8.15** (vs 8.14: H1 at 40+0.4, +6.1 +/- 4.8, 2,402 games; level at 8+0.08 vs 8.13) |
 | Seventh-rank pawn push extension (`claude/swarm-lmr`) | `PUSH7_EXT_DEPTH` 6 | 889486 (on 8.14) | **Rejected**: H0 vs 8.14 at 8+0.08 after 2,542 games, -2.7 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
