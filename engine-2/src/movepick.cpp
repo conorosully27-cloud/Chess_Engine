@@ -29,8 +29,8 @@ TUNE_PARAM(CHECK_ORDER, 0, 0, 32000);
 // CONT1_ORDER_PCT percent instead of 100: it is the most specific of the
 // histories, a quiet's record as a reply to exactly this move. Ordering only;
 // history pruning and reductions keep their own sums. 100 = off (8.15).
-// 200 lost (-10.6 at 8+0.08); now testing 50 (FAILED_EXPERIMENTS.md).
-TUNE_PARAM(CONT1_ORDER_PCT, 50, 0, 400);
+// 200 lost (-10.6) and 50 lost (-3.6), both at 8+0.08 (FAILED_EXPERIMENTS.md).
+TUNE_PARAM(CONT1_ORDER_PCT, 100, 0, 400);
 
 namespace {
 

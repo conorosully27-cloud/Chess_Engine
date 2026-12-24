@@ -170,6 +170,13 @@ TUNE_PARAM(HIST_MALUS_QUAD, 18, 0, 100);
 TUNE_PARAM(HIST_MALUS_LIN, 264, 0, 600);
 TUNE_PARAM(HIST_MALUS_OFF, 40, -300, 600);
 TUNE_PARAM(HIST_MALUS_MAX, 2700, 300, 4000);
+// PV-node history (swarm-ordering, on 8.15): the quiet histories learn only
+// at beta cutoffs, so a PV node whose best move raised alpha without cutting
+// off teaches them nothing. With EXACT_HIST_PCT > 0, at such a node (exact
+// bound) whose best move is quiet, that move gets EXACT_HIST_PCT percent of
+// the cutoff bonus in the main, continuation and low-ply histories, and the
+// other quiets searched there the same malus. Killers unchanged. 0 = off (8.15).
+TUNE_PARAM(EXACT_HIST_PCT, 0, 0, 200);
 // Big-cutoff bonus: when the cutoff beats beta by more than
 // HIST_BIG_CUT_CP, the history bonus is the one for a ply deeper (as
 // Stockfish). 0 = off.
@@ -958,6 +965,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   std::int16_t* captures_searched[MoveList::MAX_MOVES];  // capture history entries of captures tried
   int captures_count = 0;
   int quiets_count = 0;
+  int best_quiet_slot = -1;  // EXACT_HIST_PCT: the best move's slot in quiets_searched, if quiet
 
   const Move killer1 = killers_[ply][0], killer2 = killers_[ply][1];
   std::int16_t* const cont1 = cont_row(ply, 1);
@@ -1149,6 +1157,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (score > best_score) {
       best_score = score;
       best_move = move;
+      best_quiet_slot = quiet ? quiets_count : -1;
       if (score > alpha) {
         alpha = score;
         update_pv(ply, move);
@@ -1225,6 +1234,22 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (legal == 0) return excluding ? alpha : in_check ? -MATE + ply : 0;
 
   const Bound bound = best_score >= beta ? BOUND_LOWER : best_score > alpha_at_start ? BOUND_EXACT : BOUND_UPPER;
+  if (EXACT_HIST_PCT && bound == BOUND_EXACT && !excluding && best_quiet_slot >= 0 && best_quiet_slot < quiets_count) {
+    const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * EXACT_HIST_PCT / 100;
+    if (amount > 0) {
+      const auto add = [](std::int16_t& v, int a, int limit) { v = std::int16_t(v + a - v * std::abs(a) / limit); };
+      for (int q = 0; q < quiets_count; q++) {
+        const int a = q == best_quiet_slot ? amount : -amount;
+        const int packed = quiets_searched[q];
+        const int qbf = packed & 8191;
+        add(history_[packed >> 13][qbf >> 6][qbf & 63], a, HIST_GRAVITY);
+        const int qidx = quiets_index[q];
+        for (std::int16_t* row : {cont1, cont2, cont4, low_ply_row})
+          if (row) add(row[qidx], a, CONT_HIST_GRAVITY);
+        if (pawn_row) add(pawn_row[qidx], a, PAWN_HIST_GRAVITY);
+      }
+    }
+  }
   if (PRIOR_BONUS_PCT && bound == BOUND_UPPER && !excluding && ply >= 1 && ply_move_[ply - 1] >= 0) {
     const Move prev = pos.last_move();
     if (prev && !prev.is_capture() && !prev.is_promotion()) {

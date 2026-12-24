@@ -11,7 +11,7 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
-## Reply history counted double in quiet ordering, on 8.15 (Dec 2026)
+## Reply history weighted 200% and 50% in quiet ordering, on 8.15 (Dec 2026)
 
 **Change** (`CONT1_ORDER_PCT` 200, commit `929dca3`): in quiet move
 ordering, the continuation history keyed by the opponent's last move
@@ -30,6 +30,13 @@ updates each), and doubling it lets a handful of recent cutoffs outrank
 the main history's long record. The clear loss says the weight matters,
 so the opposite direction (50%) was tested next. Code kept with
 `CONT1_ORDER_PCT`; 100 = off.
+
+**Follow-up at 50%** (commit `7eb9a41`, bench 911094): SPRT [0, 5]
+against 8.15 at 8+0.08, **H0** at 2,302 games: +253 -277 =1772, **Elo
+-3.6 +/- 6.3**, LOS 13.0%, LLR -2.96. Pentanomial [13, 193, 757, 181, 7]
+(`~/matches/cont1half-815-stc.log`). Both directions lose, so 100% (the
+plain sum) is about right. Switched off (`CONT1_ORDER_PCT` 100), bench
+907235.
 
 ## Quiet-check ordering, on 8.14 (Dec 2026)
 
