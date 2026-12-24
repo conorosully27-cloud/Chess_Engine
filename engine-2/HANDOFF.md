@@ -328,6 +328,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Capped surprise reductions (`claude/swarm-lmr`) | `LMR_SURPRISE_DEPTH` 10 | 867311 (on 8.13) | **Accepted: 8.14** (vs 8.13: H1 at 40+0.4, +10.6 +/- 7.3, 884 games; +8.7 +/- 7.9 at 8+0.08, 1,358 games) |
 | Fine-tuned net v24 (`claude/sweet-ptolemy-sp040f`) | `nets/engine-8.15.nnue` | 907235 (on 8.14) | **Accepted: 8.15** (vs 8.14: H1 at 40+0.4, +6.1 +/- 4.8, 2,402 games; level at 8+0.08 vs 8.13) |
 | Seventh-rank pawn push extension (`claude/swarm-lmr`) | `PUSH7_EXT_DEPTH` 6 | 889486 (on 8.14) | **Rejected**: H0 vs 8.14 at 8+0.08 after 2,542 games, -2.7 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
+| Combined: pruning SPSA values + optimism (+ v24 net) (`claude/swarm-lmr`) | SPSA values + `OPT_MAX` 40 | 922315 | **Rejected** (killed by owner): flat at 8+0.08, -0.4 vs 8.14 (2,640 games), +1.5 vs 8.15 (2,060 games) (`FAILED_EXPERIMENTS.md`) |
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |

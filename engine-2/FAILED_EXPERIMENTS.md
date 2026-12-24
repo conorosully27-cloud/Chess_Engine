@@ -40,6 +40,29 @@ the -20 is the evaluation itself. As with the 256-unit `--layers` test,
 lower loss did not become better play. Untried: a longer run (300+
 superbatches) or a second warm start from v23; pairwise straight to the
 output without the extra layers; a sparsity penalty on the first layer.
+## Combined candidate: pruning SPSA values + optimism (+ v24 net), on 8.14 and 8.15 (Dec 2026)
+
+**Change** (owner's idea; commit `202d6de` on `claude/swarm-lmr`):
+the pruning swarm's 30+0.3 SPSA values (20 search margins, from `6c73bf3`
+on `claude/swarm-pruning`) together with optimism (`OPT_MAX` 40) and, first,
+the v24 net. Bench 922315.
+
+**Result:** SPRT [0, 5] at 8+0.08, 4 at a time:
+- against 8.14 (with v24 built in): stopped at 2,640 games, +297 -300 =2043,
+  **Elo -0.4 +/- 5.8**, LLR -1.63, Ptnml [14, 210, 867, 223, 6]
+  (`~/matches/combo-814-stc.log`). Stopped when v24 was released as 8.15.
+- against 8.15 (SPSA values + optimism only): killed by the owner at 2,060
+  games, +214 -205 =1641, **Elo +1.5 +/- 6.3**, LOS 68%, LLR -0.47,
+  Ptnml [7, 151, 704, 162, 6] (`~/matches/combo-815-stc.log`).
+
+**Promise beforehand:** 6/10. **Why it failed:** the parts did not add up.
+Optimism alone was +4.2 at 8+0.08 and v24 alone +6.1 at 40+0.4, but the
+combination was flat. The SPSA values were tuned on 8.12 with the old net
+and no optimism; optimism shifts static evals by up to 40 cp, which moves
+exactly the pruning margins (RFP, futility, SEE) the tune had set, so the
+tuned margins likely no longer fit. SPSA values reverted on the branch;
+optimism alone goes back to its own 40+0.4 test.
+
 ## Seventh-rank pawn push extension, on 8.14 (Dec 2026)
 
 **Change** (`PUSH7_EXT_DEPTH` 6, commit `300bda7`): a non-promoting pawn
