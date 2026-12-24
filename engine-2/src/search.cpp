@@ -446,6 +446,10 @@ TUNE_PARAM(IIR_CUT_DEPTH, 0, 0, 20);
 // threat, up to mate), every move here is reduced a ply less: the defence
 // is often a quiet move late in the ordering. 0 = off.
 TUNE_PARAM(NULL_THREAT_MARGIN, 0, 0, 2000);
+// SING_LMR (new): once the singular test has extended the hash move (every
+// other move, searched shallower, stayed below the table's score less a
+// margin), the other moves are reduced this many plies more. 0 = off.
+TUNE_PARAM(SING_LMR, 0, 0, 3);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -859,6 +863,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   Bitboard node_attacks = 0;  // the opponent's attacks, when threat correction already computed them
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
   bool big_threat = false;  // passing here loses a lot
+  bool tt_singular = false;  // the singular test found every other move well short
   if (!in_check) {
     // The table keeps the static evaluation: reuse it rather than evaluate again.
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
@@ -1041,6 +1046,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (stopped_) return 0;
       if (score < singular_beta) {
         extension = 1;
+        tt_singular = true;
         if (!pv_node && score < singular_beta - DOUBLE_EXT_MARGIN && double_exts_[ply] < DOUBLE_EXT_MAX) extension = 2;
         if (extension == 2 && TRIPLE_EXT_MARGIN && !move.is_capture() && !move.is_promotion() &&
             score < singular_beta - TRIPLE_EXT_MARGIN)
@@ -1082,6 +1088,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
         if (big_threat) reduction--;  // a defence must be found
+        if (tt_singular) reduction += SING_LMR;  // the singular test already found this move poor
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
@@ -1110,6 +1117,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         reduction -= std::clamp(*capt_entry / CAPT_LMR_HISTORY, -2, 2);
         if (move.from() == threat_sq) reduction -= THREAT_LMR;
         if (big_threat) reduction--;
+        if (tt_singular) reduction += SING_LMR;
         reduction = std::clamp(reduction, 0, depth - 2);
       }
       if (lmr_surprised && reduction > 0) reduction--;  // the ordering here already missed one
