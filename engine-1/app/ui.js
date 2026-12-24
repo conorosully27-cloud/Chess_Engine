@@ -28,7 +28,9 @@ const STYLE_KEY = 'chess-engine/style';
 const DRAG_THRESHOLD = 4; // CSS px a press must travel before it counts as a drag
 const ANALYSIS_LIMITS = { timeMs: 30000, depth: 40 }; // then it stops, to save battery
 const ENGINE_MIN_DELAY = 500; // ms, so instant (book) replies don't feel abrupt
-const PV_PLIES = 10; // moves of the engine's line to show
+const PV_PLIES = 12; // moves of the engine's best line to show; the others get what fits
+const MAX_LINES = 5; // best moves the analysis can show
+const DEFAULT_LINES = 3;
 const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
 const PIECE_NAMES = { [QUEEN]: 'Queen', [ROOK]: 'Rook', [BISHOP]: 'Bishop', [KNIGHT]: 'Knight' };
 
@@ -51,7 +53,6 @@ const homeEl = $('home');
 const gameEl = $('game');
 const homeButton = $('home-button');
 const continueButton = $('continue-game');
-const bestMoveEl = $('best-move');
 const styleButton = $('style-button');
 const styleSheetEl = $('style-sheet');
 const pieceOptionsEl = $('piece-options');
@@ -60,9 +61,11 @@ const arrowsEl = $('arrows');
 const analysisToggle = $('analysis-toggle');
 const analysisBodyEl = $('analysis-body');
 const analysisMetaEl = $('analysis-meta');
-const evalScoreEl = $('eval-score');
 const evalFillEl = $('eval-fill');
-const evalLineEl = $('eval-line');
+const linesEl = $('lines');
+const linesValueEl = $('lines-value');
+const fewerLinesButton = $('lines-fewer');
+const moreLinesButton = $('lines-more');
 const resignButton = $('resign');
 const pgnSheetEl = $('pgn-sheet');
 const pgnTextEl = $('pgn-text');
@@ -138,13 +141,9 @@ function loadSaved() {
 }
 
 const DEFAULT_SAVE = {
-  moves: [], analysisMoves: [], analysisFen: undefined, flipped: false, opponent: 'engine', human: 'w', thinkMs: 5000, engine: '2', analysis: false,
+  moves: [], analysisMoves: [], analysisFen: undefined, flipped: false, opponent: 'engine', human: 'w', thinkMs: 5000,
+  analysis: false, analysisLines: DEFAULT_LINES,
 };
-
-// The worker running each engine choice on the home page, and its name.
-const ENGINE_SCRIPTS = { 2: 'engine2-worker.js', '1.6': 'engine-worker.js' };
-const ENGINE_NAMES = { 2: ENGINE2_NAME, '1.6': 'Engine 1.6' };
-const engineScript = (engine) => ENGINE_SCRIPTS[engine] ?? ENGINE_SCRIPTS[2];
 
 class BoardUI {
   constructor() {
@@ -157,14 +156,16 @@ class BoardUI {
     this.resignTimer = 0;
     this.flipped = Boolean(saved.flipped);
     // opponent: 'friend' (both sides on this device) or 'engine'.
-    // engine: '2' (Engine 2, WebAssembly) or '1.6' (Engine 1.6, JavaScript).
-    this.settings = { opponent: saved.opponent, human: saved.human, thinkMs: saved.thinkMs, engine: saved.engine };
+    // human: the side you play against it, 'w' or 'b'; color: what was picked
+    // for that, which can also be 'random'.
+    this.settings = { opponent: saved.opponent, human: saved.human, color: saved.color ?? saved.human, thinkMs: saved.thinkMs };
     this.analysisOn = Boolean(saved.analysis);
-    this.player = new EngineClient(engineScript(saved.engine)); // plays the engine's moves
-    this.analyst = new EngineClient(engineScript(saved.engine)); // runs the analysis panel
+    this.lineCount = Math.min(MAX_LINES, Math.max(1, Math.trunc(saved.analysisLines) || DEFAULT_LINES));
+    this.player = new EngineClient(); // plays the engine's moves
+    this.analyst = new EngineClient(); // runs the analysis panel
     this.thinkingFor = null; // the position (UCI history) the player is thinking about
-    this.analysingFor = null; // the position the analysis is for
-    this.analysis = null; // latest analysis info, or null
+    this.analysingFor = null; // the position and number of lines the analysis is for
+    this.analysis = null; // the latest { lines, done }, best line first, or null
     this.engineError = false;
     this.selected = -1; // square of the picked-up piece, or -1
     this.drag = null; // in-progress press/drag, see onPointerDown
@@ -183,12 +184,21 @@ class BoardUI {
       else this.cancelPromotion();
     });
     document.addEventListener('keydown', (e) => {
-      // Arrow keys step through the analysis board's line.
+      // Arrow keys step through the analysis board's line, Home and End go
+      // to its ends, and F flips the board.
       const typing = e.target.closest?.('textarea, input');
       const sheetOpen = !styleSheetEl.hidden || !pgnSheetEl.hidden || !importSheetEl.hidden;
-      if (this.mode === 'analysis' && !typing && !sheetOpen && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) {
+      const plain = !typing && !sheetOpen && !e.ctrlKey && !e.metaKey && !e.altKey;
+      const steps = {
+        ArrowLeft: this.game.ply - 1, ArrowRight: this.game.ply + 1, Home: 0, End: this.game.lineLength,
+      };
+      if (plain && this.mode === 'analysis' && Object.hasOwn(steps, e.key)) {
         e.preventDefault();
-        this.navigate(this.game.ply + (e.key === 'ArrowLeft' ? -1 : 1));
+        this.navigate(steps[e.key]);
+        return;
+      }
+      if (plain && this.mode !== 'home' && !this.drag && !this.pendingPromotion && e.key.toLowerCase() === 'f') {
+        this.flip();
         return;
       }
       if (e.key !== 'Escape') return;
@@ -207,7 +217,10 @@ class BoardUI {
     pgnSheetEl.addEventListener('click', (e) => {
       if (e.target === pgnSheetEl) this.closePgn();
     });
-    homeButton.addEventListener('click', () => this.showHome());
+    homeButton.addEventListener('click', () => {
+      this.showHome();
+      (continueButton.hidden ? $('start-game') : continueButton).focus({ preventScroll: true });
+    });
     continueButton.addEventListener('click', () => this.show('play'));
     $('open-analysis').addEventListener('click', () => this.show('analysis'));
     $('analyse-game').addEventListener('click', () => this.analyseGame());
@@ -227,8 +240,13 @@ class BoardUI {
       if (e.target === importSheetEl) this.closeImport();
     });
     analysisToggle.addEventListener('click', () => this.setAnalysis(!this.analysisOn));
+    fewerLinesButton.addEventListener('click', () => this.setLineCount(this.lineCount - 1));
+    moreLinesButton.addEventListener('click', () => this.setLineCount(this.lineCount + 1));
+    linesEl.addEventListener('click', (e) => {
+      const row = e.target.closest('button.line');
+      if (row) this.playLine(Number(row.dataset.index));
+    });
     $('start-game').addEventListener('click', () => this.startNewGame());
-    $('engine2-option').textContent = ENGINE2_NAME;
     $('home-engine').textContent = ENGINE2_NAME;
     homeEl.addEventListener('click', (e) => {
       const choice = e.target.closest('.segmented button');
@@ -362,6 +380,7 @@ class BoardUI {
     this.save();
     this.syncEngines();
     this.renderAnalysis();
+    this.scrollToCurrentMove(); // last: the analysis takes some of the moves' room
   }
 
   // On the analysis board each move is a button to go to it, and moves
@@ -394,7 +413,11 @@ class BoardUI {
       );
       return li;
     }));
-    // Keep the current move in view (the latest one, in a game).
+  }
+
+  // Keeps the current move in view (the latest one, in a game).
+  scrollToCurrentMove() {
+    const analysis = this.mode === 'analysis';
     const latest = movesEl.querySelector('.is-latest')?.closest('li');
     if (!analysis || !latest) movesEl.scrollTop = analysis ? 0 : movesEl.scrollHeight;
     else movesEl.scrollTop = latest.offsetTop - (movesEl.clientHeight - latest.offsetHeight) / 2;
@@ -438,6 +461,7 @@ class BoardUI {
         flipped: this.flipped,
         ...this.settings,
         analysis: this.analysisOn,
+        analysisLines: this.lineCount,
         resigned: this.games.play.resigned,
       }));
     } catch {
@@ -650,7 +674,7 @@ class BoardUI {
 
   openPgn() {
     const names = this.vsEngine
-      ? (this.settings.human === 'w' ? { white: 'You', black: 'Engine' } : { white: 'Engine', black: 'You' })
+      ? (this.settings.human === 'w' ? { white: 'You', black: ENGINE2_NAME } : { white: ENGINE2_NAME, black: 'You' })
       : { white: 'White', black: 'Black' };
     const event = this.mode === 'analysis' ? 'Analysis' : this.vsEngine ? 'Game vs engine' : 'Casual game';
     pgnTextEl.value = this.game.pgn({ ...names, event });
@@ -693,17 +717,15 @@ class BoardUI {
       for (const b of $(group).children) b.setAttribute('aria-pressed', String(b.dataset.value === String(value)));
     };
     press('opponent-options', this.settings.opponent);
-    press('color-options', this.settings.human);
+    press('color-options', this.settings.color);
     press('time-options', this.settings.thinkMs);
-    press('engine-options', this.settings.engine);
     this.updateNewGameForm();
     const game = this.games.play;
     continueButton.hidden = game.ply === 0 && !game.resigned;
     continueButton.querySelector('.continue-label').textContent = game.isOver ? 'Back to last game' : 'Continue game';
-    const against = this.settings.opponent === 'engine' ? `vs ${ENGINE_NAMES[this.settings.engine] ?? ENGINE2_NAME}` : 'vs a friend';
+    const against = this.settings.opponent === 'engine' ? `vs ${ENGINE2_NAME}` : 'vs a friend';
     $('continue-detail').textContent = `Move ${game.pos.fullmoveNumber} · ${against}`;
     this.show('home');
-    (continueButton.hidden ? $('start-game') : continueButton).focus({ preventScroll: true });
   }
 
   updateNewGameForm() {
@@ -756,17 +778,16 @@ class BoardUI {
 
   startNewGame() {
     const chosen = (group) => $(group).querySelector('[aria-pressed="true"]').dataset.value;
+    const color = chosen('color-options');
     this.settings = {
       opponent: chosen('opponent-options'),
-      human: chosen('color-options'),
+      human: color === 'random' ? (Math.random() < 0.5 ? 'w' : 'b') : color,
+      color,
       thinkMs: Number(chosen('time-options')),
-      engine: chosen('engine-options'),
     };
     if (this.pendingPromotion) this.cancelPromotion();
     this.player.stop();
     this.analyst.stop();
-    this.player.setScript(engineScript(this.settings.engine));
-    this.analyst.setScript(engineScript(this.settings.engine));
     this.thinkingFor = this.analysingFor = null;
     this.analysis = null;
     this.games.play.reset();
@@ -825,9 +846,9 @@ class BoardUI {
         this.thinkingFor = key;
         const started = performance.now();
         this.player.run({ type: 'play', history, fen, timeMs: this.settings.thinkMs }, {
-          onDone: (result) => {
+          onDone: (bestMove) => {
             const wait = Math.max(0, ENGINE_MIN_DELAY - (performance.now() - started));
-            setTimeout(() => this.playEngineMove(key, result.bestMove), wait);
+            setTimeout(() => this.playEngineMove(key, bestMove), wait);
           },
           onError: () => this.engineFailed(),
         });
@@ -839,12 +860,13 @@ class BoardUI {
 
     const analyse = this.analysisShown && !this.engineToMove && !this.game.isOver;
     if (analyse) {
-      if (this.analysingFor !== key) {
-        this.analysingFor = key;
+      const job = `${key}|${this.lineCount}`;
+      if (this.analysingFor !== job) {
+        this.analysingFor = job;
         this.analysis = null;
-        this.analyst.run({ type: 'analyse', history, fen, ...ANALYSIS_LIMITS }, {
-          onInfo: (info) => this.showAnalysis(key, info, false),
-          onDone: (result) => this.showAnalysis(key, result, true),
+        this.analyst.run({ type: 'analyse', history, fen, lines: this.lineCount, ...ANALYSIS_LIMITS }, {
+          onInfo: (lines) => this.showAnalysis(job, { lines, done: false }),
+          onDone: () => this.showAnalysis(job, { ...this.analysis, done: true }),
           onError: () => this.engineFailed(),
         });
       }
@@ -878,9 +900,25 @@ class BoardUI {
     this.render();
   }
 
-  showAnalysis(key, info, done) {
-    if (this.analysingFor !== key || !info.bestMove) return;
-    this.analysis = { ...info, done };
+  setLineCount(count) {
+    this.lineCount = Math.min(MAX_LINES, Math.max(1, count));
+    this.render();
+  }
+
+  // Plays the first move of a line shown, on the analysis board.
+  playLine(index) {
+    const line = this.analysis?.lines[index];
+    const move = line && parseUci(this.game.pos, line.bestMove);
+    if (this.mode !== 'analysis' || !move || this.pendingPromotion) return;
+    this.game.play(moveFrom(move), moveTo(move), movePromotion(move));
+    this.selected = -1;
+    this.render();
+    this.animateMove(moveFrom(move), moveTo(move));
+  }
+
+  showAnalysis(job, analysis) {
+    if (this.analysingFor !== job || !analysis.lines) return;
+    this.analysis = analysis;
     this.renderAnalysis();
   }
 
@@ -889,88 +927,130 @@ class BoardUI {
     analysisToggle.hidden = this.mode === 'analysis';
     analysisToggle.setAttribute('aria-checked', String(this.analysisOn));
     analysisBodyEl.hidden = !shown;
-    const info = shown ? this.analysis : null;
-    this.renderArrow(info?.bestMove ?? null);
-    if (!shown) {
-      analysisMetaEl.textContent = '';
-      return;
+    const lines = (shown && this.analysis?.lines) || [];
+    this.renderArrows(lines.map((line) => line.bestMove));
+    const depth = lines.length ? `Depth ${lines[0].depth}${this.analysis.done ? '' : '…'}` : '';
+    analysisMetaEl.textContent = depth;
+    if (!shown) return;
+
+    linesValueEl.textContent = `${this.lineCount} ${this.lineCount === 1 ? 'line' : 'lines'}`;
+    fewerLinesButton.disabled = this.lineCount === 1;
+    moreLinesButton.disabled = this.lineCount === MAX_LINES;
+
+    const { isOver, result } = this.game.status;
+    if (isOver) evalFillEl.style.width = { '1-0': '100%', '0-1': '0%' }[result] ?? '50%';
+    else if (lines.length) evalFillEl.style.width = `${(this.whiteShare(lines[0]) * 100).toFixed(1)}%`;
+    // Otherwise the bar keeps the last evaluation until the new one arrives.
+
+    // A row for every line to come, so the page doesn't jump as they arrive.
+    const count = isOver ? 1 : Math.min(this.lineCount, this.game.legal.length);
+    const note = isOver ? 'The game is over.' : this.engineToMove ? 'Paused while the engine thinks.' : 'Thinking…';
+    // Rows are reused, so a press isn't lost to an update halfway through.
+    const tag = this.mode === 'analysis' ? 'BUTTON' : 'DIV';
+    if (linesEl.children.length !== count || linesEl.firstElementChild?.firstElementChild.tagName !== tag) {
+      linesEl.replaceChildren(...Array.from({ length: count }, (_, i) => this.buildLineRow(tag, i)));
     }
-    if (!info) {
-      evalScoreEl.textContent = '…';
-      evalFillEl.style.width = '50%';
-      analysisMetaEl.textContent = '';
-      bestMoveEl.textContent = this.game.isOver ? '—' : '…';
-      evalLineEl.textContent = this.game.isOver ? 'No moves: the game is over.'
-        : this.engineToMove ? 'Paused while the engine thinks.' : 'Thinking…';
-      return;
-    }
-    // The engine scores for the side to move; show everything from White's side.
-    const sign = this.game.turn === 'w' ? 1 : -1;
-    let whiteShare;
-    if (info.mate !== null) {
-      const mate = info.mate * sign;
-      evalScoreEl.textContent = mate > 0 ? `#${mate}` : `#-${-mate}`;
-      whiteShare = mate > 0 ? 1 : 0;
-    } else {
-      const pawns = (info.score * sign) / 100;
-      evalScoreEl.textContent = `${pawns > 0 ? '+' : pawns < 0 ? '−' : ''}${Math.abs(pawns).toFixed(2)}`;
-      whiteShare = 1 / (1 + Math.exp(-info.score * sign / 250));
-    }
-    evalFillEl.style.width = `${(whiteShare * 100).toFixed(1)}%`;
-    analysisMetaEl.textContent = `Depth ${info.depth}${info.done ? '' : '…'}`;
-    const best = parseUci(this.game.pos, info.bestMove);
-    bestMoveEl.replaceChildren(...(best === null ? [] : figurines(this.game.pos.toSan(best))));
-    evalLineEl.replaceChildren(...this.lineNodes(info.pv));
+    [...linesEl.children].forEach((li, i) => this.fillLineRow(li.firstElementChild, lines[i], i === 0 ? note : ''));
   }
 
-  // The engine's line in figurine notation with move numbers: "12… ♘f6 13. e5".
+  buildLineRow(tag, index) {
+    const row = document.createElement(tag);
+    row.className = 'line';
+    row.dataset.index = index;
+    if (tag === 'BUTTON') row.type = 'button';
+    for (const part of ['score', 'move', 'rest']) {
+      row.append(Object.assign(document.createElement('span'), { className: `line-${part}` }));
+    }
+    const li = document.createElement('li');
+    li.append(row);
+    return li;
+  }
+
+  // `note` stands in for the moves while there is no line yet.
+  fillLineRow(row, line, note) {
+    const [score, move, rest] = row.children;
+    row.classList.toggle('is-empty', !line);
+    if (row.tagName === 'BUTTON') row.disabled = !line;
+    if (!line) {
+      row.removeAttribute('title');
+      score.textContent = '';
+      delete score.dataset.ahead;
+      move.textContent = '';
+      rest.textContent = note;
+      return;
+    }
+    const text = this.scoreText(line);
+    score.textContent = text;
+    score.dataset.ahead = /^#?−/.test(text) ? 'b' : 'w';
+    const [first, ...others] = this.lineNodes(line.pv);
+    move.replaceChildren(...first);
+    rest.replaceChildren(...others.flat());
+    if (row.tagName === 'BUTTON') row.title = `Play ${move.textContent}`;
+  }
+
+  // The engine scores for the side to move; the app shows everything from
+  // White's side: "+0.35", or "#3" and "#−3" for a mate in 3.
+  scoreText({ score, mate }) {
+    const sign = this.game.turn === 'w' ? 1 : -1;
+    if (mate !== null) return mate * sign > 0 ? `#${Math.abs(mate)}` : `#−${Math.abs(mate)}`;
+    const pawns = (Math.abs(score) / 100).toFixed(2);
+    return `${score === 0 ? '' : score * sign > 0 ? '+' : '−'}${pawns}`;
+  }
+
+  // White's part of the evaluation bar, 0 to 1.
+  whiteShare({ score, mate }) {
+    const sign = this.game.turn === 'w' ? 1 : -1;
+    if (mate !== null) return mate * sign > 0 ? 1 : 0;
+    return 1 / (1 + Math.exp((-score * sign) / 250));
+  }
+
+  // The engine's line in figurine notation, as a list of nodes per move:
+  // the first move bare, the rest with move numbers ("♘f6 13. e5").
   lineNodes(pv) {
     const pos = new Position(this.game.pos.fen());
-    const nodes = [];
-    pv.slice(0, PV_PLIES).forEach((uci, i) => {
+    const moves = [];
+    for (const uci of pv.slice(0, PV_PLIES)) {
       const move = parseUci(pos, uci);
-      if (move === null) return;
-      const white = pos.turn === 0;
-      if (white || i === 0) {
-        const number = `${pos.fullmoveNumber}${white ? '.' : '…'}`;
-        nodes.push(Object.assign(document.createElement('span'), { className: 'num', textContent: `${i ? ' ' : ''}${number} ` }));
-      } else {
-        nodes.push(document.createTextNode(' '));
+      if (move === null) break;
+      const nodes = [];
+      if (moves.length > 0 && (pos.turn === 0 || moves.length === 1)) {
+        const number = `${pos.fullmoveNumber}${pos.turn === 0 ? '.' : '…'}`;
+        nodes.push(Object.assign(document.createElement('span'), { className: 'num', textContent: number }), ' ');
       }
-      const span = document.createElement('span');
-      if (i === 0) span.className = 'best';
-      span.append(...figurines(pos.toSan(move)));
-      nodes.push(span);
+      const san = document.createElement('span');
+      san.append(...figurines(pos.toSan(move)));
+      nodes.push(san);
+      if (moves.length > 0) nodes.push(' ');
+      moves.push(nodes);
       pos.makeMove(move);
-    });
-    return nodes;
+    }
+    return moves;
   }
 
-  // An arrow over the board for the engine's best move.
-  renderArrow(uci) {
-    if (!uci) {
-      arrowsEl.replaceChildren();
-      return;
-    }
-    const from = parseUci(this.game.pos, uci);
-    if (from === null) {
-      arrowsEl.replaceChildren();
-      return;
-    }
-    const a = moveFrom(from);
-    const b = moveTo(from);
-    const x1 = this.col(a) + 0.5, y1 = this.row(a) + 0.5;
-    const x2 = this.col(b) + 0.5, y2 = this.row(b) + 0.5;
+  // Arrows over the board for the engine's best moves (UCI, best first): the
+  // best one bold, the others slimmer and fainter, under it.
+  renderArrows(ucis) {
+    const arrows = ucis.map((uci, i) => {
+      const move = uci && parseUci(this.game.pos, uci);
+      return move ? this.buildArrow(moveFrom(move), moveTo(move), i === 0) : null;
+    });
+    arrowsEl.replaceChildren(...arrows.filter(Boolean).reverse());
+  }
+
+  buildArrow(from, to, best) {
+    const x1 = this.col(from) + 0.5, y1 = this.row(from) + 0.5;
+    const x2 = this.col(to) + 0.5, y2 = this.row(to) + 0.5;
     const length = Math.hypot(x2 - x1, y2 - y1);
     const angle = (Math.atan2(y2 - y1, x2 - x1) * 180) / Math.PI;
     // Drawn pointing right from the origin, then rotated into place.
-    const shaft = 0.13, head = 0.36, headLength = 0.4, end = length - 0.12;
+    const [shaft, head, headLength] = best ? [0.13, 0.36, 0.4] : [0.08, 0.25, 0.28];
+    const end = length - 0.12;
     const path = `M0 ${-shaft / 2}H${end - headLength}V${-head / 2}L${end} 0L${end - headLength} ${head / 2}V${shaft / 2}H0Z`;
     const arrow = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-    arrow.setAttribute('class', 'arrow');
+    arrow.setAttribute('class', best ? 'arrow' : 'arrow is-other');
     arrow.setAttribute('d', path);
     arrow.setAttribute('transform', `translate(${x1} ${y1}) rotate(${angle})`);
-    arrowsEl.replaceChildren(arrow);
+    return arrow;
   }
 
   // ---------------------------------------------------------------- style

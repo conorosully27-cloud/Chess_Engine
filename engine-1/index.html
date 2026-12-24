@@ -16,7 +16,7 @@
 <body>
 <main class="home" id="home">
   <header class="home-head">
-    <p class="home-kicker" id="home-engine">Engine 2</p>
+    <p class="home-kicker" id="home-engine"></p>
     <h1 class="home-title">Chess Engine</h1>
     <p class="home-lede">Play the engine or a friend, or explore any position with the engine's help.</p>
   </header>
@@ -32,15 +32,11 @@
       <button type="button" data-value="engine">Engine</button>
       <button type="button" data-value="friend">A friend</button>
     </div>
-    <h3 class="sheet-label" id="engine-label">Engine</h3>
-    <div class="segmented" id="engine-options" role="group" aria-labelledby="engine-label">
-      <button type="button" data-value="2" id="engine2-option">Engine 2</button>
-      <button type="button" data-value="1.6">Engine 1.6</button>
-    </div>
     <div class="engine-settings" id="engine-settings">
       <h3 class="sheet-label" id="color-label">You play</h3>
       <div class="segmented" id="color-options" role="group" aria-labelledby="color-label">
         <button type="button" data-value="w">White</button>
+        <button type="button" data-value="random">Random</button>
         <button type="button" data-value="b">Black</button>
       </div>
       <h3 class="sheet-label" id="time-label">Engine thinks for</h3>
@@ -57,7 +53,7 @@
 
   <section class="home-card" aria-labelledby="analysis-board-title">
     <h2 class="home-card-title" id="analysis-board-title">Analysis board</h2>
-    <p class="home-card-text">Move both sides freely. The engine shows its best move and the line it expects.</p>
+    <p class="home-card-text">Move both sides freely. The engine shows its best moves and the lines it expects.</p>
     <button type="button" class="start-button is-secondary" id="open-analysis">Open analysis board</button>
   </section>
 </main>
@@ -96,7 +92,7 @@
 
   <div class="controls">
     <button type="button" id="take-back" data-mode-only="play">Take back</button>
-    <button type="button" id="flip">Flip board</button>
+    <button type="button" id="flip" aria-label="Flip board">Flip</button>
     <button type="button" id="home-button">Home</button>
     <button type="button" id="resign" data-mode-only="play">Resign</button>
     <button type="button" id="reset-board" data-mode-only="analysis">Reset</button>
@@ -114,15 +110,15 @@
       </button>
     </div>
     <div class="analysis-body" id="analysis-body" hidden>
-      <div class="best-row">
-        <span class="best-label">Best move</span>
-        <span class="best-move" id="best-move">…</span>
-      </div>
       <div class="eval-row">
-        <span class="eval-score" id="eval-score">0.00</span>
         <div class="eval-bar" aria-hidden="true"><span class="eval-fill" id="eval-fill"></span></div>
+        <div class="stepper" role="group" aria-label="Lines to show">
+          <button type="button" id="lines-fewer" aria-label="Fewer lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 10.5h14v3H5z"/></svg></button>
+          <span class="stepper-value" id="lines-value" aria-live="polite"></span>
+          <button type="button" id="lines-more" aria-label="More lines"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.5 5h3v5.5H19v3h-5.5V19h-3v-5.5H5v-3h5.5z"/></svg></button>
+        </div>
       </div>
-      <p class="eval-line"><span class="line-label">Line</span> <span id="eval-line"></span></p>
+      <ol class="lines" id="lines"></ol>
     </div>
   </section>
 

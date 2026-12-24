@@ -84,7 +84,9 @@ Results go in `CHANGELOG.md` under the version tested.
 Worker. Same search and evaluation, no AVX2, no search thread; about 85% of
 native speed. `node scripts/wasm_bench.mjs` must print the same bench node
 count as `build/engine2 bench`. The entry points are in `src/wasm.cpp` (not
-part of the native build). Rebuild it from the best accepted build only.
+part of the native build). Rebuild it from the best accepted build only,
+after every release: `npm test` in `../engine-1` fails while the app's engine
+is older than `src/uci.cpp`.
 
 Release matches use `scripts/release_match.sh`, which builds both versions
 from their git commits and runs a restartable SPRT (`start`, `resume`,

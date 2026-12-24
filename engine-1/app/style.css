@@ -18,6 +18,7 @@
   /* White and Black, for the side-to-move swatch. */
   --paper: #fafaf5;
   --ink: #15171c;
+  --frame-line: #6d7078; /* around paper and ink labels, on either theme */
   --check: #d2301d;
   --check-tint: rgb(210 48 29 / 0.25);
 
@@ -468,6 +469,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   overflow: visible;
 }
 .arrows .arrow { fill: var(--arrow); stroke: none; }
+.arrows .arrow.is-other { opacity: 0.55; }
 
 /* ------------------------------------------------------------------ analysis */
 
@@ -526,17 +528,38 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .switch[aria-checked="true"] .switch-thumb { background: var(--bg); transform: translateX(18px); }
 .switch:focus-visible { outline: 3px solid var(--accent); outline-offset: 1px; }
 
+.analysis-body { display: grid; gap: 8px; }
+
 .eval-row {
   display: grid;
-  grid-template-columns: 4.6rem 1fr;
+  grid-template-columns: 1fr auto;
   align-items: center;
-  gap: 10px;
+  gap: 14px;
 }
 
-.eval-score {
-  font: 500 1.15rem/1 var(--font-mono);
-  font-variant-numeric: tabular-nums;
+/* How many lines to show: − 3 lines +. */
+.stepper {
+  display: grid;
+  grid-template-columns: 34px 4.1rem 34px;
+  align-items: center;
+  border: 2px solid var(--fg);
 }
+.stepper button {
+  display: grid;
+  place-items: center;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--fg);
+  cursor: pointer;
+}
+.stepper svg { width: 16px; height: 16px; fill: currentColor; }
+.stepper button:disabled { opacity: 0.3; cursor: default; }
+@media (hover: hover) {
+  .stepper button:hover:not(:disabled) { background: var(--fg); color: var(--bg); }
+}
+.stepper-value { font: 700 0.76rem/1 var(--font-ui); text-align: center; font-variant-numeric: tabular-nums; }
 
 /* White's share of the bar grows with White's advantage. */
 .eval-bar {
@@ -553,37 +576,81 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   transition: width 0.3s ease-out;
 }
 
-.eval-line {
-  margin: 0;
-  font: 400 0.84rem/1.6 var(--font-mono);
-  color: var(--muted);
-  overflow-wrap: anywhere;
+/* The engine's best moves, one line each. The best is a card of its own, its
+   move large over the moves that follow; the others are single rows. */
+.lines { display: grid; margin: 0; padding: 0; list-style: none; }
+.line {
+  display: grid;
+  grid-template-columns: 3.7rem auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0 9px;
+  width: 100%;
+  min-height: 34px;
+  padding: 0 8px 0 5px;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  color: var(--fg);
+  font: 400 0.8rem/1.5 var(--font-mono);
+  text-align: left;
 }
-.eval-line .best { color: var(--fg); font-weight: 500; }
-#eval-line > span { white-space: nowrap; } /* a move never splits across lines */
-.line-label,
-.best-label {
-  font: 700 0.68rem/1 var(--font-ui);
-  letter-spacing: 0.1em;
-  text-transform: uppercase;
-  color: var(--muted);
+.lines li + li + li { border-top: 1px solid var(--line); }
+button.line { cursor: pointer; }
+button.line > * { pointer-events: none; } /* the row itself takes the press */
+button.line:disabled { cursor: default; }
+@media (hover: hover) {
+  button.line:hover:not(:disabled) { background: var(--surface); }
 }
-.line-label { margin-right: 0.4em; }
+.line:focus-visible { outline-offset: -3px; }
 
-.best-row {
-  display: flex;
-  align-items: baseline;
-  gap: 12px;
+/* White or Black ahead: a paper or ink label, as in the evaluation bar. */
+.line-score {
+  padding: 3px 0;
+  border: 1px solid transparent;
+  font-size: 0.74rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
 }
-.best-move {
+.line-score[data-ahead="w"] { border-color: var(--frame-line); background: var(--paper); color: var(--ink); }
+.line-score[data-ahead="b"] { border-color: var(--frame-line); background: var(--ink); color: var(--paper); }
+.line-move { font-weight: 500; white-space: nowrap; }
+.line-rest { overflow: hidden; color: var(--muted); text-overflow: ellipsis; white-space: nowrap; }
+.line-rest > span { white-space: nowrap; } /* a move never splits across lines */
+
+.lines li:first-child .line {
+  grid-template-columns: 4.6rem minmax(0, 1fr);
+  gap: 5px 12px;
+  align-content: center;
+  min-height: 92px;
+  margin-bottom: 4px;
+  padding: 9px 12px 9px 9px;
+  border-left: 5px solid var(--accent);
+  background: var(--surface);
+}
+.lines li:first-child .line-score { padding-block: 5px; font-size: 1rem; }
+.lines li:first-child .line-move {
+  min-height: 1.05em;
   font: 800 1.6rem/1.05 var(--font-display);
   font-stretch: 125%;
   letter-spacing: -0.01em;
 }
+.lines li:first-child .line-rest {
+  grid-column: 1 / -1;
+  display: -webkit-box;
+  min-height: 3em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+}
+@media (hover: hover) {
+  .lines li:first-child button.line:hover:not(:disabled) { box-shadow: inset 0 0 0 2px var(--accent); }
+}
 
 /* On the analysis board the panel is the point: right under the board. */
 .layout[data-mode="analysis"] { grid-template-areas: "status" "board" "nav" "analysis" "controls" "moves"; }
-.eval-line .num { color: var(--muted); }
 
 /* ------------------------------------------------------------------ home */
 
@@ -602,7 +669,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   color: var(--muted);
 }
 .home-title {
-  margin: 6px 0 0;
+  margin: 10px 0 0;
   font: 800 clamp(2.3rem, 11vw, 3.4rem)/0.95 var(--font-display);
   font-stretch: 125%;
   letter-spacing: -0.02em;
@@ -857,14 +924,16 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
     --board-size: min(calc(100vw - var(--gutters) - var(--margin) - 22rem), 46rem, calc(100vh - 4rem));
     --board-size: min(calc(100vw - var(--gutters) - var(--margin) - 22rem), 46rem, calc(100dvh - 4rem));
     grid-template-columns: calc(var(--board-size) + var(--margin)) minmax(16rem, 20rem);
-    grid-template-rows: auto auto minmax(0, 1fr) auto;
+    /* The moves take what is left; in a short window the page scrolls rather
+       than squeeze them out. */
+    grid-template-rows: auto auto minmax(8.5rem, 1fr) auto;
     grid-template-areas: "board status" "board analysis" "board moves" "board controls";
     column-gap: 28px;
     row-gap: 20px;
-    height: calc(var(--board-size) + var(--margin));
+    min-height: calc(var(--board-size) + var(--margin));
   }
   .layout[data-mode="analysis"] {
-    grid-template-rows: auto auto minmax(0, 1fr) auto auto;
+    grid-template-rows: auto auto minmax(8.5rem, 1fr) auto auto;
     grid-template-areas: "board status" "board analysis" "board moves" "board nav" "board controls";
   }
   .nav { padding-left: 0; }
@@ -873,6 +942,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
   .status-headline { font-size: 1.4rem; font-stretch: 110%; } /* fits beside the Style button */
   .scoresheet,
   .analysis { margin-left: 0; }
+  .scoresheet { height: 0; min-height: 100%; } /* fills its row without stretching it */
   .moves { max-height: none; flex: 1; }
 }
 

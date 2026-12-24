@@ -30,10 +30,12 @@ small server.)
 - **Export PGN** shows the game in PGN, the standard format, with a Copy
   button, ready to paste into Lichess, Chess.com or any chess app.
 - The game is saved in the browser, so it survives a reload.
-- **Engine** in the New game sheet picks who plays and analyses: **Engine 2**
-  (the C++ engine from `../engine-2`, compiled to WebAssembly; the default,
-  several hundred Elo stronger) or **Engine 1.6** (this folder's JavaScript
-  engine). Both use Engine 1.6's opening book in games.
+- The engine that plays and analyses is always the current
+  **ChessMcEngineFace** (the C++ engine from `../engine-2`, compiled to
+  WebAssembly; the home page shows its version), with Engine 1.6's opening
+  book in games. A test fails if the app falls behind the engine.
+- On a keyboard: Left/Right and Home/End step through the analysis board's
+  moves, F flips the board.
 
 ### Engine
 
@@ -120,10 +122,13 @@ openings), and the search treats any position seen once before in the game
 as a draw (a fix lost Elo in self-play; see `FAILED_EXPERIMENTS.md`).
 Results against chess.com bots (with 1.2) are in `ENGINE_CHANGELOG.md`.
 
-- **Analysis**: switch it on to see the evaluation (from White's side, in
-  pawns; `#3` means mate in 3), the engine's main line, and an arrow for its
-  best move. It analyses the position on the board for up to 30 seconds.
-- **Play vs engine**: New game → Engine, choose your color and how long it
+- **Analysis**: switch it on to see the engine's best moves, each with its
+  evaluation (from White's side, in pawns; `#3` means mate in 3), the line it
+  expects and an arrow on the board. It shows 3 lines; − and + change that
+  from 1 to 5 (fewer lines search deeper), and it's remembered. The best move
+  is the highlighted card on top. On the analysis board, tap a line to play
+  its move. It analyses the position on the board for up to 30 seconds.
+- **Play vs engine**: New game → Engine, choose your color (or Random) and how long it
   thinks per move (2-20 s). It plays at full strength, with a small opening
   book for variety. Take back undoes your move and its reply.
 
@@ -219,8 +224,8 @@ most chess apps.
 | `index.html`, `app/style.css` | The page |
 | `app/ui.js` | Board rendering and drag/tap input |
 | `app/game.js` | Game session behind the board (no DOM code, so it's unit-tested) |
-| `app/engine-worker.js`, `app/engine-client.js` | Runs the engine in a background thread |
-| `app/engine2-worker.js`, `app/uci-info.js` | The same for Engine 2: runs its WebAssembly build and reads its UCI output |
+| `app/engine-client.js`, `app/engine2-worker.js` | Runs the engine's WebAssembly build in a background thread |
+| `app/uci-info.js` | Reads the engine's UCI output |
 | `app/engine2/` | Engine 2 as WebAssembly, built by `../engine-2/scripts/build_wasm.sh` (rebuild after an engine change) |
 | `src/engine/` | Evaluation (`evaluate.js`, weights in `weights.js`), search, opening book |
 | `scripts/match.js`, `scripts/sprt.js` | Engine-vs-engine matches and the SPRT |

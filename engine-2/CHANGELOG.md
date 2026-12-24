@@ -5,6 +5,16 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## MultiPV option (no version change)
+
+`MultiPV` (default 1, max 256): analysis with several best moves, each with
+its score and line, best first. Its own loop (`search_multipv`,
+`src/search.cpp`): every depth searches the root once per line, leaving out
+the moves already found, and reports the lines once all are done. The
+normal search is untouched: bench still **907235**, and 8351071 at depth 16
+before and after. For the app's analysis; not for games (it splits the time
+between the lines).
+
 ## 8.15: fine-tuned net v24, Threads option
 
 8.14 with a new built-in network, `nets/engine-8.15.nnue` (v24): 8.6's net

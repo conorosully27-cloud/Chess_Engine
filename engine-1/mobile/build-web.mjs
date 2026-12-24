@@ -1,6 +1,6 @@
 // Copies the web app into www/ for Capacitor: the page, app/ (including
-// Engine 2's WebAssembly build) and src/ (the rules and Engine 1.6, which the
-// app and its workers import). The Google Fonts links are swapped for the
+// Engine 2's WebAssembly build) and src/ (the rules and Engine 1.6's opening
+// book, which the app and its worker import). The Google Fonts links are swapped for the
 // fonts bundled in fonts/, so the app looks the same offline.
 import { cpSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 

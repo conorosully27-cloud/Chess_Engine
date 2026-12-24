@@ -1647,7 +1647,14 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
   <engine> <X00>` (Stockfish 18 at `UCI_Elo` X00, SPRT -10/+10, 10+0.1,
   `8moves_v3`). Changes that beat the previous version by SPRT in between
   get minor numbers (3.3, 3.4, ...).
-- **Phone app: ChessMcEngineFace 8.3** (Dec 6; WebAssembly rebuilt from
+- **Phone app: ChessMcEngineFace 8.15** (Dec 24; WebAssembly rebuilt from
+  8.15 plus the `MultiPV` option, Android `versionCode` 12 / `versionName`
+  "8.15"). `node scripts/wasm_bench.mjs`: 907235, the native bench. The app
+  now only offers the current engine (owner: no old ones; the Engine 1.6
+  choice is gone) and its analysis shows 1 to 5 lines, 3 by default. After
+  each engine release run `scripts/build_wasm.sh`; a test in `engine-1`
+  fails until then.
+- Before: **Phone app: ChessMcEngineFace 8.3** (Dec 6; WebAssembly rebuilt from
   8.3, Android `versionCode` 11 / `versionName` "8.3"). `node
   scripts/wasm_bench.mjs`: 990463, the native bench. APK built in the cloud
   with `npm run sync` then `./gradlew --max-workers=1 assembleDebug`
