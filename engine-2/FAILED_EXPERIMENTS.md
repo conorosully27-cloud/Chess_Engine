@@ -11,26 +11,6 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
-## Fine-tuned net v24 (v22 at a low learning rate, result weight 0.3 -> 0.6), on 8.13 (Dec 2026)
-
-**Change:** network only. bullet `train --init-from` 8.6's net (v22),
-140 superbatches on the same 1.77B positions, learning rate 1e-5
-cosine down to 1e-7, game-result weight sliding from 0.3 to 0.6
-(`--wdl 0.3 --wdl-end 0.6`). Same shape as v22 (1536 units, 4 king
-buckets, 8 output buckets). The running loss rose 0.0040 -> 0.0133,
-as expected from the rising result weight (0.0061 at weight 0.4, v22's).
-
-**Result:** SPRT [0, 5] against 8.13 at 8+0.08, 4 at a time: after
-2,700 games **-1.0 +/- 5.6**, +277 -285 =2138, pentanomial
-[10, 209, 918, 205, 8], LOS 36%, LLR -2.19 (`matches/sprt-v24-8s.log`).
-The run ended there when the cloud machine restarted; not restarted,
-as it could not plausibly reach H1 (it had been flat for 1,500 games).
-
-**Commentary:** the fine-tune changed the net very little in play
-strength: equal to v22 within 3 Elo. A low learning rate on the same
-data does not find more; a stronger net probably needs new or rescored
-data, not more passes over these positions.
-
 ## Pairwise net v23 (pairwise -> 16 -> 32 -> 1), on 8.13 (Dec 2026)
 
 **Change:** network only. bullet `train --arch pairwise`: 1536 units

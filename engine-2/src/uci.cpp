@@ -22,7 +22,7 @@ namespace {
 // its own tables).
 constexpr int MAX_THREADS = 64;
 
-constexpr const char* ENGINE_NAME = "ChessMcEngineFace 8.14";
+constexpr const char* ENGINE_NAME = "ChessMcEngineFace 8.15";
 constexpr const char* ENGINE_AUTHOR = "Conor O'Sullivan";
 
 std::mutex output_mutex;
