@@ -11,6 +11,27 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Deeper reverse futility with a quadratic margin, on 8.15 (Dec 2026)
+
+**Change** (commit `3e10f13` on `claude/swarm-pruning`, switch
+`RFP_DEEP_DEPTH`, now 0 = off): reverse futility also cuts at depths 5-7
+(RFP_DEPTH 4 < depth <= RFP_DEEP_DEPTH 7), with RFP_DEEP_QUAD 30 cp times
+(depth - 4)^2 added to the usual linear margin, so deeper cuts need a clearly
+bigger lead. This was the RFP half alone of an earlier bundled test (deeper RFP
+at depth 7, linear margin, plus an LMR change: H0). Bench 826540 (off: 907235).
+
+**Results** (SPRT [0,5] vs 8.15):
+- 8+0.08: stopped by the owner at 1,120 games, +3.1 +/- 9.0, LLR 0.14.
+- 40+0.4: **H0** at 854 games, -8.1 +/- 8.2 Elo, LOS 2.6%, LLR -2.95,
+  pentanomial [1, 59, 327, 39, 1].
+
+**Prior:** 4/10.
+
+**Why it failed:** even with an extra 30/120/270 cp on top of the margin at
+depths 5/6/7, static eval is not reliable enough to skip a 5-7 ply search at
+long time control; it lost more clearly at 40s than at 8s. Two tries at deeper
+RFP (linear and quadratic margins) have now failed, so drop it.
+
 ## SPSA of 14 pruning/extension values, applied on 8.14 (Dec 2026)
 
 **Change** (commit `6c73bf3` on `claude/swarm-pruning`, tune script

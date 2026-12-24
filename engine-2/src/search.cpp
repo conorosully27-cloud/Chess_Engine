@@ -32,7 +32,7 @@ TUNE_PARAM(RFP_SOFT, 0, 0, 1);  // H0 on 8.3.1
 // with RFP_DEEP_QUAD cp per extra ply squared on top of the linear margin,
 // so the deeper cuts need a clearly bigger lead. 0 = off. (Tried once at
 // depth 7 with the linear margin only, bundled with an LMR change: H0.)
-TUNE_PARAM(RFP_DEEP_DEPTH, 7, 0, 12);
+TUNE_PARAM(RFP_DEEP_DEPTH, 0, 0, 12);
 TUNE_PARAM(RFP_DEEP_QUAD, 30, 0, 200);
 
 // Futility: at depth <= FUT_DEPTH, skip quiet moves when the static
