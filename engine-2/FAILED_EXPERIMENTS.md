@@ -2064,3 +2064,21 @@ Ptnml [2, 73, 440, 57, 1].
 by the cut-node negative extension and by 8.14's surprise reductions; one
 more ply off the whole node when the table has nothing seems to cut away
 real refutations. Untried: the extra ply only from a deeper depth (12+).
+
+## Singular-aware reductions (Dec 2026)
+
+**Change:** when the hash move proved singular (singular search failed low,
+extension 1), every other move at that node gets `SING_LMR` 1 more ply of
+late-move reduction (switch committed off on `claude/zealous-hopper-pz6olf`).
+Bench 907235 -> 819467 on 8.15.
+
+**Result:** SPRT against 8.15 (40+0.4, 64 MB, 4 at a time): H0 after 1,806
+games, +138 -152 =1516, Elo -2.7 +/- 5.7, LOS 17.9%, LLR -2.99,
+Ptnml [1, 118, 680, 102, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** the 10% node saving did not turn into depth that pays: the
+alternatives at a singular node are already searched with a null window
+around a lowered beta, and history-based LMR already reduces the quiet ones
+heavily. Untried: only at cut nodes, or only for quiets with negative history.
