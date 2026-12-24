@@ -1,11 +1,10 @@
-// Choosing the engine's move in a game: a book move in the opening (for
-// variety), otherwise a full-strength search for the given time.
+// The engine's opening book for games: it picks a random main line, so games
+// don't all start alike.
 
-import { Position } from '../position.js';
-import { parseUci } from '../notation.js';
+import { Position, parseUci } from '../src/index.js';
 
 // Main lines of popular openings, as UCI moves from the starting position.
-const BOOK = [
+export const BOOK_LINES = [
   'e2e4 e7e5 g1f3 b8c6 f1b5 a7a6 b5a4 g8f6 e1g1 f8e7', // Ruy Lopez
   'e2e4 e7e5 g1f3 b8c6 f1c4 f8c5 c2c3 g8f6 d2d3 d7d6', // Italian Game
   'e2e4 e7e5 g1f3 b8c6 d2d4 e5d4 f3d4 g8f6 d4c6 b7c6', // Scotch Game
@@ -32,12 +31,10 @@ const BOOK = [
   'g1f3 d7d5 g2g3 g8f6 f1g2 e7e6 e1g1 f8e7 d2d3 e8g8', // Réti / King's Indian Attack
 ].map((line) => line.split(' '));
 
-export const BOOK_LINES = BOOK;
-
 // A book move for the game so far (UCI moves from the start), or null.
 export function bookMove(history, random = Math.random) {
   const candidates = new Set();
-  for (const line of BOOK) {
+  for (const line of BOOK_LINES) {
     if (line.length > history.length && history.every((move, i) => line[i] === move)) {
       candidates.add(line[history.length]);
     }
@@ -45,16 +42,6 @@ export function bookMove(history, random = Math.random) {
   if (candidates.size === 0) return null;
   const moves = [...candidates];
   return moves[Math.floor(random() * moves.length)];
-}
-
-// Picks the engine's move in a game. `pos` must include the game's history
-// (so the search knows about repetitions); `history` is the same moves as UCI,
-// for the opening book. Returns { bestMove, ... } like Engine.search, with
-// `book: true` for a book move.
-export function chooseMove(engine, pos, history, { timeMs = 3000, useBook = true, random = Math.random, onInfo } = {}) {
-  const book = useBook ? bookMove(history, random) : null;
-  if (book && parseUci(pos, book) !== null) return { bestMove: book, book: true };
-  return engine.search(pos, { timeMs, onInfo });
 }
 
 // Builds a Position from the start, with `history` (UCI moves) played, so

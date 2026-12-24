@@ -4,8 +4,7 @@
 // the hash with a handful of XORs. JS bitwise operators work on 32 bits, so
 // each 64-bit key is stored as a lo/hi pair of 32-bit halves.
 //
-// The hash identifies positions for the repetition rule now, and will index
-// the engine's transposition table later.
+// The hash identifies positions for the repetition rule.
 
 // mulberry32: small, fast PRNG. A fixed seed keeps hashes identical across runs.
 function mulberry32(seed) {
