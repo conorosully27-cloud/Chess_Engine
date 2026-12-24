@@ -260,6 +260,10 @@ TUNE_PARAM(CAPT_LMR_HISTORY, 3825, 500, 16000);
 TUNE_PARAM(PROBCUT_DEPTH, 4, 3, 10);
 TUNE_PARAM(PROBCUT_MARGIN, 190, 50, 500);
 TUNE_PARAM(PROBCUT_REDUCTION, 4, 2, 6);
+// ProbCut margin when the static eval is improving: PROBCUT_MARGIN minus
+// PROBCUT_IMPROVING cp, so an improving node tries ProbCut more readily.
+// 0 = off (8.15).
+TUNE_PARAM(PROBCUT_IMPROVING, 60, 0, 200);
 // Table ProbCut: a stored lower bound from a search up to TT_PROBCUT_SLACK
 // plies shallower than this one that beats beta by TT_PROBCUT_MARGIN is
 // taken as a cutoff here, without a search (the table already ran the
@@ -976,7 +980,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // ProbCut: a good capture that beats beta by a wide margin in a
       // shallower search almost surely beats beta here. Skipped when the
       // table already says a search this deep stays below that margin.
-      const int probcut_beta = beta + PROBCUT_MARGIN;
+      const int probcut_beta = beta + PROBCUT_MARGIN - (improving ? int(PROBCUT_IMPROVING) : 0);
       if (depth >= PROBCUT_DEPTH && !is_mate_score(probcut_beta) &&
           !(tt_bound != BOUND_NONE && tt_depth >= depth - (PROBCUT_REDUCTION - 1) && tt_score < probcut_beta)) {
         MoveList captures;
