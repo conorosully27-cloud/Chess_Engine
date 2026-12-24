@@ -1,9 +1,10 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Chess Engine</title>
+<meta name="claude:search" content="A chess board to play against the ChessMcEngineFace engine or a friend, and to analyse positions. It shows the engine's best 1 to 5 moves with evaluations and expected lines, and imports and exports PGN and FEN.">
 <meta name="claude:viewport-fit-sides" content="cover">
 <meta name="description" content="Play chess against the engine or a friend, or analyse positions with the engine.">
 <meta name="theme-color" content="#e9e9e2" media="(prefers-color-scheme: light)">
@@ -62,10 +63,11 @@
   <header class="status" id="status" aria-live="polite">
     <span class="turn-mark" id="turn-mark" aria-hidden="true"></span>
     <div class="status-text">
-      <p class="status-line"><span id="status-move">Move 1</span><span class="status-detail" id="status-detail"></span></p>
+      <p class="status-line"><span id="status-move">Move 1</span><span class="status-part" id="status-material"></span><span class="status-part" id="status-detail"></span></p>
       <h1 class="status-headline" id="status-headline">White to move</h1>
     </div>
     <button type="button" class="style-button" id="style-button" aria-haspopup="dialog" aria-expanded="false" aria-controls="style-sheet">Style</button>
+    <div class="think-bar" id="think-bar" aria-hidden="true" hidden><span></span></div>
   </header>
 
   <div class="diagram">
@@ -83,7 +85,7 @@
     <div class="files" id="files" aria-hidden="true"></div>
   </div>
 
-  <div class="nav" role="group" aria-label="Step through the moves" data-mode-only="analysis">
+  <div class="nav" role="group" aria-label="Step through the moves">
     <button type="button" id="nav-start" aria-label="To the start"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h2.5v14H5zM19 5v14l-10-7z"/></svg></button>
     <button type="button" id="nav-back" aria-label="Back a move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M17 5v14L7 12z"/></svg></button>
     <button type="button" id="nav-forward" aria-label="Forward a move"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 5v14l10-7z"/></svg></button>
@@ -91,13 +93,14 @@
   </div>
 
   <div class="controls">
+    <button type="button" class="rematch" id="rematch" data-mode-only="play" hidden>Rematch</button>
     <button type="button" id="take-back" data-mode-only="play">Take back</button>
     <button type="button" id="flip" aria-label="Flip board">Flip</button>
     <button type="button" id="home-button">Home</button>
     <button type="button" id="resign" data-mode-only="play">Resign</button>
     <button type="button" id="reset-board" data-mode-only="analysis">Reset</button>
     <button type="button" id="import-button" data-mode-only="analysis">Import</button>
-    <button type="button" id="export-pgn" aria-label="Export PGN">Export</button>
+    <button type="button" id="export-pgn" >Export</button>
     <button type="button" id="analyse-game" data-mode-only="play">Analyse</button>
   </div>
 
@@ -132,13 +135,18 @@
 <div class="sheet-backdrop" id="style-sheet" hidden>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="style-title">
     <div class="sheet-head">
-      <h2 class="sheet-title" id="style-title">Board &amp; pieces</h2>
+      <h2 class="sheet-title" id="style-title">Style &amp; sound</h2>
       <button type="button" class="sheet-done" id="style-done">Done</button>
     </div>
     <h3 class="sheet-label" id="pieces-label">Pieces</h3>
     <div class="options" id="piece-options" role="group" aria-labelledby="pieces-label"></div>
     <h3 class="sheet-label" id="board-label">Board</h3>
     <div class="options" id="board-options" role="group" aria-labelledby="board-label"></div>
+    <h3 class="sheet-label" id="sound-label">Sound</h3>
+    <div class="segmented" id="sound-options" role="group" aria-labelledby="sound-label">
+      <button type="button" data-value="on">On</button>
+      <button type="button" data-value="off">Off</button>
+    </div>
   </section>
 </div>
 <div class="sheet-backdrop" id="import-sheet" hidden>
@@ -156,11 +164,14 @@
 <div class="sheet-backdrop" id="pgn-sheet" hidden>
   <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="pgn-title">
     <div class="sheet-head">
-      <h2 class="sheet-title" id="pgn-title">Export PGN</h2>
+      <h2 class="sheet-title" id="pgn-title">Export</h2>
       <button type="button" class="sheet-done" id="pgn-done">Done</button>
     </div>
     <textarea class="pgn-text" id="pgn-text" rows="9" readonly spellcheck="false" aria-label="Game in PGN"></textarea>
-    <button type="button" class="start-button" id="pgn-copy">Copy PGN</button>
+    <div class="button-pair">
+      <button type="button" class="start-button" id="pgn-copy">Copy PGN</button>
+      <button type="button" class="start-button is-secondary" id="fen-copy">Copy FEN</button>
+    </div>
     <p class="sheet-note" id="pgn-note"></p>
   </section>
 </div>

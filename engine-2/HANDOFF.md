@@ -3,8 +3,9 @@
 Start here when picking up Engine 2 in a new session. Companion files:
 `README.md` (build, layout, tools), `NETWORK.md` (everything about the neural network and its training), `CHANGELOG.md` (every accepted change and
 its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
-`../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
-history behind the search and evaluation.
+`../engine-1/ENGINE_CHANGELOG.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
+history behind the search and evaluation (Engine 1's code was removed on Dec 24,
+2026; its last version is commit `1576297`).
 
 ## Next session: start here (Nov 9, after 6.1)
 
@@ -1648,10 +1649,10 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
   `8moves_v3`). Changes that beat the previous version by SPRT in between
   get minor numbers (3.3, 3.4, ...).
 - **Phone app: ChessMcEngineFace 8.15** (Dec 24; WebAssembly rebuilt from
-  8.15 plus the `MultiPV` option, Android `versionCode` 12 / `versionName`
+  8.15 plus the `MultiPV` option, Android `versionCode` 13 / `versionName`
   "8.15"). `node scripts/wasm_bench.mjs`: 907235, the native bench. The app
-  now only offers the current engine (owner: no old ones; the Engine 1.6
-  choice is gone) and its analysis shows 1 to 5 lines, 3 by default. After
+  now only offers the current engine (owner: no old ones; Engine 1.6 is gone
+  from the app and the repo) and its analysis shows 1 to 5 lines, 3 by default. After
   each engine release run `scripts/build_wasm.sh`; a test in `engine-1`
   fails until then.
   APK: `npm run sync`, then `./gradlew --max-workers=1 :app:assembleDebug`

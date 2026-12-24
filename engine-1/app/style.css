@@ -84,7 +84,7 @@ body {
   --board-size: min(calc(100vw - var(--gutters) - var(--margin)), 40rem, max(17rem, calc(100dvh - 18rem)));
   display: grid;
   grid-template-columns: calc(var(--board-size) + var(--margin));
-  grid-template-areas: "status" "board" "controls" "analysis" "moves";
+  grid-template-areas: "status" "board" "nav" "controls" "analysis" "moves";
   gap: 16px;
   justify-content: center;
 }
@@ -93,6 +93,7 @@ body {
 
 .status {
   grid-area: status;
+  position: relative;
   display: flex;
   align-items: center;
   gap: 12px;
@@ -118,9 +119,21 @@ body {
   color: var(--muted);
   font-variant-numeric: tabular-nums;
 }
-.status-detail:not(:empty)::before { content: '·'; margin: 0 0.5em; color: var(--muted); }
-.status[data-tone="check"] .status-detail { color: var(--danger); }
-.status[data-tone="over"] .status-detail { color: var(--fg); }
+.status-part:not(:empty)::before { content: '·'; margin: 0 0.5em; color: var(--muted); }
+.status[data-tone="check"] #status-detail { color: var(--danger); }
+.status[data-tone="over"] #status-detail { color: var(--fg); }
+
+/* Fills over the engine's thinking time; late, so instant replies don't flash it. */
+.think-bar {
+  position: absolute;
+  inset: auto 0 -9px var(--margin);
+  height: 3px;
+  background: var(--line);
+  animation: appear 0.2s 0.6s backwards;
+}
+.think-bar span { display: block; height: 100%; background: var(--accent); transform-origin: left; }
+@keyframes think { from { transform: scaleX(0); } }
+@keyframes appear { from { opacity: 0; } }
 
 .status-headline {
   margin: 3px 0 0;
@@ -312,12 +325,13 @@ body {
 .controls button:active:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--accent-fg); }
 .controls button:disabled { opacity: 0.35; cursor: default; }
 .controls button { grid-column: span 2; }
+.controls .rematch { grid-column: 1 / -1; border-color: var(--accent); background: var(--accent); color: var(--accent-fg); }
 /* Two rows of three in a game; on the analysis board Import and Export
    share the second row. */
 [data-mode="analysis"] .controls #import-button,
 [data-mode="analysis"] .controls #export-pgn { grid-column: span 3; }
 
-/* Stepping through the analysis board's line. */
+/* Stepping through the moves. */
 .nav {
   grid-area: nav;
   display: grid;
@@ -343,7 +357,8 @@ body {
 .nav button:disabled { opacity: 0.35; cursor: default; }
 [data-mode="play"] [data-mode-only="analysis"],
 [data-mode="analysis"] [data-mode-only="play"] { display: none; }
-#resign[data-confirm] { background: var(--danger); border-color: var(--danger); color: var(--danger-fg); }
+button[data-confirm],
+.controls button[data-confirm]:hover { background: var(--danger); border-color: var(--danger); color: var(--danger-fg); }
 
 .pgn-text {
   width: 100%;
@@ -401,7 +416,7 @@ button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
 .moves li + li { border-top: 1px solid var(--line); }
 .moves:empty { display: none; }
 .moves .num { color: var(--muted); }
-/* On the analysis board every move is a button that goes to it. */
+/* Every move is a button that goes to it. */
 .moves .move-button {
   justify-self: start;
   padding: 0;
@@ -748,6 +763,8 @@ button.line:disabled { cursor: default; }
   text-transform: uppercase;
   cursor: pointer;
 }
+.button-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 6px; }
+.button-pair .start-button { margin-top: 0; }
 .start-button.is-secondary { margin-top: 0; background: transparent; color: var(--fg); }
 @media (hover: hover) {
   .start-button.is-secondary:hover { background: var(--fg); color: var(--bg); }
@@ -926,17 +943,17 @@ button.line:disabled { cursor: default; }
     grid-template-columns: calc(var(--board-size) + var(--margin)) minmax(16rem, 20rem);
     /* The moves take what is left; in a short window the page scrolls rather
        than squeeze them out. */
-    grid-template-rows: auto auto minmax(8.5rem, 1fr) auto;
-    grid-template-areas: "board status" "board analysis" "board moves" "board controls";
+    grid-template-rows: auto auto minmax(8.5rem, 1fr) auto auto;
+    grid-template-areas: "board status" "board analysis" "board moves" "board nav" "board controls";
     column-gap: 28px;
     row-gap: 20px;
     min-height: calc(var(--board-size) + var(--margin));
   }
   .layout[data-mode="analysis"] {
-    grid-template-rows: auto auto minmax(8.5rem, 1fr) auto auto;
     grid-template-areas: "board status" "board analysis" "board moves" "board nav" "board controls";
   }
   .nav { padding-left: 0; }
+  .think-bar { left: 0; }
   .status,
   .controls { padding-left: 0; }
   .status-headline { font-size: 1.4rem; font-stretch: 110%; } /* fits beside the Style button */
@@ -946,6 +963,11 @@ button.line:disabled { cursor: default; }
   .moves { max-height: none; flex: 1; }
 }
 
+@media (max-width: 22rem) {
+  .controls button { font-stretch: 100%; letter-spacing: 0.04em; }
+}
+
 @media (prefers-reduced-motion: reduce) {
+  .think-bar { display: none; }
   * { transition: none !important; animation: none !important; }
 }

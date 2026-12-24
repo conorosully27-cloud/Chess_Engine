@@ -11,7 +11,7 @@
 
 import createEngine2 from './engine2/engine2.js';
 import { parseInfo } from './uci-info.js';
-import { bookMove, positionFromHistory } from '../src/engine/index.js';
+import { bookMove, positionFromHistory } from './book.js';
 import { parseUci } from '../src/index.js';
 
 let onLine = null;
