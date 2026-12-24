@@ -445,7 +445,7 @@ TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
 // 78), m = 1/3/3/5/9 per piece): a uniform shift would change nothing, so the
 // effect is to keep pieces on (and avoid draws) when ahead, and to welcome
 // trades and draws when behind. 0 = off.
-TUNE_PARAM(OPT_MAX, 30, 0, 100);
+TUNE_PARAM(OPT_MAX, 0, 0, 100);
 TUNE_PARAM(OPT_SCALE, 150, 20, 600);
 TUNE_PARAM(OPT_MAT_BASE, 40, 0, 400);
 

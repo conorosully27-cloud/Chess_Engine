@@ -314,7 +314,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
 | Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
-| Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | Under SPRT vs 8.14 at 40+0.4 (`~/matches/optimism-ltc.log`) |
+| Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then

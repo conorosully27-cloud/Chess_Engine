@@ -11,6 +11,29 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Optimism, on 8.14 (Dec 2026)
+
+**Change** (`OPT_MAX` 30, commit `b63f753`, own design): the static
+evaluation is shifted toward the side the engine plays by
+30 * s / (|s| + 150) centipawns, s = the last finished depth's score
+(mirror shift for the opponent), faded by the material left (factor
+(40 + m) / 118). Since a uniform shift changes nothing, the effect is to
+keep pieces on and avoid draws when ahead, and welcome trades and draws
+when behind. Bench 871258 with it on; 867311 (= 8.14) with it off.
+
+**Result:** SPRT [0, 5] against 8.14 at 40+0.4, 4 at a time, **H0** at
+2,388 games: +187 -197 =2004, **Elo -1.5 +/- 5.0**, LOS 28.6%, LLR -2.98.
+Pentanomial [2, 154, 891, 146, 1] (`~/matches/optimism-ltc.log`). It led
+early (+7.9 at 220 games, +4.4 at 940) and drifted to zero.
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. In self-play
+both sides are equally strong, so playing on in won positions and
+steering toward trades in lost ones gains little; the material fade also
+leans against simplifying when ahead, which usually helps convert. A
+version scaled by game phase in the other direction, or tested against a
+weaker opponent, might behave differently. Switched off (`OPT_MAX` 0),
+bench back to 867311, ctest 7/7.
+
 ## Trend-shifted aspiration window, on 8.13 (Dec 2026)
 
 **Change** (`ASP_TREND_PCT` 50, commit `bb18611`): the first aspiration
