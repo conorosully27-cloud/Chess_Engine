@@ -13,6 +13,7 @@
 #include <cstdint>
 #include <cstdlib>
 #include <functional>
+#include <memory>
 #include <string>
 #include <thread>
 #include <vector>
@@ -84,6 +85,13 @@ class SearchWorker {
                       const std::function<void(const std::string&)>& on_info = nullptr);
 
   void new_game();  // clears history; the caller clears the TT
+
+  // Nodes searched so far in the current search; safe to read from another
+  // thread while it runs.
+  std::uint64_t nodes() const { return nodes_.load(std::memory_order_relaxed); }
+  // With helper threads (Searcher): the nodes of every thread, for the
+  // "info" lines. Unset: this worker's own.
+  std::function<std::uint64_t()> total_nodes;
 
  private:
   // `excluded`: a move to leave out (the singular extension's test search).
@@ -190,7 +198,14 @@ class SearchWorker {
   Move pv_table_[MAX_PLY][MAX_PLY] = {};
   int pv_length_[MAX_PLY] = {};
 
-  std::uint64_t nodes_ = 0;
+  // Atomic only so other threads can read it; updated with relaxed loads and
+  // stores (a plain increment, no locked instruction: one thread writes it).
+  std::atomic<std::uint64_t> nodes_{0};
+  std::uint64_t count_node() {
+    const std::uint64_t n = nodes_.load(std::memory_order_relaxed) + 1;
+    nodes_.store(n, std::memory_order_relaxed);
+    return n;
+  }
   std::uint64_t max_nodes_ = 0;
   std::int64_t hard_ms_ = -1;
   int last_search_ply_ = -1;   // game ply of the last timed search (-1: none)
@@ -207,6 +222,12 @@ class SearchWorker {
   std::chrono::steady_clock::time_point start_;
 };
 
+// Runs the search on its own thread, with Threads - 1 helper threads
+// (Lazy SMP): each helper searches the same position on its own copy of the
+// board with its own move-ordering tables, sharing only the transposition
+// table, so what one thread finds the others pick up from the table. The
+// main thread alone keeps the clock, prints "info" lines and picks the move;
+// the helpers stop when it does.
 class Searcher {
  public:
   Searcher() : worker_(tt_) {}
@@ -220,6 +241,7 @@ class Searcher {
 
   // Only while not searching.
   void set_hash_mb(std::size_t mb) { tt_.resize(mb); }
+  void set_threads(int n);
   void new_game();
 
  private:
@@ -228,6 +250,11 @@ class Searcher {
   TranspositionTable tt_;
   SearchWorker worker_;
   std::thread thread_;
+  // Helper threads (Threads - 1): their searchers, boards and threads.
+  std::vector<std::unique_ptr<SearchWorker>> helpers_;
+  std::vector<Position> helper_pos_;
+  std::vector<std::thread> helper_threads_;
+  std::atomic<bool> helpers_stop_{false};
   std::atomic<bool> stop_{false};
   Position root_;
   SearchLimits limits_;

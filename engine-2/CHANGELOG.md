@@ -5,6 +5,30 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.15: fine-tuned net v24, Threads option
+
+8.14 with a new built-in network, `nets/engine-8.15.nnue` (v24): 8.6's net
+(v22) fine-tuned with bullet `--init-from`, 140 superbatches on the same
+1.77B positions, learning rate 1e-5 cosine down to 1e-7, game-result weight
+sliding from 0.3 to 0.6 (`--wdl 0.3 --wdl-end 0.6`, new in
+`scripts/bullet/src/bin/train.rs`). Same shape as v22: 1536 units, 4 king
+buckets, 8 output buckets.
+
+Also a `Threads` UCI option (default 1, max 64): Lazy SMP, helper threads
+searching the same root with their own histories and sharing only the hash
+table; the main thread keeps the clock, the output and the move. One thread
+plays exactly as before (8.14's bench unchanged at 867311 with 8.6's net).
+2 threads vs 1 (8.14, 8+0.08, 600 games, 2 at a time): **+44.8 +/- 10.9**,
++103 -26 =471.
+
+Bench **907235** (8.14: 867311).
+
+**Against 8.14** (40+0.4, SPRT [0, 5], 4 at a time, cloud container): **H1
+accepted** at 2,402 games, +196 -154 =2052, **+6.1 +/- 4.8**, LOS 99.4%,
+LLR 2.97, Ptnml [4, 107, 937, 149, 4] (`matches/sprt-v24-40s.log`).
+At 8+0.08 against 8.13 it was level: -1.0 +/- 5.6 after 2,700 games
+(stopped at LLR -2.19), so the gain shows at the longer time control.
+
 ## 8.14: capped surprise reductions
 
 8.13 with `LMR_SURPRISE_DEPTH` 10 (`src/search.cpp`): once a reduced late
