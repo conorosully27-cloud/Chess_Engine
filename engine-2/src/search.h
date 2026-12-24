@@ -44,6 +44,7 @@ struct SearchLimits {
   int depth = 0;
   std::uint64_t nodes = 0;
   bool infinite = false;
+  int multipv = 1;  // how many best moves to report, each with its line (analysis)
 };
 
 // How long to think, in milliseconds. soft: don't start another iteration
@@ -99,12 +100,19 @@ class SearchWorker {
   // every move here to be refuted quickly), as opposed to a PV or all node.
   int negamax(int depth, int alpha, int beta, int ply, bool cut_node, bool after_null, Move excluded = Move());
   int quiesce(int alpha, int beta, int ply);
+  // One depth at the root: from depth 5, in an aspiration window around the
+  // last score, widened until the score fits (or the search is stopped).
+  int search_root(int depth, int previous, int before_previous);
+  // search() for limits.multipv > 1: `count` best moves, best first.
+  SearchResult search_multipv(const SearchLimits& limits, const TimeBudget& budget, int count,
+                              const std::function<void(const std::string&)>& on_info);
   void update_pv(int ply, Move m);
   void check_limits();
   std::int64_t elapsed_ms() const;
   // A UCI "info" line for a depth; elapsed < 0 reads the clock.
+  // multipv > 0 numbers the line (UCI "multipv").
   std::string info_line(int depth, int score, bool lowerbound, const std::vector<Move>& pv,
-                        std::int64_t elapsed = -1) const;
+                        std::int64_t elapsed = -1, int multipv = 0) const;
 
   TranspositionTable& tt_;
   Position* pos_ = nullptr;
@@ -212,6 +220,10 @@ class SearchWorker {
   int root_depth_ = 0;  // the iteration in progress
   Move root_prev_best_;  // the best move of the last finished depth
   bool root_prev_searched_ = false;  // ... and whether this depth has searched it yet
+  // MultiPV: the root moves already reported at this depth, left out of the
+  // search for the next line, and the move to try first there. Empty in play.
+  std::vector<Move> root_skip_;
+  Move root_hint_;
   int root_pv_score_ = 0;  // the score of the root PV's first move in the depth in progress
   bool root_pv_lower_ = false;  // ... and whether it failed high (a lower bound)
   bool stopped_ = false;
