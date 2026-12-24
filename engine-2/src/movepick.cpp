@@ -20,8 +20,9 @@ TUNE_PARAM(ESCAPE_ORDER, 0, 0, 16000);
 // check and does not lose material by SEE gains CHECK_ORDER on its history
 // score, so safe checks are searched before quiets of similar history. Only
 // the quiet history-scored moves; killers, the hash move and the late
-// checks-only stage are unchanged. 0 = off (8.14).
-TUNE_PARAM(CHECK_ORDER, 8000, 0, 32000);
+// checks-only stage are unchanged. 0 = off (8.14). 8000 lost: H0 at 40+0.4
+// (FAILED_EXPERIMENTS.md).
+TUNE_PARAM(CHECK_ORDER, 0, 0, 32000);
 
 namespace {
 

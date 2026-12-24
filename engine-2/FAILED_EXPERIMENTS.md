@@ -11,6 +11,30 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Quiet-check ordering, on 8.14 (Dec 2026)
+
+**Change** (`CHECK_ORDER` 8000, commit `917642c`): in quiet move ordering,
+a quiet move that gives check and does not lose material by SEE gains
+8000 on its history score (about a third of a full main-history entry), so
+safe checks are tried before quiets of similar history. Hash move, killers
+and the late checks-only stage unchanged. Bench 844858 with it on; 867311
+(= 8.14) with it off.
+
+**Result:** SPRT [0, 5] against 8.14, 4 at a time.
+- 8+0.08: stopped on the owner's word at 3,422 games: +422 -410 =2590,
+  Elo +1.2 +/- 5.3, LOS 67.3%, LLR -0.87. Pentanomial
+  [16, 288, 1091, 300, 16] (`~/matches/checkorder-814-stc.log`).
+- 40+0.4: **H0** at 1,942 games: +151 -163 =1628, **Elo -2.2 +/- 5.5**,
+  LOS 22.2%, LLR -2.95. Pentanomial [2, 123, 731, 115, 0]
+  (`~/matches/checkorder-814-ltc.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** about neutral. Checks
+that are good already earn high history and continuation history, so the
+fixed bonus mostly lifts the useless ones (spite checks that are simply
+answered), and `gives_check` plus SEE on every quiet costs some speed.
+Switched off (`CHECK_ORDER` 0), bench back to 867311 before the 8.15
+merge.
+
 ## Hash replacement slack for PV nodes alone, on 8.14 (Dec 2026)
 
 **Change** (`TT_PV_FRESH` 2, commit `67dd3c7`): a PV node's result may

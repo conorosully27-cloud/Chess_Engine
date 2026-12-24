@@ -6,6 +6,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 `../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
 history behind the search and evaluation.
 
+## Failed: quiet-check ordering (Dec 24, swarm-ordering)
+
+`CHECK_ORDER` 8000 (commit 917642c) vs 8.14: 8+0.08 stopped at 3,422 games, +1.2 +/- 5.3; 40+0.4 **H0** at 1,942 games, +151 -163 =1628, -2.2 +/- 5.5 Elo, LLR -2.95. Switched off (0). Details in FAILED_EXPERIMENTS.md.
+
 ## Failed: TT_PV_FRESH 2 alone (Dec 23, swarm-ordering)
 
 `TT_PV_FRESH` 2 (commit 67dd3c7) vs 8.14: 8+0.08 stopped at 2,640 games, -1.3 +/- 6.0 (LLR -2.02, "+1 or less after 2,500" rule); 40+0.4 stopped at 260 games (-6.7 +/- 14.6) to start a new idea. Switched off (0); bench 867311.
