@@ -24,6 +24,13 @@ TUNE_PARAM(ESCAPE_ORDER, 0, 0, 16000);
 // (FAILED_EXPERIMENTS.md).
 TUNE_PARAM(CHECK_ORDER, 0, 0, 32000);
 
+// Reply-history weight (swarm-ordering, on 8.15): in quiet move ordering the
+// continuation history keyed by the opponent's last move (cont1) counts at
+// CONT1_ORDER_PCT percent instead of 100: it is the most specific of the
+// histories, a quiet's record as a reply to exactly this move. Ordering only;
+// history pruning and reductions keep their own sums. 100 = off (8.15).
+TUNE_PARAM(CONT1_ORDER_PCT, 200, 0, 400);
+
 namespace {
 
 // Squares the side not to move attacks with pieces cheaper than a minor,
@@ -81,7 +88,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
     else {
       const int index = pos.piece_on(m.from()) * 64 + m.to();
       score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][m.to()];
-      if (cont1) score += cont1[index];
+      if (cont1) score += CONT1_ORDER_PCT == 100 ? cont1[index] : cont1[index] * CONT1_ORDER_PCT / 100;
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
       if (pawn) score += pawn[index];
@@ -144,7 +151,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       const Square to = m.to();
       const int index = pc * 64 + to;
       score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][to];
-      if (cont1) score += cont1[index];
+      if (cont1) score += CONT1_ORDER_PCT == 100 ? cont1[index] : cont1[index] * CONT1_ORDER_PCT / 100;
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
       if (pawn) score += pawn[index];
