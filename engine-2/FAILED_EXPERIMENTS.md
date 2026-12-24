@@ -11,6 +11,34 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## SPSA of 14 pruning/extension values, applied on 8.14 (Dec 2026)
+
+**Change** (commit `6c73bf3` on `claude/swarm-pruning`, tune script
+`scripts/tune/cloud-spsa-812-30s.sh`): a 6,000-pair SPSA at 30+0.3 on 8.12, with
+these rounded values set as defaults on 8.14: RFP_MARGIN 72->83, IMPROVING_RFP
+53->59, FUT_BASE -3->14, FUT_MARGIN 94 (unchanged), LMP_SCALE 69->55,
+SEE_QUIET_MARGIN 10->9, SEE_CAPTURE_MARGIN 67->84, CAP_FUT_BASE 150->157,
+CAP_FUT_MARGIN 110->99, NULL_EVAL_DIV 65->66, SINGULAR_MARGIN 12->11,
+DOUBLE_EXT_MARGIN 20->15, TRIPLE_EXT_MARGIN 100->96, PROBCUT_MARGIN 190->186.
+Bench 867311 -> 909492.
+
+**Result:**
+- 8+0.08 vs 8.14 (SPRT [0, 5]): stopped by the owner at 780 games, +86 -103
+  =591, **-7.6 +/- 10.9**, LLR -1.63 (`~/matches/spsa814-stc.log`).
+- 40+0.4 vs 8.14 (SPRT [0, 5]): stopped by the owner at 2,618 games, +206 -204
+  =2208, **+0.3 +/- 4.7**, LOS 54%, LLR -1.92, pentanomial [2, 153, 999, 151, 4]
+  (`~/matches/spsa814-ltc.log`). It peaked near LOS 93% at 1,260 games, then
+  settled back to zero.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. The values had already been tuned a few times and sit
+near a local optimum. The SPSA moved them, mostly trading margins against
+each other (safer RFP, futility and SEE-capture; more aggressive LMP and
+capture futility), with no net gain. The tune also ran on 8.12, and 8.13/8.14
+changed LMR, which shifts what these values should be. Reverted; bench back
+to 8.14's 867311 (now merged with 8.15).
+
 ## Table ProbCut, on 8.12 (Dec 2026)
 
 **Change** (`TT_PROBCUT_MARGIN` 400, `TT_PROBCUT_SLACK` 4, commit `108de63` on
@@ -29,6 +57,36 @@ to cut on even with a 400 cp margin: the cut skips the real search (and its
 table store and history updates) in positions where the shallow result was
 wrong, and the bench grew 11%, so the lost information cost more search
 elsewhere. Off (`TT_PROBCUT_MARGIN` 0, bench 882458 = 8.12).
+
+## Pairwise net v23 (pairwise -> 16 -> 32 -> 1), on 8.13 (Dec 2026)
+
+**Change:** network only. bullet `train --arch pairwise`: 1536 units
+clipped (not squared), unit i x unit i + 768 on each side, then 16 and
+32 clipped units to the output, one set per output bucket (the engine's
+version-4 extra-layer path). First layer warm-started from 8.6's
+(`e2nn_to_bullet.py --ft-only`), extra layers from scratch; 150
+superbatches on the 1.77B positions, LR 1e-3 cosine to 1e-5, result
+weight 0.4. Final running loss 0.00610. Scale about 8.6's (slope 0.945,
+correlation 0.979 on 500 positions).
+
+**Result:** SPRT [0, 5] against 8.13 at 8+0.08, 4 at a time: **H0
+after 646 games, -20.5 +/- 12.0**, +58 -96 =492, pentanomial
+[5, 70, 207, 40, 1] (`matches/sprt-v23-8s.log`). At 40+0.4 (4 cores), stopped by hand after 182 games:
+-19.1 +/- 21.6 (+16 -26 =140, pentanomial [1, 18, 63, 8, 1], LLR -0.79,
+`matches/sprt-v23-40s.log`); the same deficit as at 8s, so more time does not help.
+
+**Speed:** about 10-15% fewer nodes/s than 8.6's net (bench, noisy VM;
+callgrind +10% instructions a node). The trained first layer is far
+denser than 8.6's: 33% of units above 0 (8.6: 8%) and 6% of pairwise
+products non-zero (1%), so the first extra layer, which skips zero
+inputs, has about 6x the work. A test net with 8.6's first layer and
+random extra layers had looked as fast as 8.6.
+
+**Commentary:** the speed costs perhaps 5-8 Elo at 8+0.08, so most of
+the -20 is the evaluation itself. As with the 256-unit `--layers` test,
+lower loss did not become better play. Untried: a longer run (300+
+superbatches) or a second warm start from v23; pairwise straight to the
+output without the extra layers; a sparsity penalty on the first layer.
 
 ## Capture-history pruning in quiescence, on 8.12 (Dec 2026)
 

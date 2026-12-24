@@ -590,16 +590,17 @@ std::int64_t SearchWorker::elapsed_ms() const {
 void SearchWorker::check_limits() {
   if (!can_stop_) return;
   if ((stop_flag_ && stop_flag_->load(std::memory_order_relaxed)) ||
-      (hard_ms_ >= 0 && elapsed_ms() >= hard_ms_) || (max_nodes_ && nodes_ >= max_nodes_))
+      (hard_ms_ >= 0 && elapsed_ms() >= hard_ms_) || (max_nodes_ && nodes() >= max_nodes_))
     stopped_ = true;
 }
 
 std::string SearchWorker::info_line(int depth, int score, bool lowerbound, const std::vector<Move>& pv,
                                     std::int64_t elapsed) const {
   if (elapsed < 0) elapsed = elapsed_ms();
+  const std::uint64_t nodes = total_nodes ? total_nodes() : this->nodes();
   std::string line = "info depth " + std::to_string(depth) + " score " + score_to_uci(score) +
-                     (lowerbound ? " lowerbound" : "") + " nodes " + std::to_string(nodes_) + " nps " +
-                     std::to_string(nodes_ * 1000 / std::max<std::int64_t>(elapsed, 1)) + " time " +
+                     (lowerbound ? " lowerbound" : "") + " nodes " + std::to_string(nodes) + " nps " +
+                     std::to_string(nodes * 1000 / std::max<std::int64_t>(elapsed, 1)) + " time " +
                      std::to_string(elapsed) + (tbhits_ ? " tbhits " + std::to_string(tbhits_) : "") + " pv";
   for (Move m : pv) line += " " + m.uci();
   return line;
@@ -609,7 +610,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
                                   const std::atomic<bool>* stop,
                                   const std::function<void(const std::string&)>& on_info) {
   pos_ = &pos;
-  nodes_ = 0;
+  nodes_.store(0, std::memory_order_relaxed);
   tbhits_ = 0;
   root_move_nodes_.fill(0);
   stopped_ = false;
@@ -742,8 +743,8 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
                               : std::abs(score) <= TM_DRAWISH_CP && pos.game_ply() >= TM_DRAWISH_PLY ? int(TM_DRAWISH_PCT)
                               : int(TM_OPEN_PCT);
         soft = soft * state_pct / 100;
-        if (depth >= TM_NODE_DEPTH && nodes_ > 0) {
-          const int best_share = int(root_move_nodes_[result.best.from() * 64 + result.best.to()] * 100 / nodes_);
+        if (depth >= TM_NODE_DEPTH && nodes() > 0) {
+          const int best_share = int(root_move_nodes_[result.best.from() * 64 + result.best.to()] * 100 / nodes());
           soft = soft * std::max(TM_NODE_BASE - best_share * TM_NODE_MUL / 100, 10) / 100;
         }
       }
@@ -751,7 +752,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     }
     if (stop && stop->load(std::memory_order_relaxed)) break;
   }
-  result.nodes = nodes_;
+  result.nodes = nodes();
   // For the next move's clock: our final score here, if it was a timed search.
   last_search_ply_ = budget.adaptive && result.depth > 0 && !is_mate_score(result.score) ? pos.game_ply() : -1;
   last_search_score_ = result.score;
@@ -761,7 +762,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
 int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node, bool after_null, Move excluded) {
   Position& pos = *pos_;
   pv_length_[ply] = ply;
-  if ((++nodes_ & 2047) == 0) check_limits();
+  if ((count_node() & 2047) == 0) check_limits();
   if (stopped_) return 0;
   const bool pv_node = beta - alpha > 1;
 
@@ -1055,7 +1056,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     ply_bfly_[ply] = bfly * 64 + move.to();
     move_number_[ply] = legal;
     const bool see_loses = SEE_LMR && quiet && depth >= 3 && legal > 2 && ply > 0 && !pos.see_ge(move, 0);
-    const std::uint64_t nodes_before = nodes_;
+    const std::uint64_t nodes_before = nodes();
     pos.make_move(move);
     if (new_depth > 0 || QS_TT) tt_.prefetch(pos.key());  // the child probes the table (quiescence only with QS_TT)
 
@@ -1131,7 +1132,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (score > alpha && score < beta) score = -negamax(new_depth, -beta, -alpha, ply + 1, false, false);
     }
     pos.unmake_move();
-    if (ply == 0) root_move_nodes_[move.from() * 64 + move.to()] += nodes_ - nodes_before;
+    if (ply == 0) root_move_nodes_[move.from() * 64 + move.to()] += nodes() - nodes_before;
     if (stopped_) return 0;
     if (ply == 0 && move == root_prev_best_) {
       root_prev_searched_ = true;
@@ -1261,7 +1262,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 int SearchWorker::quiesce(int alpha, int beta, int ply) {
   Position& pos = *pos_;
   pv_length_[ply] = ply;
-  if ((++nodes_ & 2047) == 0) check_limits();
+  if ((count_node() & 2047) == 0) check_limits();
   if (stopped_) return 0;
   if (ply > 0 && (pos.is_repetition() || pos.insufficient_material() || is_fifty_move_draw(pos))) return 0;
   if (ply >= MAX_PLY - 1) return evaluate(pos);
@@ -1385,6 +1386,24 @@ void Searcher::new_game() {
   has_prediction_ = false;
   tt_.clear();
   worker_.new_game();
+  for (auto& h : helpers_) h->new_game();
+}
+
+void Searcher::set_threads(int n) {
+  const std::size_t want = std::size_t(std::max(n, 1) - 1);
+  while (helpers_.size() > want) helpers_.pop_back();
+  while (helpers_.size() < want) {
+    helpers_.push_back(std::make_unique<SearchWorker>(tt_));
+    helpers_.back()->new_game();
+  }
+  helper_pos_.resize(want);
+  worker_.total_nodes = nullptr;
+  if (want > 0)
+    worker_.total_nodes = [this] {
+      std::uint64_t total = worker_.nodes();
+      for (const auto& h : helpers_) total += h->nodes();
+      return total;
+    };
 }
 
 void Searcher::start(const Position& pos, const SearchLimits& limits, int move_overhead_ms) {
@@ -1407,7 +1426,21 @@ void Searcher::wait() {
 }
 
 void Searcher::run() {
+  // Helpers: no clock and no output; they search until the main thread is
+  // done (a depth limit applies to them too).
+  helpers_stop_ = false;
+  SearchLimits helper_limits;
+  helper_limits.depth = limits_.depth;
+  for (std::size_t i = 0; i < helpers_.size(); i++) {
+    helper_pos_[i] = root_;
+    helper_threads_.emplace_back([this, i, helper_limits] {
+      helpers_[i]->search(helper_pos_[i], helper_limits, TimeBudget{}, &helpers_stop_);
+    });
+  }
   SearchResult r = worker_.search(root_, limits_, budget_, &stop_, uci_send);
+  helpers_stop_ = true;
+  for (std::thread& t : helper_threads_) t.join();
+  helper_threads_.clear();
   if (r.pv.size() >= 2) {
     Position after = root_;
     after.make_move(r.pv[0]);
