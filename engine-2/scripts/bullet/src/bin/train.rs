@@ -12,6 +12,7 @@
 //!   --lr X                   starting learning rate [0.001]
 //!   --lr-end F               the learning rate ends at F x --lr, on a cosine [0.01]
 //!   --wdl X                  weight of the game result in the target [0.4]
+//!   --wdl-end X              slide the game-result weight linearly from --wdl to X over the run [= --wdl]
 //!   --bucket-decay X         decoupled decay of the buckets' own first-layer weights [1.0]
 //!   --threads N              data-loading threads [4]
 //!   --save-rate N            checkpoint every N superbatches [10]
@@ -19,7 +20,13 @@
 //!   --resume DIR             continue from a checkpoint directory (`<out>/e2-<N>`), at superbatch N + 1
 //!   --init-from FILE         warm start: begin with the weights in FILE (bullet's weights.bin format,
 //!                            from scripts/nnue/e2nn_to_bullet.py or a checkpoint's
-//!                            optimiser_state/weights.bin), with a fresh optimiser and LR schedule
+//!                            optimiser_state/weights.bin), with a fresh optimiser and LR schedule;
+//!                            for --arch pairwise, write it with e2nn_to_bullet.py --ft-only
+//!   --arch plain|pairwise    the layers after the first [plain]:
+//!                            plain     SCReLU units -> 8 output layers (network file version 3)
+//!                            pairwise  clipped units, unit i x unit i + hidden/2 on each side ->
+//!                                      16 -> 32 -> 1, clipped, one set per output bucket
+//!                                      (network file version 4, src/nnue.cpp's extra layers)
 //!
 //! Each checkpoint `<out>/e2-<N>/raw.bin` holds the float weights; turn one
 //! into an engine network file with scripts/nnue/bullet_to_e2nn.py.
@@ -29,6 +36,10 @@
 //! a factoriser (768 shared rows added to every bucket's), `hidden` units
 //! clipped to [0, 1] and squared, both sides concatenated side to move
 //! first, 8 output layers chosen by piece count ((count - 2) / 4).
+//! With --arch pairwise the units are clipped but not squared, each side's
+//! first half is multiplied by its second half (hidden / 2 products a side),
+//! and both sides' products go through 16 and 32 clipped units to the
+//! output, each of the three layers one set per output bucket.
 //! What train.py has that this does not: the moving average of the weights
 //! (--ema, worth ~0.1% validation on CPU tests), and a validation loss
 //! (bullet does not compute one yet: use diagnose.py on the exported nets).
@@ -83,6 +94,13 @@ const LOSS_POWER: f32 = 2.5;
 const SHARED_CLIP: f32 = 1.98;
 const OWN_CLIP: f32 = 1.9;
 
+/// --arch pairwise: the engine's extra-layer sizes (src/nnue.cpp L1, L2)
+/// and the limit on the first extra layer's weights, which the engine keeps
+/// x256 in 16 bits and below 253 / 256 so its 32-bit sums cannot overflow.
+const L1: usize = 16;
+const L2: usize = 32;
+const L1_CLIP: f32 = 0.98;
+
 struct Args {
     data: Vec<String>,
     out: String,
@@ -93,12 +111,14 @@ struct Args {
     lr: f32,
     lr_end: f32,
     wdl: f32,
+    wdl_end: Option<f32>,
     bucket_decay: f32,
     threads: usize,
     save_rate: usize,
     resume: Option<String>,
     king_buckets: usize,
     init_from: Option<String>,
+    pairwise: bool,
 }
 
 fn parse() -> Args {
@@ -112,12 +132,14 @@ fn parse() -> Args {
         lr: 0.001,
         lr_end: 0.01,
         wdl: 0.4,
+        wdl_end: None,
         bucket_decay: 1.0,
         threads: 4,
         save_rate: 10,
         resume: None,
         king_buckets: 4,
         init_from: None,
+        pairwise: false,
     };
     let args: Vec<String> = std::env::args().skip(1).collect();
     let mut i = 0;
@@ -134,12 +156,20 @@ fn parse() -> Args {
             "--lr" => a.lr = v.parse().unwrap(),
             "--lr-end" => a.lr_end = v.parse().unwrap(),
             "--wdl" => a.wdl = v.parse().unwrap(),
+            "--wdl-end" => a.wdl_end = Some(v.parse().unwrap()),
             "--bucket-decay" => a.bucket_decay = v.parse().unwrap(),
             "--threads" => a.threads = v.parse().unwrap(),
             "--save-rate" => a.save_rate = v.parse().unwrap(),
             "--resume" => a.resume = Some(v),
             "--king-buckets" => a.king_buckets = v.parse().unwrap(),
             "--init-from" => a.init_from = Some(v),
+            "--arch" => {
+                a.pairwise = match v.as_str() {
+                    "plain" => false,
+                    "pairwise" => true,
+                    _ => panic!("--arch must be plain or pairwise"),
+                }
+            }
             other => panic!("unknown option {other} (see the comment at the top of src/bin/train.rs)"),
         }
         i += 2;
@@ -147,6 +177,7 @@ fn parse() -> Args {
     assert!(!a.data.is_empty() && !a.out.is_empty(), "--data and --out are required");
     assert!(a.king_buckets == 4 || a.king_buckets == 8, "--king-buckets must be 4 or 8");
     assert!(a.resume.is_none() || a.init_from.is_none(), "--resume and --init-from do not go together");
+    assert!(a.hidden % 2 == 0, "--hidden must be even");
     a
 }
 
@@ -156,6 +187,10 @@ fn main() {
     let king_buckets = a.king_buckets;
     let layout = if king_buckets == 8 { KING_LAYOUT_8 } else { KING_LAYOUT_4 };
     let rows = 768 * king_buckets;
+    let pairwise = a.pairwise;
+    let head: &[&str] = if pairwise { &["p1w", "p1b", "p2w", "p2b", "p3w", "p3b"] } else { &["l1w", "l1b"] };
+    let mut format = vec![SavedFormat::id("l0w"), SavedFormat::id("l0f"), SavedFormat::id("l0b")];
+    format.extend(head.iter().map(|&id| SavedFormat::id(id)));
 
     let mut trainer = ValueTrainerBuilder::default()
         .dual_perspective()
@@ -164,13 +199,7 @@ fn main() {
         .output_buckets(MaterialCount::<OUTPUT_BUCKETS>)
         // Float weights, unfolded and untransposed: bullet_to_e2nn.py folds,
         // quantises and writes the engine's file (and can rescale it).
-        .save_format(&[
-            SavedFormat::id("l0w"),
-            SavedFormat::id("l0f"),
-            SavedFormat::id("l0b"),
-            SavedFormat::id("l1w"),
-            SavedFormat::id("l1b"),
-        ])
+        .save_format(&format)
         .loss_fn(|output, target| output.sigmoid().power_error(target, LOSS_POWER))
         .build(|builder, stm_inputs, ntm_inputs, output_buckets| {
             // As train.py: the shared rows start like a 768-input layer
@@ -181,6 +210,31 @@ fn main() {
             let l0w = builder.new_weights("l0w", Shape::new(hidden, rows), InitSettings::Zeroed);
             let l0b = builder.new_weights("l0b", Shape::new(hidden, 1), InitSettings::Normal { mean: 0.0, stdev: s768 });
             let ft = |input| (l0w + l0f.repeat(king_buckets)).matmul(input) + l0b;
+
+            if pairwise {
+                // Each half of the units from its own rows of the weights
+                // (bullet's multi-layer example; cheaper than slicing the units).
+                let half = |input, start: usize, end: usize| {
+                    ((l0w + l0f.repeat(king_buckets)).slice_rows(start, end).matmul(input) + l0b.slice_rows(start, end))
+                        .crelu()
+                };
+                let h = hidden / 2;
+                let stm = half(stm_inputs, 0, h) * half(stm_inputs, h, hidden);
+                let ntm = half(ntm_inputs, 0, h) * half(ntm_inputs, h, hidden);
+                let layer = |id: &str, inputs: usize, outputs: usize| {
+                    let s = (1.0 / inputs as f32).sqrt() / 3f32.sqrt();
+                    let init = || InitSettings::Normal { mean: 0.0, stdev: s };
+                    let w = builder.new_weights(&format!("{id}w"), Shape::new(OUTPUT_BUCKETS * outputs, inputs), init());
+                    let b = builder.new_weights(&format!("{id}b"), Shape::new(OUTPUT_BUCKETS * outputs, 1), init());
+                    (w, b)
+                };
+                let (p1w, p1b) = layer("p1", hidden, L1);
+                let (p2w, p2b) = layer("p2", L1, L2);
+                let (p3w, p3b) = layer("p3", L2, 1);
+                let h1 = (p1w.matmul(stm.concat(ntm)) + p1b).select(output_buckets).crelu();
+                let h2 = (p2w.matmul(h1) + p2b).select(output_buckets).crelu();
+                return (p3w.matmul(h2) + p3b).select(output_buckets);
+            }
 
             // Output layers: torch.nn.Linear(2 x hidden, 8)'s scale.
             let s_out = (1.0 / (2 * hidden) as f32).sqrt() / 3f32.sqrt();
@@ -204,12 +258,16 @@ fn main() {
         "l0f",
         AdamWParams { min_weight: -SHARED_CLIP, max_weight: SHARED_CLIP, ..plain },
     );
+    if pairwise {
+        trainer.optimiser.set_params_for_weight("p1w", AdamWParams { min_weight: -L1_CLIP, max_weight: L1_CLIP, ..plain });
+    }
 
     let mut start = 1;
     if let Some(file) = &a.init_from {
         // Only the weights named in the file are replaced (all five from
-        // e2nn_to_bullet.py); a size mismatch (hidden units, king buckets)
-        // stops here.
+        // e2nn_to_bullet.py, the first layer's three with --ft-only); a name
+        // the network does not have or a size mismatch (hidden units, king
+        // buckets) stops here.
         trainer.optimiser.load_weights_from_file(file).expect("--init-from: could not load the weights");
         println!("Warm start from {file}");
     }
@@ -227,7 +285,7 @@ fn main() {
             start_superbatch: start,
             end_superbatch: a.superbatches,
         },
-        wdl_scheduler: wdl::ConstantWDL { value: a.wdl },
+        wdl_scheduler: wdl::LinearWDL { start: a.wdl, end: a.wdl_end.unwrap_or(a.wdl) },
         lr_scheduler: lr::CosineDecayLR { initial_lr: a.lr, final_lr: a.lr * a.lr_end, final_superbatch: a.superbatches },
         save_rate: a.save_rate,
     };
