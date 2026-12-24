@@ -28,6 +28,12 @@ TUNE_PARAM(RFP_MARGIN, 72, 20, 250);
 // 8.3.1 does for the quiescence stand pat (both cut on the net's guess
 // alone). 0 = off.
 TUNE_PARAM(RFP_SOFT, 0, 0, 1);  // H0 on 8.3.1
+// Deeper reverse futility: also cut at RFP_DEPTH < depth <= RFP_DEEP_DEPTH,
+// with RFP_DEEP_QUAD cp per extra ply squared on top of the linear margin,
+// so the deeper cuts need a clearly bigger lead. 0 = off. (Tried once at
+// depth 7 with the linear margin only, bundled with an LMR change: H0.)
+TUNE_PARAM(RFP_DEEP_DEPTH, 7, 0, 12);
+TUNE_PARAM(RFP_DEEP_QUAD, 30, 0, 200);
 
 // Futility: at depth <= FUT_DEPTH, skip quiet moves when the static
 // evaluation plus FUT_BASE + FUT_MARGIN per ply can't reach alpha.
@@ -879,7 +885,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         return tt_score - TT_PROBCUT_MARGIN;
       // Reverse futility: so far ahead that a shallow search won't change it
       // (a little sooner when the position is getting better).
-      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta)
+      const int rfp_extra = depth > RFP_DEPTH ? int(RFP_DEEP_QUAD) * (depth - RFP_DEPTH) * (depth - RFP_DEPTH) : 0;
+      if ((depth <= RFP_DEPTH || depth <= RFP_DEEP_DEPTH) &&
+          eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth - rfp_extra + (improving ? int(IMPROVING_RFP) : 0) >= beta)
         return RFP_SOFT && !is_mate_score(eval) ? (eval + beta) / 2 : eval;
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
