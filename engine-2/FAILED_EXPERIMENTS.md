@@ -53,6 +53,35 @@ negative. The 16-centipawn window is already narrow, and the score's
 change between depths is mostly odd-even noise rather than a trend, so
 shifting the centre caused about as many extra re-searches as it saved.
 Switched off (`ASP_TREND_PCT` 0) in `b63f753`.
+## Pairwise net v23 (pairwise -> 16 -> 32 -> 1), on 8.13 (Dec 2026)
+
+**Change:** network only. bullet `train --arch pairwise`: 1536 units
+clipped (not squared), unit i x unit i + 768 on each side, then 16 and
+32 clipped units to the output, one set per output bucket (the engine's
+version-4 extra-layer path). First layer warm-started from 8.6's
+(`e2nn_to_bullet.py --ft-only`), extra layers from scratch; 150
+superbatches on the 1.77B positions, LR 1e-3 cosine to 1e-5, result
+weight 0.4. Final running loss 0.00610. Scale about 8.6's (slope 0.945,
+correlation 0.979 on 500 positions).
+
+**Result:** SPRT [0, 5] against 8.13 at 8+0.08, 4 at a time: **H0
+after 646 games, -20.5 +/- 12.0**, +58 -96 =492, pentanomial
+[5, 70, 207, 40, 1] (`matches/sprt-v23-8s.log`). At 40+0.4 (4 cores), stopped by hand after 182 games:
+-19.1 +/- 21.6 (+16 -26 =140, pentanomial [1, 18, 63, 8, 1], LLR -0.79,
+`matches/sprt-v23-40s.log`); the same deficit as at 8s, so more time does not help.
+
+**Speed:** about 10-15% fewer nodes/s than 8.6's net (bench, noisy VM;
+callgrind +10% instructions a node). The trained first layer is far
+denser than 8.6's: 33% of units above 0 (8.6: 8%) and 6% of pairwise
+products non-zero (1%), so the first extra layer, which skips zero
+inputs, has about 6x the work. A test net with 8.6's first layer and
+random extra layers had looked as fast as 8.6.
+
+**Commentary:** the speed costs perhaps 5-8 Elo at 8+0.08, so most of
+the -20 is the evaluation itself. As with the 256-unit `--layers` test,
+lower loss did not become better play. Untried: a longer run (300+
+superbatches) or a second warm start from v23; pairwise straight to the
+output without the extra layers; a sparsity penalty on the first layer.
 
 ## Capture-history pruning in quiescence, on 8.12 (Dec 2026)
 

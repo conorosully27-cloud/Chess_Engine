@@ -18,7 +18,11 @@ namespace chess {
 
 namespace {
 
-constexpr const char* ENGINE_NAME = "ChessMcEngineFace 8.14";
+// The most search threads "Threads" accepts (each helper keeps about 6 MB of
+// its own tables).
+constexpr int MAX_THREADS = 64;
+
+constexpr const char* ENGINE_NAME = "ChessMcEngineFace 8.15";
 constexpr const char* ENGINE_AUTHOR = "Conor O'Sullivan";
 
 std::mutex output_mutex;
@@ -105,6 +109,8 @@ void set_option(std::istringstream& in, int& move_overhead, Searcher& searcher) 
     move_overhead = std::clamp(n, 0, 5000);
   } else if (name == "Hash") {
     searcher.set_hash_mb(std::size_t(std::clamp(n, 1, 65536)));
+  } else if (name == "Threads") {
+    searcher.set_threads(std::clamp(n, 1, MAX_THREADS));
   } else {
 #ifdef ENGINE_TUNE
     for (const tune::Param& p : tune::params())
@@ -167,6 +173,7 @@ void uci_loop() {
       uci_send(std::string("id name ") + ENGINE_NAME);
       uci_send(std::string("id author ") + ENGINE_AUTHOR);
       uci_send("option name Hash type spin default 64 min 1 max 65536");
+      uci_send("option name Threads type spin default 1 min 1 max " + std::to_string(MAX_THREADS));
       uci_send("option name Move Overhead type spin default 50 min 0 max 5000");
       uci_send("option name EvalFile type string default <empty>");
 #ifdef ENGINE_SYZYGY

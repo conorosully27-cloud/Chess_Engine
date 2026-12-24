@@ -9,7 +9,7 @@ folder holds the pieces that connect it to Engine 2:
 | `src/bin/convert.rs` | our datagen records -> bullet's records, last 1% of each file to a validation file | no |
 | `bullet-utils shuffle` | bullet reads data in order, so the training file is shuffled once | no |
 | `src/bin/train.rs` | 7.3 / 8.x's recipe on bullet (4 mirrored king buckets, factoriser, bucket decay 1, SCReLU, 8 output buckets, power-2.5 loss, result weight 0.4, cosine LR 1e-3 -> 1e-5) | **yes** (CUDA) |
-| `../nnue/bullet_to_e2nn.py` | a checkpoint's `raw.bin` -> an engine network file (fine output, optional `--scale`) | no |
+| `../nnue/bullet_to_e2nn.py` | a checkpoint's `raw.bin` -> an engine network file (fine output, or version 4 from `--arch pairwise`; optional `--scale`) | no |
 
 Checked in the cloud (no GPU there, so not the training itself):
 - **convert:** on 200,000 positions, the inputs bullet computes from the
@@ -19,6 +19,20 @@ Checked in the cloud (no GPU there, so not the training itself):
 - **bullet_to_e2nn.py:** given a known net in `raw.bin`'s layout it writes a
   byte-identical file to `export.py --fine-output`, with and without `--scale`.
 - **train.rs:** type-checks against bullet (pinned to commit `d8a6bee`).
+
+**Pairwise (`train --arch pairwise`):** the first layer as above but its
+units clipped, not squared; on each side unit i is multiplied by unit
+i + hidden/2, and the 2 x 768 products go through 16 and then 32 clipped
+units to the output, each layer one set per output bucket. This is the
+engine's existing extra-layer path (network file version 4, activation 3,
+`src/nnue.cpp`), so the engine needs no change. bullet_to_e2nn.py tells the
+two layouts apart by size. Checked in the cloud: a checkpoint in this layout
+(8.6's first layer, random extra layers) converts, loads, and the engine's
+evaluations match a float forward pass of the same graph to 1.2 cp on
+average (max 9) over 197 middlegame positions; search speed about 8.6's.
+Warm start from an engine net's first layer only:
+`e2nn_to_bullet.py nets/engine-8.6.nnue init-ft.bin --ft-only`, then
+`train --arch pairwise --init-from init-ft.bin ...`.
 
 Not in bullet (yet): train.py's moving average of the weights (`--ema`,
 about 0.1% validation on CPU tests) and a validation loss (use `diagnose.py`
