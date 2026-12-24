@@ -6,6 +6,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 `../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
 history behind the search and evaluation.
 
+## Failed: reply history counted double in ordering (Dec 24, swarm-ordering)
+
+`CONT1_ORDER_PCT` 200 (commit 929dca3) vs 8.15: 8+0.08 **H0** at 1,014 games, +95 -126 =793, -10.6 +/- 9.2 Elo, LLR -2.95; no 40+0.4 run. Followed by 50%.
+
 ## Failed: quiet-check ordering (Dec 24, swarm-ordering)
 
 `CHECK_ORDER` 8000 (commit 917642c) vs 8.14: 8+0.08 stopped at 3,422 games, +1.2 +/- 5.3; 40+0.4 **H0** at 1,942 games, +151 -163 =1628, -2.2 +/- 5.5 Elo, LLR -2.95. Switched off (0). Details in FAILED_EXPERIMENTS.md.

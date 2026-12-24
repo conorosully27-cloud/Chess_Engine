@@ -11,6 +11,26 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Reply history counted double in quiet ordering, on 8.15 (Dec 2026)
+
+**Change** (`CONT1_ORDER_PCT` 200, commit `929dca3`): in quiet move
+ordering, the continuation history keyed by the opponent's last move
+(cont1) counts at 200% instead of 100%. Ordering only; history pruning
+and reductions unchanged. Bench 873970 with it on; 907235 (= 8.15) at 100.
+
+**Result:** SPRT [0, 5] against 8.15 at 8+0.08, 4 at a time, **H0** at
+1,014 games: +95 -126 =793, **Elo -10.6 +/- 9.2**, LOS 1.2%, LLR -2.95.
+Pentanomial [5, 93, 339, 68, 2] (`~/matches/cont1x2-815-stc.log`). No
+40+0.4 run: cut after the clear short time control fail, as the owner
+did for threat correction history.
+
+**Promise beforehand:** 5/10. **Why it failed:** cont1 is the noisiest
+history (one entry per piece-square pair per previous move, so few
+updates each), and doubling it lets a handful of recent cutoffs outrank
+the main history's long record. The clear loss says the weight matters,
+so the opposite direction (50%) was tested next. Code kept with
+`CONT1_ORDER_PCT`; 100 = off.
+
 ## Quiet-check ordering, on 8.14 (Dec 2026)
 
 **Change** (`CHECK_ORDER` 8000, commit `917642c`): in quiet move ordering,
