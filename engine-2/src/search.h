@@ -122,7 +122,9 @@ class SearchWorker {
   // Continuation history (src/movepick.h), indexed [earlier move][this move]
   // by piece * 64 + to; used for the move one ply earlier (the opponent's)
   // and two plies earlier (our own).
-  std::vector<std::int16_t> cont_history_ = std::vector<std::int16_t>(CONT_INDEX * CONT_INDEX);
+  // With CONT_CAPT_SPLIT (search.cpp) there are two such tables: one for
+  // rows after a quiet earlier move and one for rows after a capture.
+  std::vector<std::int16_t> cont_history_ = std::vector<std::int16_t>(2 * CONT_INDEX * CONT_INDEX);
   // Pawn history: quiet-move history by pawn structure, [pawn key slot][piece * 64 + to].
   static constexpr int PAWN_HIST_SIZE = 1024;
   std::vector<std::int16_t> pawn_history_ = std::vector<std::int16_t>(PAWN_HIST_SIZE * CONT_INDEX);
@@ -136,12 +138,15 @@ class SearchWorker {
   int double_exts_[MAX_PLY + 2] = {};  // double extensions on the line from the root to each ply
   int move_number_[MAX_PLY + 1] = {};  // how many legal moves had been tried at each ply, this one included
   int ply_move_[MAX_PLY + 1] = {};
+  int ply_capt_[MAX_PLY + 1] = {};  // 1 if the move made at each ply captured, with CONT_CAPT_SPLIT on; else 0
   int ply_bfly_[MAX_PLY + 1] = {};  // bfly_row * 64 + to of the quiet move made at each ply (main history)
   int ply_bucket_[MAX_PLY + 1] = {};  // threat bucket of the move made at each ply (main history)  // piece * 64 + to of the move made at each ply; -1 for a null move
   // The continuation history row after the move made `back` plies before
   // ply, or nullptr if there was none (before the root, a null move).
   std::int16_t* cont_row(int ply, int back) {
-    return ply < back || ply_move_[ply - back] < 0 ? nullptr : &cont_history_[ply_move_[ply - back] * CONT_INDEX];
+    return ply < back || ply_move_[ply - back] < 0
+               ? nullptr
+               : &cont_history_[(ply_capt_[ply - back] * CONT_INDEX + ply_move_[ply - back]) * CONT_INDEX];
   }
   // Correction history: how far the static evaluation tends to be from the
   // search's result, learned per side to move in 1/CORR_GRAIN centipawns

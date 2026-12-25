@@ -201,6 +201,14 @@ TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
 // ordering, history pruning and reductions next to the one- and two-ply
 // rows, updated the same way. 0 = off (8.0).
 TUNE_PARAM(CONT_PLY4, 0, 0, 1);
+// Capture-split continuation history (swarm-ordering, on 8.16): each
+// continuation row is kept twice, once for an earlier move that was quiet and
+// once for one that captured. What answers a capture (often a recapture or
+// an in-between move) differs from what answers a quiet move to the same
+// square, and sharing a row lets one teach the other noise. Same reads and
+// updates otherwise; the moves read through it are still only quiets.
+// 0 = off (8.16).
+TUNE_PARAM(CONT_CAPT_SPLIT, 1, 0, 1);
 // Eval-change history: when the opponent's last move was quiet, the
 // change in static evaluation it caused (its eval before, ours after)
 // trains the main history of that move: a quiet move that made the
@@ -1024,6 +1032,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           const Move move = pick_next(captures, scores, i);
           if (!pos.see_ge(move, probcut_beta - static_eval) || !pos.legal(move)) continue;
           ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();
+          ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
           pos.make_move(move);
           // A quiescence search first, which is cheap; the real test only if it passes.
           int score = -quiesce(-probcut_beta, -probcut_beta + 1, ply + 1);
@@ -1161,6 +1170,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     double_exts_[ply + 1] = double_exts_[ply] + (extension >= 2);
 
     ply_move_[ply] = piece * 64 + move.to();
+    ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
     ply_bucket_[ply] = bucket;
     ply_bfly_[ply] = bfly * 64 + move.to();
     move_number_[ply] = legal;
@@ -1472,6 +1482,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       continue;  // a safe escape already exists: don't chase losing ones
     if (!pos.legal(move)) continue;
     ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();  // for the child's correction history
+    ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
     pos.make_move(move);
     if (QS_TT) tt_.prefetch(pos.key());
     legal++;
