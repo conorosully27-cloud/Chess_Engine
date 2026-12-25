@@ -2082,3 +2082,21 @@ Ptnml [1, 118, 680, 102, 2].
 alternatives at a singular node are already searched with a null window
 around a lowered beta, and history-based LMR already reduces the quiet ones
 heavily. Untried: only at cut nodes, or only for quiets with negative history.
+
+## Volatility-scaled aspiration window (Dec 2026)
+
+**Change:** the first aspiration window's half-width grows by `ASP_VOL_PCT`
+50% of how far the score moved between the last two depths (switch committed
+off on `claude/zealous-hopper-pz6olf`, `3a3242f`). Bench 907235 -> 899433 on 8.15.
+
+**Result:** SPRT against 8.15 (40+0.4, 64 MB, 4 at a time): H0 after 1,472
+games, +122 -141 =1209, Elo -4.5 +/- 6.6, LOS 9.1%, LLR -3.03,
+Ptnml [4, 95, 557, 76, 4].
+
+**Prior:** 5/10.
+
+**Commentary:** led early (+5 at 260 games) then faded. A wider window costs
+more nodes on every depth where the score then settles, and the fail-high
+re-search is already cheap since 8.10. Together with the trend-shifted
+window, two aspiration variants have now failed: the 16 cp window looks well
+placed. Untried: widening only after a fail on the previous depth.

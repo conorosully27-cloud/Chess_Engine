@@ -336,7 +336,8 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Cut-node double IIR (new idea) | `IIR_CUT_DEPTH` 8 | 885249 (on 8.14) | **Rejected**: H0 vs 8.14 after 1,146 games, -5.5 +/- 7.1 (`FAILED_EXPERIMENTS.md`) |
 | Null-move threat reductions (new idea) | `NULL_THREAT_MARGIN` 250 | 1016142 (on 8.14) | **Stopped flat** vs 8.14 when 8.15 came out: 1,880 games, +1.7 +/- 5.8, LLR -0.48 (`db029af`, left off) |
 | Singular-aware reductions (new idea) | `SING_LMR` 1 | 819467 (on 8.15) | **Rejected** vs 8.15: 1,806 games, -2.7 +/- 5.7, LLR -2.99 |
-| Volatility-scaled aspiration window (new idea) | `ASP_VOL_PCT` 50 | 899433 (on 8.15) | Running vs 8.15 (`~/matches/aspvol815.log`) |
+| Volatility-scaled aspiration window (new idea) | `ASP_VOL_PCT` 50 | 899433 (on 8.15) | **Rejected** vs 8.15: 1,472 games, -4.5 +/- 6.6, LLR -3.03 |
+| History-spared futility (new idea) | `FUT_HIST_DIV` 128 | 864981 (on 8.15) | Running vs 8.15 (`~/matches/futhist815.log`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
