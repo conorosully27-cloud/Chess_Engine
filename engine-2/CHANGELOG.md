@@ -15,6 +15,25 @@ normal search is untouched: bench still **907235**, and 8351071 at depth 16
 before and after. For the app's analysis; not for games (it splits the time
 between the lines).
 
+## 8.16: even-trade pruning in quiescence
+
+8.15 plus `QS_FUT_MARGIN` 120 (`src/search.cpp`): out of check in
+quiescence, when the stand pat is at least 120 centipawns below alpha,
+captures whose SEE is below 1 (even trades) are skipped, since they leave
+the side still short of alpha. Bench **890519** (8.15: 907235; with
+`QS_FUT_MARGIN` 0 it is 907235 again).
+
+**Against 8.15** (40+0.4, SPRT [0, 5], 4 at a time, cloud container):
+released by the owner at 3,400 games under the LOS rule, before H1:
++269 -223 =2908, **+4.7 +/- 4.0**, LOS 98.9%, LLR 2.59, Ptnml
+[2, 170, 1313, 210, 5] (`~/matches/qsfut-ltc.log`). Above 95% LOS since
+about game 1,100.
+
+Also `tests/search_test.cpp`: the MultiPV test's searches now start with
+`new_game()`, which clears the global eval cache; otherwise the second of
+two back-to-back searches could differ by a few nodes because of the first
+one's cache.
+
 ## 8.15: fine-tuned net v24, Threads option
 
 8.14 with a new built-in network, `nets/engine-8.15.nnue` (v24): 8.6's net

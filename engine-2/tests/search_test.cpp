@@ -154,6 +154,7 @@ void test_multipv() {
     clear_eval_cache();  // the global cache (lazy evaluation) would carry over between runs
     TranspositionTable tt(16);
     SearchWorker worker(tt);
+    worker.new_game();  // also clears the global eval cache, so each run starts alike
     Position pos(fen);
     SearchLimits limits;
     limits.depth = depth;
