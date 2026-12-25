@@ -361,8 +361,8 @@ enough evidence (`~/matches/831-vs-83-8s.log`). Bench **1003661**. Baseline for 
 `~/matches/engine2-8.3.1`.
 
 **Search ideas tried Dec 11-13 (branch `claude/cool-bardeen-9xe4gd`).**
-None passed, and each was reverted, so the branch's engine equals 8.14
-(except LATE_CUT_BONUS, still under test).
+None passed, and each was reverted, so the branch's engine equals 8.16
+(except the idea under test).
 They were tested at 8+0.08 first, with SPRT [0, 10]. An idea that scored
 -3 Elo or better there went on to 40+0.4 with SPRT [0, 5]. The first
 seven were tested against 8.3 and the last against 8.3.1. Logs are
@@ -415,14 +415,20 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
 - **LATE_CUT_BONUS** (`98c9ff4`, vs 8.14): a quiet move that cuts off
   gets 10% (`LATE_CUT_PCT`) more history bonus for each quiet tried
   before it, up to 8. Bench 953911. At 8s: 1,776 games, +1.0 +/- 7.1,
-  +206 -201 =1369, H0 (LLR -3.01). At 40s: running (`~/latecut-40s.log`).
+  +206 -201 =1369, H0 (LLR -3.01). At 40s vs 8.14: stopped at 1,720
+  games, +3.4 +/- 5.3, +126 -109 =1485, LLR +0.63, to retest on 8.15.
+  Vs 8.15 at 40s (bench 953063): stopped at 3,422 games, +1.8 +/- 4.2,
+  +270 -252 =2900, LLR -0.72, to retest on 8.16. Vs 8.16 at 40s (bench
+  888087): 748 games, -8.4 +/- 8.3, +48 -66 =634, H0 (LLR -2.95).
+- **VOLATILE_RFP** (vs 8.16): the reverse-futility margin grows by 25%
+  (`VOL_RFP_PCT`) of |static eval - static eval two plies ago|, capped
+  at 200cp (`VOL_RFP_CAP`). Bench 880233. At 8s: running
+  (`~/volrfp-8s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
 
-Untested ideas, in queue order:
-- **VOLATILE_RFP**: raise the reverse-futility margin when the static
-  eval swung a lot since our previous move (|eval - eval two plies ago|).
+Untested ideas, in queue order: none yet.
 
 **Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
 v17-1536-warm's final net (epoch 10, `nets/engine-8.3.nnue`, x1.021 to
