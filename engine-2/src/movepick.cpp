@@ -31,6 +31,13 @@ TUNE_PARAM(CHECK_ORDER, 0, 0, 32000);
 // history pruning and reductions keep their own sums. 100 = off (8.15).
 // 200 lost (-10.6) and 50 lost (-3.6), both at 8+0.08 (FAILED_EXPERIMENTS.md).
 TUNE_PARAM(CONT1_ORDER_PCT, 100, 0, 400);
+// Main-history weight (swarm-ordering, on 8.15): in quiet move ordering the
+// threat-bucketed butterfly history counts at MAIN_ORDER_PCT percent. It has
+// the most updates per entry, so it is the steadiest of the summed tables;
+// raising it leans ordering on the long record over the sparse continuation
+// tables. Ordering only; pruning and reductions keep their own sums.
+// 100 = off (8.15).
+TUNE_PARAM(MAIN_ORDER_PCT, 200, 0, 400);
 
 namespace {
 
@@ -89,6 +96,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
     else {
       const int index = pos.piece_on(m.from()) * 64 + m.to();
       score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][m.to()];
+      if (MAIN_ORDER_PCT != 100) score = score * MAIN_ORDER_PCT / 100;
       if (cont1) score += CONT1_ORDER_PCT == 100 ? cont1[index] : cont1[index] * CONT1_ORDER_PCT / 100;
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
@@ -152,6 +160,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       const Square to = m.to();
       const int index = pc * 64 + to;
       score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][to];
+      if (MAIN_ORDER_PCT != 100) score = score * MAIN_ORDER_PCT / 100;
       if (cont1) score += CONT1_ORDER_PCT == 100 ? cont1[index] : cont1[index] * CONT1_ORDER_PCT / 100;
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
