@@ -11,6 +11,35 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Optimism (root-score bias in static eval), on 8.14 and 8.15 (Dec 2026)
+
+**Change:** `OPT_MAX` 40, `OPT_DIV` 150 (commit `bc013d1`, now off).
+From depth 5, each iteration sets an optimism value from the previous
+iteration's score, `40 * s / (|s| + 150)`. It is added to the static eval
+in `negamax` and to the stand-pat in quiescence. The sign is flipped for
+the side not to move at the root, and it is scaled down with material
+(full at 24 minor-piece units, zero with no pieces). Bench 940399 on 8.14,
+825260 on 8.15.
+
+**Result:**
+- On 8.14, vs 8.14 at 8+0.08: stopped by the owner at 3,180 games,
+  +4.2 +/- 5.3, LOS 93.9%, LLR 1.15.
+- On 8.14, vs 8.14 at 40+0.4: stopped at 2,842 games when 8.15 came out,
+  +207 -176 =2459, +3.8 +/- 4.2, LOS 96.2%, LLR 1.42,
+  pentanomial [1, 131, 1128, 158, 3].
+- On 8.15, vs 8.15 at 40+0.4, SPRT [0, 5], 4 at a time: **H0 after
+  3,332 games, 0.0 +/- 4.0**, +228 -228 =2876, pentanomial
+  [4, 178, 1302, 178, 4], LLR -2.95 (`~/matches/opt-815-ltc.log`).
+
+**Promise:** 6/10.
+
+**Why it failed:** on 8.14's net it looked like a small gain at both
+time controls. On 8.15 (the v24 net) it was dead level for the whole
+run, finishing at exactly 50% with a symmetric pentanomial. The newer
+net probably already gives the side that is better enough confidence,
+so the bias adds nothing. It also made the combined candidate no better
+(entry below).
+
 ## Pairwise net v23 (pairwise -> 16 -> 32 -> 1), on 8.13 (Dec 2026)
 
 **Change:** network only. bullet `train --arch pairwise`: 1536 units
