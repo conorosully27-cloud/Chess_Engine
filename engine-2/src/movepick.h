@@ -85,7 +85,7 @@ Move pick_next(MoveList& list, int* scores, int i);
 // The moves of a main-search node in score_moves' order (ties aside), each
 // pseudo-legal move once: the hash move before anything is generated, the
 // captures that don't lose material (SEE tested as each is reached), the
-// killer moves (before the quiet moves are generated, so a killer's cutoff
+// killer moves and the countermove (before the quiet moves are generated, so a killer's cutoff
 // saves generating and scoring them; unless a pawn can promote by a push,
 // as promotions come before killers), the other quiet moves, then the
 // captures that lose material. next() returns an empty move when there
@@ -95,8 +95,9 @@ class MovePicker {
   MovePicker(const Position& pos, Move tt_move, Move killer1, Move killer2, const HistoryTable& history,
              ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr, const CaptureHistory* capt = nullptr,
              ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0,
-             ContHistoryRow low_ply = nullptr, int low_ply_pct = 0, bool lazy_threats = false)
-      : pos_(pos), tt_move_(tt_move), killer1_(killer1), killer2_(killer2), history_(history), cont1_(cont1),
+             ContHistoryRow low_ply = nullptr, int low_ply_pct = 0, bool lazy_threats = false, Move counter = Move())
+      : pos_(pos), tt_move_(tt_move), killer1_(killer1), killer2_(killer2),
+        counter_(counter == killer1 || counter == killer2 ? Move() : counter), history_(history), cont1_(cont1),
         cont2_(cont2), cont4_(cont4), pawn_(pawn), low_ply_(low_ply), low_ply_pct_(low_ply_pct), capt_(capt),
         threats_(threats), threats_ready_(!lazy_threats) {}
 
@@ -118,6 +119,10 @@ class MovePicker {
 
   const Position& pos_;
   const Move tt_move_, killer1_, killer2_;
+  // The countermove: the quiet move that last refuted the opponent's last
+  // move (piece and target), tried right after the killers; empty when off
+  // or when it is one of the killers.
+  const Move counter_;
   const HistoryTable& history_;
   const ContHistoryRow cont1_, cont2_, cont4_;
   const ContHistoryRow pawn_;  // pawn history row for this pawn structure, or nullptr
@@ -135,6 +140,7 @@ class MovePicker {
   bool killers_first_ = false;   // the killers are tried before the quiet moves (no push promotions)
   bool killer1_emitted_ = false; // killer1_ was already returned in KILLERS stage
   bool killer2_emitted_ = false; // killer2_ was already returned in KILLERS stage
+  bool counter_emitted_ = false; // counter_ was already returned in KILLERS stage
   bool skip_quiets_ = false;
   bool checks_only_ = false;     // GEN_QUIETS generated quiet checks only (plus push promos if any)
 };

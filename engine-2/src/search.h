@@ -117,6 +117,9 @@ class SearchWorker {
   TranspositionTable& tt_;
   Position* pos_ = nullptr;
   Move killers_[MAX_PLY][2] = {};
+  // Countermoves (COUNTER_MOVE): by the opponent's last move (piece * 64 +
+  // to), the quiet move that last caused a beta cutoff in reply to it.
+  Move counter_moves_[CONT_INDEX] = {};
   HistoryTable history_ = {};  // src/movepick.h: [threat bucket][colour * 64 + from][to]
   CaptureHistory capt_history_ = {};  // src/movepick.h
   // Continuation history (src/movepick.h), indexed [earlier move][this move]

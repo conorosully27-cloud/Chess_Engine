@@ -197,6 +197,10 @@ TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
 // it came after PRIOR_LATE_MOVE others (ordering had it wrong).
 TUNE_PARAM(PRIOR_BONUS_PCT, 0, 0, 300);  // v2 at 50: -1.7 over 602 games, off
 TUNE_PARAM(PRIOR_LATE_MOVE, 6, 1, 30);
+// Countermove heuristic: a table by the opponent's last move (piece and
+// target square) holding the quiet move that last cut off in reply to it;
+// that move is tried right after the killers. 0 = off.
+TUNE_PARAM(COUNTER_MOVE, 1, 0, 1);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
@@ -585,6 +589,7 @@ void SearchWorker::new_game() {
   std::fill(&capt_history_[0][0][0], &capt_history_[0][0][0] + PIECE_NB * 64 * 6, std::int16_t(0));
   std::fill(cont_history_.begin(), cont_history_.end(), std::int16_t(0));
   std::fill(pawn_history_.begin(), pawn_history_.end(), std::int16_t(0));
+  std::fill(std::begin(counter_moves_), std::end(counter_moves_), Move());
   std::fill(&corr_history_[0][0], &corr_history_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(&corr_non_pawn_[0][0][0], &corr_non_pawn_[0][0][0] + COLOR_NB * COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(corr_cont_.begin(), corr_cont_.end(), std::int16_t(0));
@@ -1038,6 +1043,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   int quiets_count = 0;
 
   const Move killer1 = killers_[ply][0], killer2 = killers_[ply][1];
+  const int counter_index = COUNTER_MOVE && ply >= 1 ? ply_move_[ply - 1] : -1;
+  const Move counter_move = counter_index >= 0 ? counter_moves_[counter_index] : Move();
   std::int16_t* const cont1 = cont_row(ply, 1);
   std::int16_t* const cont2 = cont_row(ply, 2);
   std::int16_t* const cont4 = CONT_PLY4 ? cont_row(ply, 4) : nullptr;
@@ -1045,7 +1052,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   std::int16_t* const low_ply_row = LOW_PLY_HIST && ply < LOW_PLY_N ? low_ply_history_[ply] : nullptr;
   MovePicker picker(pos, skipping ? root_hint_ : excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST));
+                    pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST), counter_move);
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;
@@ -1254,6 +1261,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
               killers_[ply][1] = killer1;
               killers_[ply][0] = move;
             }
+            if (counter_index >= 0) counter_moves_[counter_index] = move;
             const auto cont_add = [&](std::int16_t* row, int index, int amount) {
               if (row) row[index] = std::int16_t(gravity(row[index], amount, CONT_HIST_GRAVITY));
             };
