@@ -95,9 +95,11 @@ class MovePicker {
   MovePicker(const Position& pos, Move tt_move, Move killer1, Move killer2, const HistoryTable& history,
              ContHistoryRow cont1 = nullptr, ContHistoryRow cont2 = nullptr, const CaptureHistory* capt = nullptr,
              ContHistoryRow pawn = nullptr, ContHistoryRow cont4 = nullptr, Bitboard threats = 0,
-             ContHistoryRow low_ply = nullptr, int low_ply_pct = 0, bool lazy_threats = false, Move counter = Move())
+             ContHistoryRow low_ply = nullptr, int low_ply_pct = 0, bool lazy_threats = false, Move counter = Move(),
+             int counter_bonus = 0)
       : pos_(pos), tt_move_(tt_move), killer1_(killer1), killer2_(killer2),
-        counter_(counter == killer1 || counter == killer2 ? Move() : counter), history_(history), cont1_(cont1),
+        counter_(counter == killer1 || counter == killer2 ? Move() : counter), counter_bonus_(counter_bonus),
+        history_(history), cont1_(cont1),
         cont2_(cont2), cont4_(cont4), pawn_(pawn), low_ply_(low_ply), low_ply_pct_(low_ply_pct), capt_(capt),
         threats_(threats), threats_ready_(!lazy_threats) {}
 
@@ -123,6 +125,9 @@ class MovePicker {
   // move (piece and target), tried right after the killers; empty when off
   // or when it is one of the killers.
   const Move counter_;
+  // When > 0, the countermove is not tried early but gets this bonus on its
+  // history score among the quiet moves.
+  const int counter_bonus_;
   const HistoryTable& history_;
   const ContHistoryRow cont1_, cont2_, cont4_;
   const ContHistoryRow pawn_;  // pawn history row for this pawn structure, or nullptr

@@ -201,6 +201,9 @@ TUNE_PARAM(PRIOR_LATE_MOVE, 6, 1, 30);
 // target square) holding the quiet move that last cut off in reply to it;
 // that move is tried right after the killers. 0 = off.
 TUNE_PARAM(COUNTER_MOVE, 0, 0, 1);  // -7.6 at 8+0.08 on 8.16, off
+// v2: 1 or more = the countermove is not tried early but gets this bonus
+// on its quiet-ordering score (history sum). 0 = off.
+TUNE_PARAM(COUNTER_BONUS, 8000, 0, 40000);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
@@ -1043,7 +1046,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   int quiets_count = 0;
 
   const Move killer1 = killers_[ply][0], killer2 = killers_[ply][1];
-  const int counter_index = COUNTER_MOVE && ply >= 1 ? ply_move_[ply - 1] : -1;
+  const int counter_index = (COUNTER_MOVE || COUNTER_BONUS) && ply >= 1 ? ply_move_[ply - 1] : -1;
   const Move counter_move = counter_index >= 0 ? counter_moves_[counter_index] : Move();
   std::int16_t* const cont1 = cont_row(ply, 1);
   std::int16_t* const cont2 = cont_row(ply, 2);
@@ -1052,7 +1055,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   std::int16_t* const low_ply_row = LOW_PLY_HIST && ply < LOW_PLY_N ? low_ply_history_[ply] : nullptr;
   MovePicker picker(pos, skipping ? root_hint_ : excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST), counter_move);
+                    pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST), counter_move,
+                    COUNTER_MOVE ? 0 : COUNTER_BONUS);
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;
