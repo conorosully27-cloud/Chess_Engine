@@ -200,6 +200,8 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Dec 25): ProbCut margin cut when improving** (PROBCUT_IMPROVING 60; swarm-pruning `d5187de`, switched off): vs 8.15, -3.1 +/- 8.7 at 1,340 games at 8+0.08 (stopped by the owner), H0 at 40+0.4 at 1,488 games, -3.5 +/- 6.2, LLR -2.95 (see FAILED_EXPERIMENTS.md).
+
 **Failed (Dec 24): deeper RFP with quadratic margin** (RFP_DEEP_DEPTH 7, RFP_DEEP_QUAD 30; swarm-pruning `3e10f13`, switched off): vs 8.15, +3.1 +/- 9.0 at 1,120 games at 8+0.08 (stopped by the owner), H0 at 40+0.4 at 854 games, -8.1 +/- 8.2, LLR -2.95 (see FAILED_EXPERIMENTS.md).
 
 **Failed (Dec 24): SPSA of 14 pruning/extension values** (30+0.3, 6,000 pairs on 8.12; swarm-pruning `6c73bf3`, reverted): stopped by the owner vs 8.14, -7.6 +/- 10.9 at 780 games at 8+0.08, and +0.3 +/- 4.7 at 2,618 games at 40+0.4, LLR -1.92 (see FAILED_EXPERIMENTS.md).

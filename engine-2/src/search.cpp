@@ -263,7 +263,7 @@ TUNE_PARAM(PROBCUT_REDUCTION, 4, 2, 6);
 // ProbCut margin when the static eval is improving: PROBCUT_MARGIN minus
 // PROBCUT_IMPROVING cp, so an improving node tries ProbCut more readily.
 // 0 = off (8.15).
-TUNE_PARAM(PROBCUT_IMPROVING, 60, 0, 200);
+TUNE_PARAM(PROBCUT_IMPROVING, 0, 0, 200);
 // Table ProbCut: a stored lower bound from a search up to TT_PROBCUT_SLACK
 // plies shallower than this one that beats beta by TT_PROBCUT_MARGIN is
 // taken as a cutoff here, without a search (the table already ran the

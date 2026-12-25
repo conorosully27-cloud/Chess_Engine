@@ -11,6 +11,26 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## ProbCut margin cut when improving, on 8.15 (Dec 2026)
+
+**Change** (commit `d5187de` on `claude/swarm-pruning`, switch
+`PROBCUT_IMPROVING`, now 0 = off): when the static eval is improving, ProbCut
+uses beta + PROBCUT_MARGIN - 60 instead of beta + PROBCUT_MARGIN (190), so
+ProbCut is tried and passes more readily. Bench 784187 (off: 907235).
+
+**Results** (SPRT [0,5] vs 8.15):
+- 8+0.08: stopped by the owner at 1,340 games, -3.1 +/- 8.7, LLR -1.43,
+  pentanomial [8, 122, 420, 114, 6].
+- 40+0.4: **H0** at 1,488 games, -3.5 +/- 6.2 Elo, LOS 13.5%, LLR -2.95,
+  pentanomial [5, 82, 583, 71, 3].
+
+**Prior:** 4/10.
+
+**Why it failed:** a lower margin only makes ProbCut cut more often on weaker
+evidence; with the null move, RFP and the improving terms already acting on
+these nodes, the extra cuts were slightly wrong more often than they saved
+time. A higher margin when not improving (the other direction) is untried.
+
 ## Deeper reverse futility with a quadratic margin, on 8.15 (Dec 2026)
 
 **Change** (commit `3e10f13` on `claude/swarm-pruning`, switch
