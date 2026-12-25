@@ -153,6 +153,7 @@ void test_multipv() {
   const auto run = [](const char* fen, int multipv, int depth, std::vector<std::string>& last) {
     TranspositionTable tt(16);
     SearchWorker worker(tt);
+    worker.new_game();  // also clears the global eval cache, so each run starts alike
     Position pos(fen);
     SearchLimits limits;
     limits.depth = depth;
