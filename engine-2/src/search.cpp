@@ -203,7 +203,7 @@ TUNE_PARAM(PRIOR_LATE_MOVE, 6, 1, 30);
 TUNE_PARAM(COUNTER_MOVE, 0, 0, 1);  // -7.6 at 8+0.08 on 8.16, off
 // v2: 1 or more = the countermove is not tried early but gets this bonus
 // on its quiet-ordering score (history sum). 0 = off.
-TUNE_PARAM(COUNTER_BONUS, 8000, 0, 40000);
+TUNE_PARAM(COUNTER_BONUS, 0, 0, 40000);  // 8000: -3.8 at 8+0.08 on 8.16, off
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in

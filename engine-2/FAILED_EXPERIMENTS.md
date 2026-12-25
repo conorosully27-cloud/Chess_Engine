@@ -11,7 +11,7 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
-## Countermove heuristic, on 8.16 (Dec 2026)
+## Countermove heuristic (two versions), on 8.16 (Dec 2026)
 
 **Change** (`COUNTER_MOVE` 1 in `src/search.cpp`, commit `30586c5`, own
 code): a table by the opponent's last move (piece * 64 + to, as the
@@ -33,6 +33,16 @@ move (cont1) already holds this information, graded instead of a single
 last-cutoff move, so a fixed slot ahead of all history-ordered quiets
 mostly displaces better-scored moves. Off (`COUNTER_MOVE` 0, bench
 890519 = 8.16).
+
+**v2** (`COUNTER_BONUS` 8000, commit `b01877e`): no early slot; the
+countermove instead gets +8000 on its quiet-ordering score (the history
+sum, each table within about +/-15000), so it competes with the
+history-ordered quiets. Bench 964119 (+8%). 8+0.08 screen, SPRT [0, 5],
+stopped at the 1,000-game cap: +110 -121 =769, **Elo -3.8 +/- 10.1**,
+LOS 22.9%, LLR -1.19. Pentanomial [8, 85, 323, 78, 6]
+(`~/matches/counter2-stc.log`). Also flat to worse: the table adds
+nothing the continuation history doesn't already know. Both off
+(`COUNTER_MOVE` 0, `COUNTER_BONUS` 0, bench 890519).
 
 ## Optimism, on 8.14 (Dec 2026)
 
