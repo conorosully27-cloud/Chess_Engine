@@ -69,6 +69,12 @@ TUNE_PARAM(LMP_IMPROVING_PCT, 100, 100, 300);  // 150 tested on 7.5: -1, off
 TUNE_PARAM(IMPROVING_RFP, 53, 0, 150);
 TUNE_PARAM(IMPROVING_LMR, 1, 0, 2);
 TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
+// Opponent worsening: when the opponent's last move (not a null move) left
+// the position better for us by their own static evaluation (our static
+// eval now plus theirs one ply earlier above WORSEN_THRESH cp), reverse
+// futility returns WORSEN_RFP cp sooner. 0 = off (8.16).
+TUNE_PARAM(WORSEN_RFP, 30, 0, 150);
+TUNE_PARAM(WORSEN_THRESH, 20, -100, 300);
 
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
 TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
@@ -959,11 +965,15 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   }
   const bool improving = !in_check && (ply < 2 || eval_stack_[ply - 2] == EVAL_NONE || static_eval > eval_stack_[ply - 2]);
   const int eval = static_eval;
+  const bool opp_worsened = WORSEN_RFP && !in_check && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0 &&
+                            eval_stack_[ply - 1] + static_eval > WORSEN_THRESH;
   if (!in_check) {
     if (!pv_node && !excluding && !is_mate_score(beta)) {
       // Reverse futility: so far ahead that a shallow search won't change it
       // (a little sooner when the position is getting better).
-      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta)
+      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) +
+                                  (opp_worsened ? int(WORSEN_RFP) : 0) >=
+                              beta)
         return RFP_SOFT && !is_mate_score(eval) ? (eval + beta) / 2 : eval;
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
