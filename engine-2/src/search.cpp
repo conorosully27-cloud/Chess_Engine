@@ -35,6 +35,14 @@ TUNE_PARAM(RFP_SOFT, 0, 0, 1);  // H0 on 8.3.1
 TUNE_PARAM(FUT_DEPTH, 6, 1, 8);
 TUNE_PARAM(FUT_BASE, -3, -100, 300);
 TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
+// History-aware quiet futility: when > 0, futility is decided per quiet
+// move, the margin raised by the move's quiet history (main + continuation,
+// as in history pruning) / FUT_HIST_DIV, clamped to +/-FUT_HIST_CLAMP cp, so
+// moves with a good record are spared and ones with a bad one pruned
+// sooner. Remaining quiets are skipped only once even +FUT_HIST_CLAMP can't
+// reach alpha. 0 = off (the margin is the same for every move).
+TUNE_PARAM(FUT_HIST_DIV, 128, 0, 1024);
+TUNE_PARAM(FUT_HIST_CLAMP, 200, 0, 600);
 
 // Net-accuracy margin scale (percent) on RFP_MARGIN and FUT_MARGIN, which
 // were tuned on the 1,024-unit 7.3 net. Over bench the 8.3 net's static
@@ -1033,7 +1041,12 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   }
 
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
-  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth) <= alpha;
+  const bool fut_node = !pv_node && !in_check && depth <= FUT_DEPTH;
+  const int fut_value = static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth);
+  // With FUT_HIST_DIV, `futile` means even the best history can't save a
+  // quiet move here; fut_per_move means each quiet move is tested on its own.
+  const bool futile = fut_node && fut_value + (FUT_HIST_DIV ? FUT_HIST_CLAMP : 0) <= alpha;
+  const bool fut_per_move = FUT_HIST_DIV && fut_node && !futile && fut_value - FUT_HIST_CLAMP <= alpha;
   const bool prune_late = !pv_node && !in_check && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
   const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
@@ -1094,12 +1107,18 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
       int quiet_history = 0;
       const bool need_quiet_hist =
-          !pv_node && !in_check && quiet && (depth <= HIST_PRUNE_DEPTH || (see_prune && SEE_QUIET_HIST_DIV > 0));
+          !pv_node && !in_check && quiet &&
+          (depth <= HIST_PRUNE_DEPTH || (see_prune && SEE_QUIET_HIST_DIV > 0) || fut_per_move);
       if (need_quiet_hist) {
         const int index = piece * 64 + move.to();
         quiet_history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                         (cont4 ? cont4[index] : 0);
       }
+      // History-aware quiet futility (FUT_HIST_DIV): this move alone.
+      if (fut_per_move && quiet &&
+          fut_value + std::clamp(quiet_history / int(FUT_HIST_DIV ? FUT_HIST_DIV : 1), -int(FUT_HIST_CLAMP), int(FUT_HIST_CLAMP)) <= alpha &&
+          !gives_check())
+        continue;
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
       if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH &&
