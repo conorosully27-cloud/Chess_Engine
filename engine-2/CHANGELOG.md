@@ -28,6 +28,9 @@ released by the owner at 3,400 games under the LOS rule, before H1:
 +269 -223 =2908, **+4.7 +/- 4.0**, LOS 98.9%, LLR 2.59, Ptnml
 [2, 170, 1313, 210, 5] (`~/matches/qsfut-ltc.log`). Above 95% LOS since
 about game 1,100.
+The match was then stopped by the owner at 3,420 games (3,000+ games
+counted as enough): +271 -225 =2924, +4.7 +/- 4.0, LOS 98.8%, LLR 2.57,
+Ptnml [2, 172, 1319, 212, 5].
 
 Also `tests/search_test.cpp`: the MultiPV test's searches now start with
 `new_game()`, which clears the global eval cache; otherwise the second of
