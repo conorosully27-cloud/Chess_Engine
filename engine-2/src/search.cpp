@@ -69,12 +69,6 @@ TUNE_PARAM(LMP_IMPROVING_PCT, 100, 100, 300);  // 150 tested on 7.5: -1, off
 TUNE_PARAM(IMPROVING_RFP, 53, 0, 150);
 TUNE_PARAM(IMPROVING_LMR, 1, 0, 2);
 TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
-// Volatile reverse futility: when the static eval moved a lot since our
-// previous move (two plies ago), the eval is less trustworthy here, so the
-// reverse-futility margin grows by VOL_RFP_PCT percent of that swing
-// (capped at VOL_RFP_CAP cp).
-TUNE_PARAM(VOL_RFP_PCT, 25, 0, 100);
-TUNE_PARAM(VOL_RFP_CAP, 200, 0, 600);
 
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
 TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
@@ -969,8 +963,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (!pv_node && !excluding && !is_mate_score(beta)) {
       // Reverse futility: so far ahead that a shallow search won't change it
       // (a little sooner when the position is getting better).
-      const int swing = (ply >= 2 && eval_stack_[ply - 2] != EVAL_NONE) ? std::min(std::abs(static_eval - eval_stack_[ply - 2]), int(VOL_RFP_CAP)) : 0;
-      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth - swing * int(VOL_RFP_PCT) / 100 + (improving ? int(IMPROVING_RFP) : 0) >= beta)
+      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta)
         return RFP_SOFT && !is_mate_score(eval) ? (eval + beta) / 2 : eval;
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
