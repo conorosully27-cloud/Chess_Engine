@@ -161,10 +161,6 @@ TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
 // Stockfish). 0 = off.
 TUNE_PARAM(HIST_BIG_CUT, 0, 0, 1);  // lost on 8.3.1
 TUNE_PARAM(HIST_BIG_CUT_CP, 80, 20, 300);
-// LATE_CUT_BONUS: a quiet move that cuts off after other quiet moves failed
-// was ordered too late, so its own bonus grows LATE_CUT_PCT percent per
-// quiet move tried before it (at most 8 of them) to move it up faster.
-TUNE_PARAM(LATE_CUT_PCT, 10, 0, 50);
 
 // Table-cutoff history: when the table's lower bound cuts off a non-PV
 // node and its move is quiet, that move gets TT_CUT_BONUS_PCT percent of
@@ -1261,14 +1257,13 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             const auto cont_add = [&](std::int16_t* row, int index, int amount) {
               if (row) row[index] = std::int16_t(gravity(row[index], amount, CONT_HIST_GRAVITY));
             };
-            const int good = bonus * (100 + std::min(quiets_count, 8) * int(LATE_CUT_PCT)) / 100;
             std::int16_t& h = history_[bucket][bfly][move.to()];
-            h = std::int16_t(gravity(h, good, HIST_GRAVITY));
-            cont_add(cont1, piece * 64 + move.to(), good);
-            cont_add(cont2, piece * 64 + move.to(), good);
-            cont_add(cont4, piece * 64 + move.to(), good);
-            if (pawn_row) pawn_row[piece * 64 + move.to()] = std::int16_t(gravity(pawn_row[piece * 64 + move.to()], good, PAWN_HIST_GRAVITY));
-            cont_add(low_ply_row, piece * 64 + move.to(), good);
+            h = std::int16_t(gravity(h, bonus, HIST_GRAVITY));
+            cont_add(cont1, piece * 64 + move.to(), bonus);
+            cont_add(cont2, piece * 64 + move.to(), bonus);
+            cont_add(cont4, piece * 64 + move.to(), bonus);
+            if (pawn_row) pawn_row[piece * 64 + move.to()] = std::int16_t(gravity(pawn_row[piece * 64 + move.to()], bonus, PAWN_HIST_GRAVITY));
+            cont_add(low_ply_row, piece * 64 + move.to(), bonus);
             // The quiet moves tried before it failed here: count against them.
             for (int q = 0; q < quiets_count; q++) {
               const int packed = quiets_searched[q];
