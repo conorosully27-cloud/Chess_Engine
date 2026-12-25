@@ -37,7 +37,7 @@ TUNE_PARAM(CONT1_ORDER_PCT, 100, 0, 400);
 // raising it leans ordering on the long record over the sparse continuation
 // tables. Ordering only; pruning and reductions keep their own sums.
 // 100 = off (8.15). 200 lost (-15.3 at 8+0.08; FAILED_EXPERIMENTS.md).
-TUNE_PARAM(MAIN_ORDER_PCT, 100, 0, 400);
+TUNE_PARAM(MAIN_ORDER_PCT, 50, 0, 400);
 
 namespace {
 
