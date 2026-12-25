@@ -456,6 +456,12 @@ TUNE_PARAM(SING_LMR, 0, 0, 3);
 // jumpy score gets a wider window and fewer re-searches, a steady one keeps
 // the tight window. 0 = off.
 TUNE_PARAM(ASP_VOL_PCT, 0, 0, 200);
+// FUT_HIST_DIV (new): futility no longer drops every quiet at once. A quiet
+// whose history (butterfly + continuation) divided by this beats the gap
+// between the futility estimate and alpha is still searched; the first quiet
+// that doesn't stops the rest (the picker orders quiets by that history).
+// 0 = off.
+TUNE_PARAM(FUT_HIST_DIV, 0, 0, 1024);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -1019,7 +1025,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   }
 
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
-  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth) <= alpha;
+  const int fut_value = static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth);
+  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && fut_value <= alpha;
   const bool prune_late = !pv_node && !in_check && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
   const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
@@ -1068,8 +1075,16 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // Once one quiet move is pruned by these two rules, every later one is
       // too: the picker skips generating/scoring remaining quiets.
       if (futile && quiet && !gives_check()) {
-        picker.skip_quiets();
-        continue;
+        bool spared = false;
+        if (FUT_HIST_DIV) {
+          const int index = piece * 64 + move.to();
+          const int h = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0);
+          spared = fut_value + h / std::max(1, int(FUT_HIST_DIV)) > alpha;
+        }
+        if (!spared) {
+          picker.skip_quiets();
+          continue;
+        }
       }
       // Late move pruning: moves ordered this late almost never matter here.
       if (prune_late && quiet && !gives_check() && ++quiets_tried > lmp_quiets) {
@@ -1283,7 +1298,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
       }
     }
-    if (futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
+    if (futile && !FUT_HIST_DIV && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
     if (quiet) {
       quiets_index[quiets_count] = std::uint16_t(piece * 64 + move.to());
       quiets_searched[quiets_count++] = std::uint16_t((bucket << 13) | (bfly * 64 + move.to()));
