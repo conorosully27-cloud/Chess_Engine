@@ -132,6 +132,7 @@ class SearchWorker {
   std::int16_t low_ply_history_[LOW_PLY_N][CONT_INDEX] = {};
   std::uint64_t tbhits_ = 0;
   std::array<std::uint64_t, 64 * 64> root_move_nodes_{};  // nodes spent under each root move (from * 64 + to)  // tablebase probes that found the position
+  int null_min_ply_ = 0;  // null moves banned below this ply (null-move verification)
   int eval_stack_[MAX_PLY + 2] = {};  // each ply's static evaluation (EVAL_NONE in check), for "improving"
   int double_exts_[MAX_PLY + 2] = {};  // double extensions on the line from the root to each ply
   int move_number_[MAX_PLY + 1] = {};  // how many legal moves had been tried at each ply, this one included

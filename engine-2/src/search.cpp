@@ -145,6 +145,11 @@ TUNE_PARAM(NULL_EVAL_MAX, 3, 0, 6);
 // below beta for this position (a search already found nothing reaching
 // beta here, so passing is unlikely to). 0 = off (8.3.1).
 TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);  // H0 vs 8.4; +3.9 at 2,500 vs 8.3.1
+// Null-move verification: from depth NULL_VERIFY_DEPTH, a null move that
+// fails high is checked by a normal search at the reduced depth with null
+// moves banned for the next 3/4 of that depth in plies, so a zugzwang the
+// pass hides can't cut. 0 = off (8.15).
+TUNE_PARAM(NULL_VERIFY_DEPTH, 10, 0, 40);
 // Threat-aware reductions: when the null move fails, the reply that refuted
 // it is the opponent's threat. If it captures one of our pieces, moves of
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
@@ -652,6 +657,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   pos_ = &pos;
   nodes_.store(0, std::memory_order_relaxed);
   tbhits_ = 0;
+  null_min_ply_ = 0;
   root_move_nodes_.fill(0);
   stopped_ = false;
   can_stop_ = false;
@@ -958,7 +964,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         return RFP_SOFT && !is_mate_score(eval) ? (eval + beta) / 2 : eval;
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
-      if (!after_null && depth >= 3 && eval >= beta && has_pieces(pos) &&
+      if (!after_null && depth >= 3 && eval >= beta && has_pieces(pos) && ply >= null_min_ply_ &&
           !(NULL_TT_GUARD && tt_bound == BOUND_UPPER && tt_score < beta)) {
         const int reduction = (depth >= 7 ? 3 : 2) + (depth >= NULL_DEEP_START ? 1 + (depth - NULL_DEEP_START) / NULL_DEEP_DIV : 0) +
                               (NULL_EVAL_DIV > 0 ? std::min((eval - beta) / std::max(int(NULL_EVAL_DIV), 1), int(NULL_EVAL_MAX)) : 0);
@@ -968,7 +974,18 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         const int score = -negamax(depth - 1 - reduction, -beta, -beta + 1, ply + 1, !cut_node, true);
         pos.unmake_null_move();
         if (stopped_) return 0;
-        if (score >= beta) return is_mate_score(score) ? beta : score;
+        if (score >= beta) {
+          if (!NULL_VERIFY_DEPTH || depth < NULL_VERIFY_DEPTH || null_min_ply_ > 0)
+            return is_mate_score(score) ? beta : score;
+          // Verify: search this node at the reduced depth without null moves.
+          const int verify_depth = std::max(depth - 1 - reduction, 1);
+          null_min_ply_ = ply + 3 * verify_depth / 4;
+          const int verified = negamax(verify_depth, beta - 1, beta, ply, false, false);
+          null_min_ply_ = 0;
+          pv_length_[ply] = ply;  // the verification search wrote this node's PV
+          if (stopped_) return 0;
+          if (verified >= beta) return is_mate_score(score) ? beta : score;
+        } else
         // The child's PV starts with its refutation of the pass: the threat.
         if (pv_length_[ply + 1] > ply + 1) {
           const Move threat = pv_table_[ply + 1][ply + 1];
