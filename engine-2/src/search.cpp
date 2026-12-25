@@ -451,7 +451,7 @@ TUNE_PARAM(OPT_MAX, 0, 0, 200);
 TUNE_PARAM(OPT_DIV, 150, 10, 1000);
 // IIR also when the remembered best move comes from a search this many plies
 // shallower than this one (its ordering is a weak guide here). 0 = off.
-TUNE_PARAM(IIR_TT_GAP, 0, 0, 20);  // to test: 4
+TUNE_PARAM(IIR_TT_GAP, 4, 0, 20);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
