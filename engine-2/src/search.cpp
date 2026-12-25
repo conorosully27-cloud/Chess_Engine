@@ -449,6 +449,9 @@ TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
 // 0 = off.
 TUNE_PARAM(OPT_MAX, 40, 0, 200);
 TUNE_PARAM(OPT_DIV, 150, 10, 1000);
+// IIR also when the remembered best move comes from a search this many plies
+// shallower than this one (its ordering is a weak guide here). 0 = off.
+TUNE_PARAM(IIR_TT_GAP, 0, 0, 20);  // to test: 4
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -870,6 +873,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   // Internal iterative reduction: with no remembered best move the ordering
   // here is poor, so a full-depth search is mostly wasted; go a ply shallower.
   if (ply > 0 && depth >= 4 && !tt_move) depth--;
+  else if (IIR_TT_GAP && ply > 0 && !pv_node && !excluding && depth >= 6 && tt_depth + IIR_TT_GAP <= depth) depth--;
 
   int raw_eval = 0, static_eval = 0;
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
