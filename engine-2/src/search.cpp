@@ -207,8 +207,8 @@ TUNE_PARAM(CONT_PLY4, 0, 0, 1);
 // an in-between move) differs from what answers a quiet move to the same
 // square, and sharing a row lets one teach the other noise. Same reads and
 // updates otherwise; the moves read through it are still only quiets.
-// 0 = off (8.16).
-TUNE_PARAM(CONT_CAPT_SPLIT, 1, 0, 1);
+// 0 = off (8.16). 1 lost at 40+0.4 (-8.6, H0; FAILED_EXPERIMENTS.md).
+TUNE_PARAM(CONT_CAPT_SPLIT, 0, 0, 1);
 // Eval-change history: when the opponent's last move was quiet, the
 // change in static evaluation it caused (its eval before, ours after)
 // trains the main history of that move: a quiet move that made the

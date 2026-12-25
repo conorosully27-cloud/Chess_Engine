@@ -11,6 +11,26 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Capture-split continuation history, on 8.16 (Dec 2026)
+
+**Change** (`CONT_CAPT_SPLIT` 1, commit `d766cca`): each continuation
+history row was kept twice, one copy for when the earlier move was quiet and
+one for when it captured, so replies to a capture (recaptures, in-between
+moves) and replies to a quiet move to the same square learn apart. Same
+reads and updates otherwise. Bench 911736 with it on; 890519 (= 8.16) at 0.
+
+**Result:** SPRT [0, 5] against 8.16, 4 at a time. 8+0.08 screen, stopped
+at the 1,000-game cap: +115 -113 =772, Elo +0.7 +/- 9.0, LOS 56.0%, LLR
+-0.43 (`~/matches/contcapt-816-stc.log`). 40+0.4 **H0** at 772 games: +47
+-66 =659, **Elo -8.6 +/- 8.4**, LOS 2.3%, LLR -2.96, pentanomial
+[0, 55, 295, 36, 0] (`~/matches/contcapt-816-ltc.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** splitting halves the
+updates each row gets, and continuation rows are already the sparsest of
+the histories. At the longer time control the shared row's extra data was
+worth more than keeping the two cases apart; most good replies to a move
+on a square are good whether or not it captured.
+
 ## Main history weighted 50% in quiet ordering, on 8.16 (Dec 2026)
 
 **Change** (`MAIN_ORDER_PCT` 50, commit `ce9c5cd`, merged onto 8.16 at

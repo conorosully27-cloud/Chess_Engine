@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Failed: capture-split continuation history (Dec 25, swarm-ordering)
+
+`CONT_CAPT_SPLIT` 1 (commit d766cca) vs 8.16: 8+0.08 screen +0.7 +/- 9.0 at 1,000 games; 40+0.4 **H0** at 772 games, +47 -66 =659, -8.6 +/- 8.4 Elo, LLR -2.96. Switched off (0); bench 890519.
+
 ## Failed: main history weighted 50% in ordering (Dec 25, swarm-ordering)
 
 `MAIN_ORDER_PCT` 50 (commit ce9c5cd) vs 8.16: 8+0.08 stopped at the 1,000-game cap, +102 -104 =794, -0.7 +/- 9.2 Elo, LOS 44.1%, LLR -0.72 (vs 8.15 earlier: 778 games, -2.2). At or below 0, so no 40+0.4. Switched off (100); bench 890519.
