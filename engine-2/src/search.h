@@ -214,6 +214,8 @@ class SearchWorker {
   }
   std::uint64_t max_nodes_ = 0;
   std::int64_t hard_ms_ = -1;
+  int optimism_[COLOR_NB] = {};  // eval shift per side to move, from the last depth's score (OPT_*)
+  int optimism(const Position& pos) const;
   int last_search_ply_ = -1;   // game ply of the last timed search (-1: none)
   int last_search_score_ = 0;  // its final score, for the next move's clock
   std::int64_t hard_fail_low_ms_ = -1;  // hard_ms_ once the best move has failed low at the root

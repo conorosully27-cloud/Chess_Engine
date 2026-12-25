@@ -198,13 +198,20 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.15** (Dec 24) = 8.14 plus a new net,
+**Current best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
+pruning in quiescence (`QS_FUT_MARGIN` 120: with the stand pat 120 or more
+below alpha, captures with SEE below 1 are skipped). Bench **890519**. Vs
+8.15 at 40+0.4, SPRT [0, 5]: released by the owner at 3,400 games before
+H1, **+4.7 +/- 4.0**, LOS 98.9%, LLR 2.59. The phone app is still 8.15.
+New experiments go on top of 8.16.
+
+**Previous best: ChessMcEngineFace 8.15** (Dec 24) = 8.14 plus a new net,
 `nets/engine-8.15.nnue` (v24: 8.6's v22 fine-tuned, 140 superbatches,
 LR 1e-5 to 1e-7, result weight 0.3 to 0.6), and a `Threads` option (Lazy
 SMP; default 1, so single-thread play is unchanged). Bench **907235**.
 Vs 8.14 at 40+0.4, SPRT [0, 5]: **H1 at 2,402 games, +6.1 +/- 4.8**,
 LOS 99.4%. Level at 8+0.08 (vs 8.13: -1.0 +/- 5.6, 2,700 games).
-2 threads vs 1: +44.8 +/- 10.9 at 8+0.08. New experiments go on top of 8.15.
+2 threads vs 1: +44.8 +/- 10.9 at 8+0.08.
 
 **Previous: ChessMcEngineFace 8.14** (Dec 22) = 8.13 plus capped surprise
 reductions (`LMR_SURPRISE_DEPTH` 10). Bench **867311**. Vs 8.13: H1 at
@@ -328,10 +335,12 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Hanging late quiet reductions (`claude/swarm-lmr`) | `SEE_LMR` 1 | 883428 (on 8.11) | **Rejected**: H0 vs 8.11 at 906 games, -6.5 +/- 7.7 (`FAILED_EXPERIMENTS.md`) |
 | Capped surprise reductions (`claude/swarm-lmr`) | `LMR_SURPRISE_DEPTH` 10 | 867311 (on 8.13) | **Accepted: 8.14** (vs 8.13: H1 at 40+0.4, +10.6 +/- 7.3, 884 games; +8.7 +/- 7.9 at 8+0.08, 1,358 games) |
 | Fine-tuned net v24 (`claude/sweet-ptolemy-sp040f`) | `nets/engine-8.15.nnue` | 907235 (on 8.14) | **Accepted: 8.15** (vs 8.14: H1 at 40+0.4, +6.1 +/- 4.8, 2,402 games; level at 8+0.08 vs 8.13) |
+| Even-trade pruning in quiescence (`claude/swarm-tm-corr`) | `QS_FUT_MARGIN` 120 | 890519 (on 8.15) | **Accepted: 8.16** (vs 8.15 at 40+0.4: +4.7 +/- 4.0, LOS 98.9%, 3,400 games, LLR 2.59; released by the owner before H1) |
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
-| Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
+| Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
+| Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
