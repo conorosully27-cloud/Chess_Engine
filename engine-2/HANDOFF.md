@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Failed: main history weighted 200% in ordering (Dec 25, swarm-ordering)
+
+`MAIN_ORDER_PCT` 200 (commit 501df60) vs 8.15: 8+0.08 **H0** at 796 games, +75 -110 =611, -15.3 +/- 10.7 Elo, LLR -2.97; no 40+0.4 run. 50% tested next.
+
 ## Failed: PV-node quiet history (Dec 25, swarm-ordering)
 
 `EXACT_HIST_PCT` 100 (commit 3153252) vs 8.15: 8+0.08 stopped flat at 1,460 games, -1.2 +/- 8.4; 40+0.4 **H0** at 2,328 games, +168 -177 =1983, -1.3 +/- 5.0 Elo, LLR -2.95 (led +6.6, LOS 96.8% at 1,100 games, then faded). Switched off (0); bench 907235.

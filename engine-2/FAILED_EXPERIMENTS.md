@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Main history weighted 200% in quiet ordering, on 8.15 (Dec 2026)
+
+**Change** (`MAIN_ORDER_PCT` 200, commit `501df60`): in quiet move
+ordering, the threat-bucketed butterfly history counts at 200% against
+the continuation, low-ply and pawn tables. Ordering only; history pruning
+and reductions unchanged. Bench 891000 with it on; 907235 (= 8.15) at 100.
+
+**Result:** SPRT [0, 5] against 8.15 at 8+0.08, 4 at a time, **H0** at
+796 games: +75 -110 =611, **Elo -15.3 +/- 10.7**, LOS 0.25%, LLR -2.97.
+Pentanomial [6, 78, 260, 53, 1] (`~/matches/mainx2-815-stc.log`). No
+40+0.4 run after the clear short time control fail.
+
+**Promise beforehand:** 5/10. **Why it failed:** the main table knows a
+move's record anywhere in the tree, and the continuation tables know its
+record in this exact sequence. Doubling the general record drowns out the
+context, which is what tells good replies apart. With reply history at
+200% also losing (-10.6), the plain sum looks close to balanced; 50% is
+being tried next.
+
 ## PV-node quiet history, on 8.15 (Dec 2026)
 
 **Change** (`EXACT_HIST_PCT` 100, commit `3153252`): the quiet histories
