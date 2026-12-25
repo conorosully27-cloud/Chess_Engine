@@ -200,7 +200,7 @@ TUNE_PARAM(PRIOR_LATE_MOVE, 6, 1, 30);
 // Countermove heuristic: a table by the opponent's last move (piece and
 // target square) holding the quiet move that last cut off in reply to it;
 // that move is tried right after the killers. 0 = off.
-TUNE_PARAM(COUNTER_MOVE, 1, 0, 1);
+TUNE_PARAM(COUNTER_MOVE, 0, 0, 1);  // -7.6 at 8+0.08 on 8.16, off
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in

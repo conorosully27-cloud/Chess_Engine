@@ -11,6 +11,29 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Countermove heuristic, on 8.16 (Dec 2026)
+
+**Change** (`COUNTER_MOVE` 1 in `src/search.cpp`, commit `30586c5`, own
+code): a table by the opponent's last move (piece * 64 + to, as the
+continuation history's index) holding the quiet move that last caused a
+beta cutoff in reply to it; `MovePicker` tries it right after the two
+killers (as a third killer slot; ranked just below the killers when a
+push promotion delays them). Ordering only, not in LMR. Bench 890519 ->
+873737 (-1.9%).
+
+**Result:** 8+0.08 screen, SPRT [0, 5], 4 at a time, stopped at the
+1,000-game cap: +106 -128 =766, **Elo -7.6 +/- 10.0**, LOS 6.8%, LLR
+-1.93. Pentanomial [7, 96, 312, 82, 3] (`~/matches/counter-stc.log`).
+Not run at 40+0.4 (failed the screen).
+
+**Prior:** 4/10.
+
+**Commentary:** worse. The continuation history after the opponent's
+move (cont1) already holds this information, graded instead of a single
+last-cutoff move, so a fixed slot ahead of all history-ordered quiets
+mostly displaces better-scored moves. Off (`COUNTER_MOVE` 0, bench
+890519 = 8.16).
+
 ## Optimism, on 8.14 (Dec 2026)
 
 **Change** (`OPT_MAX` 30, commit `b63f753`, own design): the static
