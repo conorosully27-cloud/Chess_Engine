@@ -158,6 +158,7 @@ void test_multipv() {
     clear_eval_cache();
     TranspositionTable tt(16);
     SearchWorker worker(tt);
+    worker.new_game();  // also clears the global eval cache, so each run starts alike
     Position pos(fen);
     SearchLimits limits;
     limits.depth = depth;
