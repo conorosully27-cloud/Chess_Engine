@@ -24,7 +24,7 @@ constexpr int MAX_THREADS = 64;
 // The most best moves "MultiPV" reports.
 constexpr int MAX_MULTIPV = 256;
 
-constexpr const char* ENGINE_NAME = "ChessMcEngineFace 8.15";
+constexpr const char* ENGINE_NAME = "ChessMcEngineFace 8.16";
 constexpr const char* ENGINE_AUTHOR = "Conor O'Sullivan";
 
 std::mutex output_mutex;
