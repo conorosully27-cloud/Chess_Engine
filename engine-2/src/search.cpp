@@ -4,6 +4,7 @@
 #include <limits>
 #include <array>
 #include <cmath>
+#include <utility>
 
 #include "evaluate.h"
 #include "movepick.h"
@@ -241,11 +242,6 @@ TUNE_PARAM(CUT_NEG_EXT, 1, 0, 2);
 // Check extension: a ply more in check, while the remaining depth is below
 // CHECK_EXT_DEPTH (6.1: always, i.e. MAX_PLY).
 TUNE_PARAM(CHECK_EXT_DEPTH, 7, 1, 128);
-// Seventh-rank push extension: a pawn move to its seventh rank that does not
-// lose material (SEE >= 0) gets a ply more while the remaining depth is
-// below PUSH7_EXT_DEPTH, so the promotion threat is seen before the leaves.
-// Only for moves no other extension already touched. 0 = off (lost on 8.14).
-TUNE_PARAM(PUSH7_EXT_DEPTH, 0, 0, 20);
 // Late move reductions for captures: the table's value less
 // CAPT_LMR_BASE hundredths of a ply (rounded down after), a ply less per CAPT_LMR_HISTORY of capture
 // history (or more below zero), at most two either way.
@@ -413,6 +409,11 @@ TUNE_PARAM(QS_EVASION_PRUNE, 0, 0, 1);
 // searched, later captures whose capture history is below -QS_CHIST_PRUNE
 // are skipped (they keep failing in similar positions). 0 = off (8.12).
 TUNE_PARAM(QS_CHIST_PRUNE, 0, 0, 20000);
+// QS_FUT_MARGIN (new): out of check in quiescence, when the stand pat is
+// at least this far below alpha, captures that don't win material (SEE
+// below 1) are skipped: an even trade leaves the side still short of alpha.
+// 0 = off.
+TUNE_PARAM(QS_FUT_MARGIN, 120, 0, 600);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -439,19 +440,23 @@ TUNE_PARAM(ASP_FH_REDUCE, 1, 0, 1);
 // ASP_TREND_PCT (new): the aspiration window is centred not on the last
 // depth's score but ahead of it along the trend of the last two depths, by
 // this percentage of the change between them, at most the window's
-// half-width: a score that keeps rising usually rises again. 0 = off.
+// half-width: a score that keeps rising usually rises again. 0 = off;
+// 50 (half the last change) under SPRT vs 8.13.
 TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
-// Optimism (new): each iteration, the root side's last score sets an
-// optimism of OPT_MAX * score / (|score| + OPT_DIV) cp. Static evaluations
-// shift by it in the root side's favour (against it at the other side's
-// nodes), scaled by the non-pawn material left, so a side that is better
-// keeps pieces on and plays for more while a worse side looks for trades.
-// 0 = off.
-TUNE_PARAM(OPT_MAX, 0, 0, 200);
-TUNE_PARAM(OPT_DIV, 150, 10, 1000);
+// Optimism (OPT_*): the side the engine plays rates its own positions a
+// little higher when the last finished depth said it was ahead, and a little
+// lower when behind (the opponent's positions get the mirror shift). The
+// shift is OPT_MAX * s / (|s| + OPT_SCALE) for the last depth's score s, and
+// fades with the material left (factor (OPT_MAT_BASE + m) / (OPT_MAT_BASE +
+// 78), m = 1/3/3/5/9 per piece): a uniform shift would change nothing, so the
+// effect is to keep pieces on (and avoid draws) when ahead, and to welcome
+// trades and draws when behind. 0 = off.
+TUNE_PARAM(OPT_MAX, 0, 0, 100);
+TUNE_PARAM(OPT_SCALE, 150, 20, 600);
+TUNE_PARAM(OPT_MAT_BASE, 40, 0, 400);
 // IIR also when the remembered best move comes from a search this many plies
 // shallower than this one (its ordering is a weak guide here). 0 = off.
-TUNE_PARAM(IIR_TT_GAP, 4, 0, 20);
+TUNE_PARAM(IIR_TT_GAP, 0, 0, 20);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -593,6 +598,14 @@ void SearchWorker::new_game() {
   last_search_ply_ = -1;
 }
 
+int SearchWorker::optimism(const Position& pos) const {
+  const int o = optimism_[pos.side_to_move()];
+  if (!o) return 0;
+  const int m = popcount(pos.pieces(PAWN)) + 3 * popcount(pos.pieces(KNIGHT) | pos.pieces(BISHOP)) +
+                5 * popcount(pos.pieces(ROOK)) + 9 * popcount(pos.pieces(QUEEN));
+  return o * (int(OPT_MAT_BASE) + m) / (int(OPT_MAT_BASE) + 78);
+}
+
 std::int64_t SearchWorker::elapsed_ms() const {
   return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now() - start_).count();
 }
@@ -605,15 +618,44 @@ void SearchWorker::check_limits() {
 }
 
 std::string SearchWorker::info_line(int depth, int score, bool lowerbound, const std::vector<Move>& pv,
-                                    std::int64_t elapsed) const {
+                                    std::int64_t elapsed, int multipv) const {
   if (elapsed < 0) elapsed = elapsed_ms();
   const std::uint64_t nodes = total_nodes ? total_nodes() : this->nodes();
-  std::string line = "info depth " + std::to_string(depth) + " score " + score_to_uci(score) +
+  std::string line = "info depth " + std::to_string(depth) +
+                     (multipv ? " multipv " + std::to_string(multipv) : "") + " score " + score_to_uci(score) +
                      (lowerbound ? " lowerbound" : "") + " nodes " + std::to_string(nodes) + " nps " +
                      std::to_string(nodes * 1000 / std::max<std::int64_t>(elapsed, 1)) + " time " +
                      std::to_string(elapsed) + (tbhits_ ? " tbhits " + std::to_string(tbhits_) : "") + " pv";
   for (Move m : pv) line += " " + m.uci();
   return line;
+}
+
+int SearchWorker::search_root(int depth, int previous, int before_previous) {
+  root_depth_ = depth;
+  if (depth < 5 || is_mate_score(previous)) return negamax(depth, -INF, INF, 0, false, false);
+  // Aspiration window: expect a score near the last one, widen if wrong.
+  int score;
+  int delta = ASP_DELTA;
+  const int centre = previous + std::clamp((previous - before_previous) * int(ASP_TREND_PCT) / 100, -delta, delta);
+  int alpha = centre - delta, beta = centre + delta;
+  int fail_highs = 0;
+  for (;;) {
+    root_depth_ = std::max(1, depth - fail_highs);
+    score = negamax(root_depth_, alpha, beta, 0, false, false);
+    if (stopped_) break;
+    if (score <= alpha) {
+      beta = ASP_FH_REDUCE ? (alpha + beta) / 2 : beta;
+      alpha = std::max(-INF, alpha - delta);
+      fail_highs = 0;
+      root_prev_searched_ = false;  // the re-search must reach the old best move again
+    } else if (score >= beta) {
+      beta = std::min(INF, beta + delta);
+      if (ASP_FH_REDUCE) fail_highs = std::min(fail_highs + 1, 3);
+    } else break;
+    delta *= 2;
+  }
+  root_depth_ = depth;
+  return score;
 }
 
 SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, const TimeBudget& budget,
@@ -651,6 +693,11 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   result.best = legal[0];
   result.pv = {legal[0]};
 
+  // Several lines asked for (analysis): ranked by searching, also in the
+  // tables, which only name one move.
+  const int lines = std::min(limits.multipv, int(legal.size()));
+  if (lines > 1) return search_multipv(limits, budget, lines, on_info);
+
   // In the tables: play their move (it keeps the result and, by distance
   // to zero, wins within the fifty-move rule), no search needed.
   Move tb_move;
@@ -667,44 +714,15 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   }
 
   const int max_depth = limits.depth > 0 ? std::min(limits.depth, MAX_PLY - 1) : MAX_PLY - 1;
+  optimism_[WHITE] = optimism_[BLACK] = 0;
   int previous = 0;
   int before_previous = 0;
-  root_side_ = pos.side_to_move();
-  optimism_ = 0;
   int stable_depths = 0;  // depths the best move has stayed the same
   int churn = 0;          // decaying count of best-move changes, x100
   for (int depth = 1; depth <= max_depth; depth++) {
-    root_depth_ = depth;
     root_prev_best_ = result.best;
     root_prev_searched_ = false;
-    optimism_ = OPT_MAX && depth >= 5 && !is_mate_score(previous)
-                    ? int(OPT_MAX) * previous / (std::abs(previous) + int(OPT_DIV)) : 0;
-    int score;
-    if (depth >= 5 && !is_mate_score(previous)) {
-      // Aspiration window: expect a score near the last one, widen if wrong.
-      int delta = ASP_DELTA;
-      const int centre = previous + std::clamp((previous - before_previous) * int(ASP_TREND_PCT) / 100, -delta, delta);
-      int alpha = centre - delta, beta = centre + delta;
-      int fail_highs = 0;
-      for (;;) {
-        root_depth_ = std::max(1, depth - fail_highs);
-        score = negamax(root_depth_, alpha, beta, 0, false, false);
-        if (stopped_) break;
-        if (score <= alpha) {
-          beta = ASP_FH_REDUCE ? (alpha + beta) / 2 : beta;
-          alpha = std::max(-INF, alpha - delta);
-          fail_highs = 0;
-          root_prev_searched_ = false;  // the re-search must reach the old best move again
-        } else if (score >= beta) {
-          beta = std::min(INF, beta + delta);
-          if (ASP_FH_REDUCE) fail_highs = std::min(fail_highs + 1, 3);
-        } else break;
-        delta *= 2;
-      }
-    } else {
-      score = negamax(depth, -INF, INF, 0, false, false);
-    }
-    root_depth_ = depth;
+    const int score = search_root(depth, previous, before_previous);
     if (stopped_) {
       // An unfinished depth can't be trusted, except for a move that beat
       // the previous depth's best move after that one was searched.
@@ -723,6 +741,11 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     const int drop = depth > 1 ? previous - score : 0;
     before_previous = depth > 1 ? previous : score;
     previous = score;
+    if (OPT_MAX && !is_mate_score(score)) {
+      const int o = int(OPT_MAX) * score / (std::abs(score) + int(OPT_SCALE));
+      optimism_[pos.side_to_move()] = o;
+      optimism_[~pos.side_to_move()] = -o;
+    }
     const Move last_best = result.best;
     if (pv_length_[0] > 0) {
       result.pv.assign(pv_table_[0], pv_table_[0] + pv_length_[0]);
@@ -773,14 +796,56 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   return result;
 }
 
-// The root side's optimism, by how much non-pawn material is left (full
-// at 24 = all minors, rooks and queens; knight/bishop 1, rook 2, queen 4).
-int SearchWorker::optimism(const Position& pos) const {
-  if (!optimism_) return 0;
-  const int material = popcount(pos.pieces(KNIGHT) | pos.pieces(BISHOP)) + 2 * popcount(pos.pieces(ROOK)) +
-                       4 * popcount(pos.pieces(QUEEN));
-  const int opt = optimism_ * std::min(material, 24) / 24;
-  return pos.side_to_move() == root_side_ ? opt : -opt;
+// Each depth searches the root `count` times, every time without the moves
+// already found at that depth. A depth is reported once all its lines are
+// done, so the lines shown always belong together.
+SearchResult SearchWorker::search_multipv(const SearchLimits& limits, const TimeBudget& budget, int count,
+                                          const std::function<void(const std::string&)>& on_info) {
+  struct Line {
+    int score = 0;
+    std::vector<Move> pv;
+  };
+  std::vector<Line> lines, earlier;  // of the last finished depth, and the one before
+  const int max_depth = limits.depth > 0 ? std::min(limits.depth, MAX_PLY - 1) : MAX_PLY - 1;
+  SearchResult result;
+  root_prev_best_ = Move();
+  for (int depth = 1; depth <= max_depth; depth++) {
+    std::vector<Line> found;
+    for (int i = 0; i < count; i++) {
+      root_hint_ = depth > 1 ? lines[i].pv[0] : Move();
+      const int previous = depth > 1 ? lines[i].score : 0;
+      Line line;
+      line.score = search_root(depth, previous, depth > 2 ? earlier[i].score : previous);
+      if (stopped_) break;
+      line.pv.assign(pv_table_[0], pv_table_[0] + pv_length_[0]);
+      root_skip_.push_back(line.pv[0]);
+      found.push_back(std::move(line));
+    }
+    root_skip_.clear();
+    root_hint_ = Move();
+    if (stopped_) break;  // an unfinished depth: keep the last one
+    can_stop_ = true;
+    // A later line can come out above an earlier one: best first.
+    std::stable_sort(found.begin(), found.end(), [](const Line& a, const Line& b) { return a.score > b.score; });
+    earlier = std::exchange(lines, std::move(found));
+    result.best = lines[0].pv[0];
+    result.pv = lines[0].pv;
+    result.score = lines[0].score;
+    result.depth = depth;
+    const std::int64_t elapsed = elapsed_ms();
+    if (on_info)
+      for (int i = 0; i < count; i++)
+        on_info(info_line(depth, lines[i].score, false, lines[i].pv, elapsed, i + 1));
+    // Every line a forced mate: nothing left to find.
+    if (std::all_of(lines.begin(), lines.end(),
+                    [&](const Line& l) { return is_mate_score(l.score) && MATE - std::abs(l.score) <= depth; }))
+      break;
+    if (budget.soft_ms >= 0 && elapsed >= budget.soft_ms) break;
+    if (stop_flag_ && stop_flag_->load(std::memory_order_relaxed)) break;
+  }
+  result.nodes = nodes();
+  last_search_ply_ = -1;  // not a game move: no score for the next move's clock
+  return result;
 }
 
 int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node, bool after_null, Move excluded) {
@@ -817,7 +882,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const std::uint32_t check = TranspositionTable::check(pos.key());
   // A test search with a move left out doesn't take the table's result,
   // which counts every move.
-  const bool excluding = bool(excluded);
+  // Nor does the root when it leaves out the MultiPV lines already found.
+  const bool skipping = ply == 0 && !root_skip_.empty();
+  const bool excluding = bool(excluded) || skipping;
   Move tt_move;
   int tt_eval = EVAL_NONE, tt_score = 0, tt_depth = 0;
   Bound tt_bound = BOUND_NONE;
@@ -981,7 +1048,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   std::int16_t* const pawn_row =
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   std::int16_t* const low_ply_row = LOW_PLY_HIST && ply < LOW_PLY_N ? low_ply_history_[ply] : nullptr;
-  MovePicker picker(pos, excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
+  MovePicker picker(pos, skipping ? root_hint_ : excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
                     pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST));
   const int alpha_at_start = alpha;
   int best_score = -INF;
@@ -991,6 +1058,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
   while (const Move move = picker.next()) {
     if (move == excluded || !pos.legal(move)) continue;
+    if (skipping && std::find(root_skip_.begin(), root_skip_.end(), move) != root_skip_.end()) continue;
     const bool quiet = !move.is_capture() && !move.is_promotion();
     const Piece piece = pos.piece_on(move.from());
     const int bucket = quiet ? hist_bucket(picker.threats(), move) : 0;
@@ -1069,9 +1137,6 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         extension = -CUT_NEG_EXT;  // not singular, and a refutation is expected here anyway
       }
     }
-    if (extension == 0 && depth < PUSH7_EXT_DEPTH && ply > 0 && type_of(piece) == PAWN && !move.is_promotion() &&
-        rank_of(relative_square(pos.side_to_move(), move.to())) == 6 && pos.see_ge(move, 0))
-      extension = 1;  // a pawn one step from queening: look a ply further
     const int new_depth = depth - 1 + extension;
     double_exts_[ply + 1] = double_exts_[ply] + (extension >= 2);
 
@@ -1348,6 +1413,8 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       // Bad captures: skip any that lose material once the recaptures on
       // the square are played out.
       if (!pos.see_ge(move, 0)) continue;
+      // Even trades when well short of alpha: they can't close the gap.
+      if (QS_FUT_MARGIN && best_score + int(QS_FUT_MARGIN) <= alpha && !pos.see_ge(move, 1)) continue;
       // Captures that keep failing here: once one capture has been tried,
       // skip those the capture history rates very poorly.
       if (QS_CHIST_PRUNE && legal > 0 &&

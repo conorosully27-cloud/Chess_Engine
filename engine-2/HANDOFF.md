@@ -3,8 +3,9 @@
 Start here when picking up Engine 2 in a new session. Companion files:
 `README.md` (build, layout, tools), `NETWORK.md` (everything about the neural network and its training), `CHANGELOG.md` (every accepted change and
 its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
-`../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
-history behind the search and evaluation.
+`../engine-1/ENGINE_CHANGELOG.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
+history behind the search and evaluation (Engine 1's code was removed on Dec 24,
+2026; its last version is commit `1576297`).
 
 ## Next session: start here (Nov 9, after 6.1)
 
@@ -197,13 +198,20 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.15** (Dec 24) = 8.14 plus a new net,
+**Current best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
+pruning in quiescence (`QS_FUT_MARGIN` 120: with the stand pat 120 or more
+below alpha, captures with SEE below 1 are skipped). Bench **890519**. Vs
+8.15 at 40+0.4, SPRT [0, 5]: released by the owner at 3,400 games before
+H1, **+4.7 +/- 4.0**, LOS 98.9%, LLR 2.59. The phone app is still 8.15.
+New experiments go on top of 8.16.
+
+**Previous best: ChessMcEngineFace 8.15** (Dec 24) = 8.14 plus a new net,
 `nets/engine-8.15.nnue` (v24: 8.6's v22 fine-tuned, 140 superbatches,
 LR 1e-5 to 1e-7, result weight 0.3 to 0.6), and a `Threads` option (Lazy
 SMP; default 1, so single-thread play is unchanged). Bench **907235**.
 Vs 8.14 at 40+0.4, SPRT [0, 5]: **H1 at 2,402 games, +6.1 +/- 4.8**,
 LOS 99.4%. Level at 8+0.08 (vs 8.13: -1.0 +/- 5.6, 2,700 games).
-2 threads vs 1: +44.8 +/- 10.9 at 8+0.08. New experiments go on top of 8.15.
+2 threads vs 1: +44.8 +/- 10.9 at 8+0.08.
 
 **Previous: ChessMcEngineFace 8.14** (Dec 22) = 8.13 plus capped surprise
 reductions (`LMR_SURPRISE_DEPTH` 10). Bench **867311**. Vs 8.13: H1 at
@@ -330,10 +338,12 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Seventh-rank pawn push extension (`claude/swarm-lmr`) | `PUSH7_EXT_DEPTH` 6 | 889486 (on 8.14) | **Rejected**: H0 vs 8.14 at 8+0.08 after 2,542 games, -2.7 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Combined: pruning SPSA values + optimism (+ v24 net) (`claude/swarm-lmr`) | SPSA values + `OPT_MAX` 40 | 922315 | **Rejected** (killed by owner): flat at 8+0.08, -0.4 vs 8.14 (2,640 games), +1.5 vs 8.15 (2,060 games) (`FAILED_EXPERIMENTS.md`) |
 | Optimism (root-score bias in static eval) on 8.15 (`claude/swarm-lmr`) | `OPT_MAX` 40 | 825260 | **Rejected**: H0 vs 8.15 at 40+0.4 after 3,332 games, 0.0 +/- 4.0 (+3.8 vs 8.14 had looked promising) (`FAILED_EXPERIMENTS.md`) |
+| Even-trade pruning in quiescence (`claude/swarm-tm-corr`) | `QS_FUT_MARGIN` 120 | 890519 (on 8.15) | **Accepted: 8.16** (vs 8.15 at 40+0.4: +4.7 +/- 4.0, LOS 98.9%, 3,400 games, LLR 2.59; released by the owner before H1) |
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
-| Trend-shifted aspiration window (new idea) | `ASP_TREND_PCT` 50 | 969416 | Not tested yet (`~/matches/asptrend`) |
+| Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
+| Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
@@ -1650,7 +1660,18 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
   <engine> <X00>` (Stockfish 18 at `UCI_Elo` X00, SPRT -10/+10, 10+0.1,
   `8moves_v3`). Changes that beat the previous version by SPRT in between
   get minor numbers (3.3, 3.4, ...).
-- **Phone app: ChessMcEngineFace 8.3** (Dec 6; WebAssembly rebuilt from
+- **Phone app: ChessMcEngineFace 8.15** (Dec 24; WebAssembly rebuilt from
+  8.15 plus the `MultiPV` option, Android `versionCode` 13 / `versionName`
+  "8.15"). `node scripts/wasm_bench.mjs`: 907235, the native bench. The app
+  now only offers the current engine (owner: no old ones; Engine 1.6 is gone
+  from the app and the repo) and its analysis shows 1 to 5 lines, 3 by default. After
+  each engine release run `scripts/build_wasm.sh`; a test in `engine-1`
+  fails until then.
+  APK: `npm run sync`, then `./gradlew --max-workers=1 :app:assembleDebug`
+  (plain `assembleDebug` also packages Capacitor's own library, more
+  downloads for Maven Central to answer 429), 11.1 MB, signed with
+  `keys/debug.keystore` (SHA-256 `45c53a1f...a36bb`).
+- Before: **Phone app: ChessMcEngineFace 8.3** (Dec 6; WebAssembly rebuilt from
   8.3, Android `versionCode` 11 / `versionName` "8.3"). `node
   scripts/wasm_bench.mjs`: 990463, the native bench. APK built in the cloud
   with `npm run sync` then `./gradlew --max-workers=1 assembleDebug`

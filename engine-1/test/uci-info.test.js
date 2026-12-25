@@ -5,9 +5,16 @@ import { parseInfo } from '../app/uci-info.js';
 test('parses a centipawn info line', () => {
   const info = parseInfo('info depth 14 score cp 16 nodes 1065639 nps 1473912 time 723 pv d2d4 e5d4 f3d4');
   assert.deepEqual(info, {
-    bestMove: 'd2d4', score: 16, mate: null, pv: ['d2d4', 'e5d4', 'f3d4'],
+    rank: 1, bestMove: 'd2d4', score: 16, mate: null, pv: ['d2d4', 'e5d4', 'f3d4'],
     depth: 14, nodes: 1065639, timeMs: 723, nps: 1473912,
   });
+});
+
+test('reads the rank of a line when several are shown', () => {
+  const info = parseInfo('info depth 9 multipv 3 score cp -12 nodes 5 nps 5 time 1 pv g8f6 d2d4');
+  assert.equal(info.rank, 3);
+  assert.equal(info.score, -12);
+  assert.equal(info.bestMove, 'g8f6');
 });
 
 test('parses mate scores for either side', () => {
