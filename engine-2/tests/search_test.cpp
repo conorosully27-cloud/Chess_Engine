@@ -147,6 +147,63 @@ void test_search_finds_mates_and_tactics() {
   CHECK_EQ(score, MATE - 1);
 }
 
+// MultiPV: the asked number of different moves, best first, the top one the
+// move a normal search finds.
+void test_multipv() {
+  const auto run = [](const char* fen, int multipv, int depth, std::vector<std::string>& last) {
+    TranspositionTable tt(16);
+    SearchWorker worker(tt);
+    worker.new_game();  // also clears the global eval cache, so each run starts alike
+    Position pos(fen);
+    SearchLimits limits;
+    limits.depth = depth;
+    limits.multipv = multipv;
+    std::vector<std::string> infos;
+    const SearchResult r = worker.search(pos, limits, TimeBudget(), nullptr,
+                                         [&](const std::string& line) { infos.push_back(line); });
+    CHECK(pos.fen() == Position(fen).fen());
+    last.assign(infos.end() - std::min<std::ptrdiff_t>(multipv, std::ssize(infos)), infos.end());
+    return r;
+  };
+  const auto after = [](const std::string& line, const std::string& key) {
+    const std::size_t at = line.find(" " + key + " ");
+    CHECK(at != std::string::npos);
+    const std::size_t from = at + key.size() + 2;
+    return line.substr(from, line.find(' ', from) - from);
+  };
+  const char* const fens[] = {START_FEN, "r3k2r/p1ppqpb1/bn2pnp1/3PN3/1p2P3/2N2Q1p/PPPBBPPP/R3K2R w KQkq - 0 1",
+                              "8/2p5/3p4/KP5r/1R3p1k/8/4P1P1/8 w - - 0 1"};
+  for (const char* fen : fens) {
+    std::vector<std::string> lines;
+    const SearchResult r = run(fen, 5, 9, lines);
+    CHECK_EQ(int(lines.size()), 5);
+    std::vector<std::string> moves;
+    int previous = INF;
+    for (std::size_t i = 0; i < lines.size(); i++) {
+      CHECK(after(lines[i], "depth") == "9");
+      CHECK(after(lines[i], "multipv") == std::to_string(i + 1));
+      const std::string move = after(lines[i], "pv");
+      CHECK(std::find(moves.begin(), moves.end(), move) == moves.end());
+      moves.push_back(move);
+      const int score = std::stoi(after(lines[i], "cp"));
+      CHECK(score <= previous);
+      previous = score;
+    }
+    CHECK(moves[0] == r.best.uci());
+  }
+  // The mate comes first, and the other lines are still found.
+  std::vector<std::string> lines;
+  CHECK(run("6k1/5ppp/8/8/8/8/5PPP/3R2K1 w - - 0 1", 3, 6, lines).best.uci() == "d1d8");
+  CHECK(after(lines[0], "mate") == "1");
+  CHECK(after(lines[1], "multipv") == "2");
+  // Fewer legal moves than lines: one line for each (Ka7 or Kb8's only moves).
+  const SearchResult few = run("k7/8/2K5/8/8/8/8/7R b - - 0 1", 5, 6, lines);
+  CHECK(bool(few.best));
+  // A single line is the normal search, node for node.
+  std::vector<std::string> one;
+  CHECK_EQ(run(START_FEN, 1, 9, one).nodes, run(START_FEN, 0, 9, one).nodes);
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -156,6 +213,7 @@ int main(int argc, char** argv) {
   test_eval_matches_engine1(argc > 1 ? argv[1] : "eval_reference.tsv");
   test_eval_symmetry();
   test_search_finds_mates_and_tactics();
+  test_multipv();
   std::printf(g_failures ? "%d FAILED\n" : "all search tests pass\n", g_failures);
   return g_failures ? 1 : 0;
 }

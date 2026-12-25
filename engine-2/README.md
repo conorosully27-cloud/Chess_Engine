@@ -7,7 +7,8 @@ New session? Start with [`HANDOFF.md`](HANDOFF.md). Everything about the neural 
 
 C++20 engine (bitboards, magic bitboards, NNUE evaluation). Built with CMake; the
 goal is maximum playing strength. Engine 1 (JavaScript, up to version 1.6, in
-`../engine-1`) is the baseline it is measured against.
+`../engine-1` until it was removed in December 2026; last at commit `1576297`)
+was the baseline it was first measured against.
 
 ## Status
 
@@ -59,10 +60,10 @@ hash), `eval` (static evaluation), `perft <depth>` (per-move node counts) and
 [fastchess](https://github.com/Disservin/fastchess), the match runner
 Stockfish's testing uses, on Stockfish's 8moves_v3 opening book
 (`scripts/8moves_v3.epd`, 34,700 lines; each played with both colors;
-until Nov 2026 `engine-1/test/openings.epd`):
+until Nov 2026 1,000 random openings):
 
 ```sh
-scripts/match.sh build/engine2 engine1            # 200 games vs Engine 1.6 at 8+0.08
+scripts/match.sh new/engine2 old/engine2          # 200 games at 8+0.08
 SPRT=1 scripts/match.sh new/engine2 old/engine2   # SPRT between two builds
 ```
 
@@ -84,7 +85,9 @@ Results go in `CHANGELOG.md` under the version tested.
 Worker. Same search and evaluation, no AVX2, no search thread; about 85% of
 native speed. `node scripts/wasm_bench.mjs` must print the same bench node
 count as `build/engine2 bench`. The entry points are in `src/wasm.cpp` (not
-part of the native build). Rebuild it from the best accepted build only.
+part of the native build). Rebuild it from the best accepted build only,
+after every release: `npm test` in `../engine-1` fails while the app's engine
+is older than `src/uci.cpp`.
 
 Release matches use `scripts/release_match.sh`, which builds both versions
 from their git commits and runs a restartable SPRT (`start`, `resume`,

@@ -21,8 +21,10 @@ namespace {
 // The most search threads "Threads" accepts (each helper keeps about 6 MB of
 // its own tables).
 constexpr int MAX_THREADS = 64;
+// The most best moves "MultiPV" reports.
+constexpr int MAX_MULTIPV = 256;
 
-constexpr const char* ENGINE_NAME = "ChessMcEngineFace 8.15";
+constexpr const char* ENGINE_NAME = "ChessMcEngineFace 8.16";
 constexpr const char* ENGINE_AUTHOR = "Conor O'Sullivan";
 
 std::mutex output_mutex;
@@ -68,7 +70,7 @@ SearchLimits parse_go(std::istringstream& in) {
 }
 
 // "setoption name <name> value <value>"; names may contain spaces.
-void set_option(std::istringstream& in, int& move_overhead, Searcher& searcher) {
+void set_option(std::istringstream& in, int& move_overhead, int& multipv, Searcher& searcher) {
   std::string token, name, value;
   in >> token;  // "name"
   while (in >> token && token != "value") name += (name.empty() ? "" : " ") + token;
@@ -109,6 +111,8 @@ void set_option(std::istringstream& in, int& move_overhead, Searcher& searcher) 
     move_overhead = std::clamp(n, 0, 5000);
   } else if (name == "Hash") {
     searcher.set_hash_mb(std::size_t(std::clamp(n, 1, 65536)));
+  } else if (name == "MultiPV") {
+    multipv = std::clamp(n, 1, MAX_MULTIPV);
   } else if (name == "Threads") {
     searcher.set_threads(std::clamp(n, 1, MAX_THREADS));
   } else {
@@ -162,6 +166,7 @@ void uci_loop() {
   Searcher searcher;
   searcher.set_hash_mb(64);
   int move_overhead = 50;
+  int multipv = 1;
   std::string line;
 
   while (std::getline(std::cin, line)) {
@@ -174,6 +179,7 @@ void uci_loop() {
       uci_send(std::string("id author ") + ENGINE_AUTHOR);
       uci_send("option name Hash type spin default 64 min 1 max 65536");
       uci_send("option name Threads type spin default 1 min 1 max " + std::to_string(MAX_THREADS));
+      uci_send("option name MultiPV type spin default 1 min 1 max " + std::to_string(MAX_MULTIPV));
       uci_send("option name Move Overhead type spin default 50 min 0 max 5000");
       uci_send("option name EvalFile type string default <empty>");
 #ifdef ENGINE_SYZYGY
@@ -195,13 +201,15 @@ void uci_loop() {
     } else if (cmd == "setoption") {
       searcher.stop();
       searcher.wait();
-      set_option(in, move_overhead, searcher);
+      set_option(in, move_overhead, multipv, searcher);
     } else if (cmd == "position") {
       searcher.stop();
       searcher.wait();
       set_position(pos, in);
     } else if (cmd == "go") {
-      searcher.start(pos, parse_go(in), move_overhead);
+      SearchLimits limits = parse_go(in);
+      limits.multipv = multipv;
+      searcher.start(pos, limits, move_overhead);
     } else if (cmd == "stop") {
       searcher.stop();
       searcher.wait();

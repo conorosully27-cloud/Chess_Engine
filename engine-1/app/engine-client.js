@@ -5,29 +5,18 @@
 // of positions carries over from move to move.
 
 export class EngineClient {
-  // `script`: the worker to run, engine-worker.js (Engine 1.6) or
-  // engine2-worker.js (Engine 2).
-  constructor(script = 'engine-worker.js') {
-    this.script = script;
+  constructor() {
     this.worker = null;
-    this.job = null; // { id, onInfo, onDone }
+    this.job = null; // { id, onInfo, onDone, onError }
     this.nextId = 1;
-  }
-
-  // Switches engine; takes effect from the next job.
-  setScript(script) {
-    if (script === this.script) return;
-    this.stop();
-    this.worker?.terminate();
-    this.worker = null;
-    this.script = script;
   }
 
   get busy() {
     return this.job !== null;
   }
 
-  // request: { type: 'analyse' | 'play', history, timeMs, depth }
+  // request: a message for engine2-worker.js, without its id. onInfo gets the
+  // lines found after each depth, onDone the best move.
   run(request, { onInfo, onDone, onError } = {}) {
     this.stop();
     const id = this.nextId++;
@@ -49,15 +38,15 @@ export class EngineClient {
   }
 
   spawn() {
-    const worker = new Worker(new URL(`./${this.script}`, import.meta.url), { type: 'module' });
+    const worker = new Worker(new URL('./engine2-worker.js', import.meta.url), { type: 'module' });
     worker.onmessage = ({ data }) => {
       const job = this.job;
       if (!job || data.id !== job.id) return;
       if (data.type === 'info') {
-        job.onInfo?.(data.info);
+        job.onInfo?.(data.lines);
       } else {
         this.job = null;
-        job.onDone?.(data.result);
+        job.onDone?.(data.bestMove);
       }
     };
     worker.onerror = (event) => {
