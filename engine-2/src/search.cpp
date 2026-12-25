@@ -414,6 +414,10 @@ TUNE_PARAM(QS_CHIST_PRUNE, 0, 0, 20000);
 // below 1) are skipped: an even trade leaves the side still short of alpha.
 // 0 = off.
 TUNE_PARAM(QS_FUT_MARGIN, 120, 0, 600);
+// QS_RECAP_PLY (new): out of check, from this many quiescence plies deep
+// on, only recaptures on the last move's square are searched; longer
+// chains of unrelated captures that deep are mostly noise. 0 = off.
+TUNE_PARAM(QS_RECAP_PLY, 5, 0, 20);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -1344,7 +1348,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 // Searches only captures (or every move when in check) until the position
 // is quiet, then trusts the static evaluation. "Stand pat": the side to move
 // can usually decline to capture, so the evaluation is a lower bound.
-int SearchWorker::quiesce(int alpha, int beta, int ply) {
+int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
   Position& pos = *pos_;
   pv_length_[ply] = ply;
   if ((count_node() & 2047) == 0) check_limits();
@@ -1399,10 +1403,13 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       if (moves.moves[i] == tt_move) scores[i] = TT_MOVE_SCORE;
   Move best_move;
 
+  const Square recapture_sq = QS_RECAP_PLY && qply >= QS_RECAP_PLY && pos.last_move() ? pos.last_move().to() : NO_SQUARE;
   int legal = 0;
   for (int i = 0; i < moves.count; i++) {
     const Move move = pick_next(moves, scores, i);
     if (!in_check && !move.is_promotion()) {
+      // Deep in quiescence: only recaptures on the last move's square.
+      if (recapture_sq != NO_SQUARE && move.to() != recapture_sq) continue;
       // Delta pruning: even winning this piece outright wouldn't reach alpha.
       const PieceType victim = captured_type(pos, move);
       if (best_score + ORDER_VALUE[victim] + 200 < alpha) continue;
@@ -1425,7 +1432,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
     pos.make_move(move);
     if (QS_TT) tt_.prefetch(pos.key());
     legal++;
-    const int score = -quiesce(-beta, -alpha, ply + 1);
+    const int score = -quiesce(-beta, -alpha, ply + 1, qply + 1);
     pos.unmake_move();
     if (stopped_) return 0;
     if (score > best_score) {
