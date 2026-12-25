@@ -36,8 +36,9 @@ TUNE_PARAM(CONT1_ORDER_PCT, 100, 0, 400);
 // the most updates per entry, so it is the steadiest of the summed tables;
 // raising it leans ordering on the long record over the sparse continuation
 // tables. Ordering only; pruning and reductions keep their own sums.
-// 100 = off (8.15). 200 lost (-15.3 at 8+0.08; FAILED_EXPERIMENTS.md).
-TUNE_PARAM(MAIN_ORDER_PCT, 50, 0, 400);
+// 100 = off. 200 lost (-15.3 at 8+0.08 vs 8.15) and 50 was even (-0.7 at
+// 8+0.08 vs 8.16), FAILED_EXPERIMENTS.md.
+TUNE_PARAM(MAIN_ORDER_PCT, 100, 0, 400);
 
 namespace {
 

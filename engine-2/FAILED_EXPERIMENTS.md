@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Main history weighted 50% in quiet ordering, on 8.16 (Dec 2026)
+
+**Change** (`MAIN_ORDER_PCT` 50, commit `ce9c5cd`, merged onto 8.16 at
+`9fa507b`): in quiet move ordering, the threat-bucketed butterfly history
+counts at half weight against the continuation, low-ply and pawn tables.
+Ordering only. Bench 975125 with it on; 890519 (= 8.16) at 100.
+
+**Result:** SPRT [0, 5], 4 at a time. Against 8.15 at 8+0.08 it was
+stopped at 778 games when testing moved to 8.16: +87 -92 =599, Elo -2.2
++/- 10.8, LLR -0.78 (`~/matches/mainhalf-815-stc.log`). Against 8.16 at
+8+0.08, stopped at the 1,000-game screen cap: +102 -104 =794, **Elo -0.7
++/- 9.2**, LOS 44.1%, LLR -0.72, pentanomial [4, 75, 345, 71, 5]
+(`~/matches/mainhalf-816-stc.log`). At or below 0, so no 40+0.4 run.
+
+**Promise beforehand:** 4/10. **Why it failed:** with 200% clearly losing
+(-15.3) and 50% even, the plain equal-weight sum of main and continuation
+histories looks close to the best mix; the main table's weight is not
+where ordering strength is being lost.
+
 ## Main history weighted 200% in quiet ordering, on 8.15 (Dec 2026)
 
 **Change** (`MAIN_ORDER_PCT` 200, commit `501df60`): in quiet move
