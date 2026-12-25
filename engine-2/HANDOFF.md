@@ -422,8 +422,13 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   888087): 748 games, -8.4 +/- 8.3, +48 -66 =634, H0 (LLR -2.95).
 - **VOLATILE_RFP** (vs 8.16): the reverse-futility margin grows by 25%
   (`VOL_RFP_PCT`) of |static eval - static eval two plies ago|, capped
-  at 200cp (`VOL_RFP_CAP`). Bench 880233. At 8s: running
-  (`~/volrfp-8s.log`).
+  at 200cp (`VOL_RFP_CAP`). Bench 880233. At 8s: 758 games, -4.6 +/-
+  11.0, +70 -80 =608, H0 (LLR -3.00).
+- **RETREAT_LMR** (vs 8.16): a ply more reduction for a quiet move that
+  takes a knight, bishop, rook or queen back toward its own side, off the
+  main line, when the piece isn't the null-move threat's target and the
+  move is no check or killer. Bench 787400. At 8s: running
+  (`~/retreat-8s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
