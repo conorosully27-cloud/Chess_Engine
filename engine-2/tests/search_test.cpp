@@ -151,11 +151,6 @@ void test_search_finds_mates_and_tactics() {
 // move a normal search finds.
 void test_multipv() {
   const auto run = [](const char* fen, int multipv, int depth, std::vector<std::string>& last) {
-    // Each search starts from scratch. This test runs without a network, and
-    // the hand-written evaluation's lazy shortcut uses a full evaluation only
-    // when one is already in the thread's eval cache, so an earlier search
-    // could otherwise change this one's node count.
-    clear_eval_cache();
     TranspositionTable tt(16);
     SearchWorker worker(tt);
     worker.new_game();  // also clears the global eval cache, so each run starts alike
