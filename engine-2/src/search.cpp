@@ -468,6 +468,11 @@ TUNE_PARAM(ASP_VOL_PCT, 0, 0, 200);
 // that doesn't stops the rest (the picker orders quiets by that history).
 // 0 = off.
 TUNE_PARAM(FUT_HIST_DIV, 0, 0, 1024);
+// PAWN_PUSH_LMR (new): a quiet pawn move to the sixth or seventh rank (one
+// or two steps from promoting) is reduced this many plies less: such pushes
+// change the game but rarely have the history to show it, and their point
+// often lies beyond the reduced horizon. 0 = off.
+TUNE_PARAM(PAWN_PUSH_LMR, 0, 0, 2);
 // Optimism (OPT_*): the side the engine plays rates its own positions a
 // little higher when the last finished depth said it was ahead, and a little
 // lower when behind (the opponent's positions get the mirror shift). The
@@ -1203,6 +1208,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
+        if (PAWN_PUSH_LMR && (piece == W_PAWN ? rank_of(move.to()) >= 5 : piece == B_PAWN && rank_of(move.to()) <= 2))
+          reduction -= PAWN_PUSH_LMR;  // close to promoting (the move is made: use the piece's colour)
         if (big_threat) reduction--;  // a defence must be found
         if (tt_singular) reduction += SING_LMR;  // the singular test already found this move poor
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
