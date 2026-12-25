@@ -6,6 +6,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 `../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
 history behind the search and evaluation.
 
+## Failed: PV-node quiet history (Dec 25, swarm-ordering)
+
+`EXACT_HIST_PCT` 100 (commit 3153252) vs 8.15: 8+0.08 stopped flat at 1,460 games, -1.2 +/- 8.4; 40+0.4 **H0** at 2,328 games, +168 -177 =1983, -1.3 +/- 5.0 Elo, LLR -2.95 (led +6.6, LOS 96.8% at 1,100 games, then faded). Switched off (0); bench 907235.
+
 ## Failed: reply history weighted 200% / 50% in ordering (Dec 24, swarm-ordering)
 
 `CONT1_ORDER_PCT` 200 (commit 929dca3) vs 8.15: 8+0.08 **H0** at 1,014 games, +95 -126 =793, -10.6 +/- 9.2 Elo, LLR -2.95; no 40+0.4 run. 50% (7eb9a41) also **H0** at 8+0.08: 2,302 games, -3.6 +/- 6.3, LLR -2.96. Switched off (100); bench 907235.

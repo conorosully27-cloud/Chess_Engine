@@ -176,7 +176,7 @@ TUNE_PARAM(HIST_MALUS_MAX, 2700, 300, 4000);
 // bound) whose best move is quiet, that move gets EXACT_HIST_PCT percent of
 // the cutoff bonus in the main, continuation and low-ply histories, and the
 // other quiets searched there the same malus. Killers unchanged. 0 = off (8.15).
-TUNE_PARAM(EXACT_HIST_PCT, 100, 0, 200);
+TUNE_PARAM(EXACT_HIST_PCT, 0, 0, 200);  // 100 on 8.15: H0 at 40+0.4 (FAILED_EXPERIMENTS.md)
 // Big-cutoff bonus: when the cutoff beats beta by more than
 // HIST_BIG_CUT_CP, the history bonus is the one for a ply deeper (as
 // Stockfish). 0 = off.

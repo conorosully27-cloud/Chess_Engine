@@ -11,6 +11,29 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## PV-node quiet history, on 8.15 (Dec 2026)
+
+**Change** (`EXACT_HIST_PCT` 100, commit `3153252`): the quiet histories
+learned only at beta cutoffs. At a PV node that ends with an exact bound
+and a quiet best move, that move now also gets the usual cutoff bonus
+(main, continuation and low-ply histories) and the other quiets searched
+there the usual malus. Killers unchanged. Bench 788949 with it on; 907235
+(= 8.15) at 0.
+
+**Result:** SPRT [0, 5] against 8.15, 4 at a time. 8+0.08 stopped flat at
+1,460 games on the owner's call to go to 40+0.4: +182 -187 =1091, **Elo
+-1.2 +/- 8.4**, LLR -1.01 (`~/matches/exacthist-815-stc.log`). 40+0.4
+**H0** at 2,328 games: +168 -177 =1983, **Elo -1.3 +/- 5.0**, LOS 29.9%,
+LLR -2.95, pentanomial [2, 142, 885, 133, 2]
+(`~/matches/exacthist-815-ltc.log`). It led early (+8.7, LOS 96% at 520
+games; +6.6, LOS 96.8% at 1,100) and then faded to even.
+
+**Promise beforehand:** 5/10. **Why it failed:** PV nodes are a tiny share
+of all nodes, so the extra updates are few, and at an exact-bound node the
+best move only narrowly beat the others, so punishing those as if they had
+been refuted teaches the tables noise. The early lead was a reminder that
+LOS past 95% at 1,000 games can still be luck.
+
 ## Reply history weighted 200% and 50% in quiet ordering, on 8.15 (Dec 2026)
 
 **Change** (`CONT1_ORDER_PCT` 200, commit `929dca3`): in quiet move
