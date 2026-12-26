@@ -73,7 +73,7 @@ TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
 // the position better for us by their own static evaluation (our static
 // eval now plus theirs one ply earlier above WORSEN_THRESH cp), reverse
 // futility returns WORSEN_RFP cp sooner. 0 = off (8.16).
-TUNE_PARAM(WORSEN_RFP, 30, 0, 150);
+TUNE_PARAM(WORSEN_RFP, 0, 0, 150);  // H0 on 8.16 at 40+0.4
 TUNE_PARAM(WORSEN_THRESH, 20, -100, 300);
 
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
