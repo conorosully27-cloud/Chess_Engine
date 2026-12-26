@@ -11,6 +11,29 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Opponent worsening (RFP), on 8.16 (Dec 2026)
+
+**Change** (`WORSEN_RFP` 30, `WORSEN_THRESH` 20, commit `3ffb029`, own
+design): when the opponent's last move (not a null move) made the position
+better for us by their own static evaluation (our static eval now plus
+theirs one ply earlier above 20 cp), reverse futility returns 30 cp sooner.
+Futility pruning unchanged. Bench 819613 with it on (8% fewer nodes);
+890519 (= 8.16) with it off.
+
+**Result:** SPRT [0, 5] against 8.16, 4 at a time. At 8+0.08, capped at
+1,000 games: +131 -92 =777, **Elo +13.6 +/- 9.6**, LOS 99.7%, LLR 2.34.
+At 40+0.4, **H0** at 3,554 games: +262 -260 =3032, **Elo +0.2 +/- 3.9**,
+LOS 53.9%, LLR -2.94. Pentanomial [2, 196, 1378, 200, 1]
+(`~/matches/worsen-stc.log`, `~/matches/worsen-ltc.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral at the long time
+control. The node saving pays at depth 8-ish searches but not at 40+0.4,
+where the extra cutoffs on the net's guess cost about what the time saved
+buys; the improving flag already gives RFP a similar early exit
+(`IMPROVING_RFP` 53), so the two overlap. A big gain at 8+0.08 that
+vanishes at 40+0.4 is a reminder that short screens mislead for pruning
+margins. Switched off (`WORSEN_RFP` 0), bench 890519, ctest 7/7.
+
 ## Optimism, on 8.14 (Dec 2026)
 
 **Change** (`OPT_MAX` 30, commit `b63f753`, own design): the static

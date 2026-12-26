@@ -198,6 +198,8 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Dec 26): opponent worsening in reverse futility** (`WORSEN_RFP`, now 0; `claude/swarm-worsen`): H0 vs 8.16 at 40+0.4 at 3,554 games, +0.2 +/- 3.9, despite +13.6 +/- 9.6 at 8+0.08 over 1,000 games (see FAILED_EXPERIMENTS.md).
+
 **Current best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
 pruning in quiescence (`QS_FUT_MARGIN` 120: with the stand pat 120 or more
 below alpha, captures with SEE below 1 are skipped). Bench **890519**. Vs
@@ -341,6 +343,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
 | Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
+| Opponent worsening in RFP (`claude/swarm-worsen`, own design) | `WORSEN_RFP` 30 | 819613 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 3,554 games, +0.2 +/- 3.9 (+13.6 +/- 9.6 at 8+0.08, 1,000 games); `FAILED_EXPERIMENTS.md` |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
