@@ -250,6 +250,11 @@ TUNE_PARAM(TRIPLE_EXT_MARGIN, 100, 0, 400);
 // plies shallower: other moves are as good, and a refutation is expected
 // here anyway. 0 = off.
 TUNE_PARAM(CUT_NEG_EXT, 1, 0, 2);
+// Stronger negative extension: off the main line, when the alternatives
+// reach the test's score and the table's score beats beta, the hash move is
+// searched TT_NEG_EXT_EXTRA more plies shallower (two in all at 1). 0 = off
+// (8.16).
+TUNE_PARAM(TT_NEG_EXT_EXTRA, 1, 0, 2);
 // Check extension: a ply more in check, while the remaining depth is below
 // CHECK_EXT_DEPTH (6.1: always, i.e. MAX_PLY).
 TUNE_PARAM(CHECK_EXT_DEPTH, 7, 1, 128);
@@ -1167,7 +1172,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       } else if (singular_beta >= beta) {
         return singular_beta;
       } else if (tt_score >= beta) {
-        extension = -1;  // other moves come close and this one is expected to cut: less effort here
+        extension = -1 - (pv_node ? 0 : int(TT_NEG_EXT_EXTRA));  // other moves come close and this one is expected to cut: less effort here
       } else if (cut_node) {
         extension = -CUT_NEG_EXT;  // not singular, and a refutation is expected here anyway
       }
