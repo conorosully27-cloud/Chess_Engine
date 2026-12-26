@@ -41,7 +41,7 @@ TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
 // moves with a good record are spared and ones with a bad one pruned
 // sooner. Remaining quiets are skipped only once even +FUT_HIST_CLAMP can't
 // reach alpha. 0 = off (the margin is the same for every move).
-TUNE_PARAM(FUT_HIST_DIV, 128, 0, 1024);
+TUNE_PARAM(FUT_HIST_DIV, 0, 0, 1024);  // 128: H0 at 40+0.4 on 8.16, -2.8, off
 TUNE_PARAM(FUT_HIST_CLAMP, 200, 0, 600);
 
 // Net-accuracy margin scale (percent) on RFP_MARGIN and FUT_MARGIN, which

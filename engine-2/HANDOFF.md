@@ -342,6 +342,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1, 1,000 games (`FAILED_EXPERIMENTS.md`) |
+| History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then

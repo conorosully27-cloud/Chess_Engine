@@ -11,6 +11,30 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## History-aware quiet futility, on 8.16 (Dec 2026)
+
+**Change** (`FUT_HIST_DIV` 128, `FUT_HIST_CLAMP` 200 in `src/search.cpp`,
+commit `9e7d8ee`; owner's idea): quiet futility decided per move instead
+of once per node: the margin is raised by the move's quiet history (main
++ continuation 1, 2 and 4, as history pruning uses) / 128, clamped to
++/-200 cp, so quiets with a good record are spared and ones with a bad
+one pruned sooner. The remaining quiets are skipped wholesale only when
+even +200 can't reach alpha. Bench 890519 -> 949353 (+6.6%).
+
+**Result:** SPRT [0, 5] against 8.16 at 40+0.4, 4 at a time (no 8+0.08
+screen, by the owner's new rule): **H0 accepted** at 1,632 games, +114
+-127 =1391, **Elo -2.8 +/- 5.8**, LOS 17.6%, LLR -2.95. Pentanomial
+[2, 96, 633, 83, 2] (`~/matches/futhist-ltc.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** flat to slightly worse. Sparing good-history quiets at
+nodes already 200+ cp short of alpha costs 6.6% more nodes for little,
+and the moves pruned sooner were mostly already late in the order (LMP
+and history pruning catch them). `FUT_MARGIN` was tuned for a uniform
+margin; a smaller divisor or one-sided clamp (spare only, never prune
+sooner) are untried. Off (`FUT_HIST_DIV` 0, bench 890519 = 8.16).
+
 ## Countermove heuristic (two versions), on 8.16 (Dec 2026)
 
 **Change** (`COUNTER_MOVE` 1 in `src/search.cpp`, commit `30586c5`, own
