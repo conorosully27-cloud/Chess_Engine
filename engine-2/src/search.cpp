@@ -75,6 +75,9 @@ TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
 // futility returns WORSEN_RFP cp sooner. 0 = off (8.16).
 TUNE_PARAM(WORSEN_RFP, 0, 0, 150);  // H0 on 8.16 at 40+0.4
 TUNE_PARAM(WORSEN_THRESH, 20, -100, 300);
+// Variant: futility pruning (quiet moves) treats such nodes as WORSEN_FUT cp
+// further below alpha, i.e. skips quiet moves sooner. 0 = off.
+TUNE_PARAM(WORSEN_FUT, 30, 0, 150);
 
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
 TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
@@ -965,7 +968,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   }
   const bool improving = !in_check && (ply < 2 || eval_stack_[ply - 2] == EVAL_NONE || static_eval > eval_stack_[ply - 2]);
   const int eval = static_eval;
-  const bool opp_worsened = WORSEN_RFP && !in_check && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0 &&
+  const bool opp_worsened = (WORSEN_RFP || WORSEN_FUT) && !in_check && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0 &&
                             eval_stack_[ply - 1] + static_eval > WORSEN_THRESH;
   if (!in_check) {
     if (!pv_node && !excluding && !is_mate_score(beta)) {
@@ -1035,7 +1038,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   }
 
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
-  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth) <= alpha;
+  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth) - (opp_worsened ? int(WORSEN_FUT) : 0) <= alpha;
   const bool prune_late = !pv_node && !in_check && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
   const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
