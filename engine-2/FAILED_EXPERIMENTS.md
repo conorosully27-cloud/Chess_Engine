@@ -2143,3 +2143,23 @@ more nodes on every depth where the score then settles, and the fail-high
 re-search is already cheap since 8.10. Together with the trend-shifted
 window, two aspiration variants have now failed: the 16 cp window looks well
 placed. Untried: widening only after a fail on the previous depth.
+
+## History-spared futility (Dec 2026)
+
+**Change:** futility no longer drops every quiet at once: a quiet whose
+butterfly + continuation history / `FUT_HIST_DIV` 128 covers the gap between
+the futility estimate and alpha is still searched; the first one that doesn't
+stops the rest (switch committed off on `claude/zealous-hopper-pz6olf`).
+Bench 907235 -> 864981 on 8.15, 890519 -> 922639 on 8.16.
+
+**Result:** vs 8.15 stopped at 522 games when 8.16 came out (+44 -34 =444,
++6.7 +/- 10.4, LLR 0.74). SPRT against 8.16 (40+0.4, 64 MB, 4 at a time):
+H0 after 2,274 games, +179 -190 =1905, Elo -1.7 +/- 5.2, LOS 26.4%,
+LLR -2.94, Ptnml [5, 139, 858, 132, 3].
+
+**Prior:** 5/10.
+
+**Commentary:** 8.16's even-trade quiescence pruning may cover some of the
+same hopeless lines; and history-sorted quiets mean the spared moves are
+mostly ones LMR would reduce anyway. Untried: sparing only killers, or a
+larger divisor (256) so only outstanding history is spared.

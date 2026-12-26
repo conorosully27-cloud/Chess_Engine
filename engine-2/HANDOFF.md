@@ -345,7 +345,8 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Null-move threat reductions (new idea) | `NULL_THREAT_MARGIN` 250 | 1016142 (on 8.14) | **Stopped flat** vs 8.14 when 8.15 came out: 1,880 games, +1.7 +/- 5.8, LLR -0.48 (`db029af`, left off) |
 | Singular-aware reductions (new idea) | `SING_LMR` 1 | 819467 (on 8.15) | **Rejected** vs 8.15: 1,806 games, -2.7 +/- 5.7, LLR -2.99 |
 | Volatility-scaled aspiration window (new idea) | `ASP_VOL_PCT` 50 | 899433 (on 8.15) | **Rejected** vs 8.15: 1,472 games, -4.5 +/- 6.6, LLR -3.03 |
-| History-spared futility (new idea) | `FUT_HIST_DIV` 128 | 922639 (on 8.16) | Stopped vs 8.15 at 522 games (+6.7 +/- 10.4, LLR 0.74) when 8.16 came out; running vs 8.16 (`~/matches/futhist816.log`) |
+| History-spared futility (new idea) | `FUT_HIST_DIV` 128 | 922639 (on 8.16) | **Rejected** vs 8.16: 2,274 games, -1.7 +/- 5.2, LLR -2.94 (vs 8.15 stopped at 522 games, +6.7) |
+| Advanced pawn push reductions (new idea) | `PAWN_PUSH_LMR` 1 | 942168 (on 8.16) | Running vs 8.16 (`~/matches/pawnpush816.log`) |
 | Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
 
