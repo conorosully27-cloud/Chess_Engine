@@ -460,7 +460,7 @@ TUNE_PARAM(IIR_TT_GAP, 0, 0, 20);
 // Singular reductions: once the table move proved singular here (it got a
 // singular extension), the other quiet moves are reduced this much more;
 // nothing else came near it, so they are unlikely to matter. 0 = off.
-TUNE_PARAM(SINGULAR_LMR, 0, -2, 3);
+TUNE_PARAM(SINGULAR_LMR, -1, -2, 3);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
