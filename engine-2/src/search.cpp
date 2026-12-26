@@ -144,6 +144,11 @@ TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);  // H0 vs 8.4; +3.9 at 2,500 vs 8.3.1
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
 // 0 = off (flat on 5.2).
 TUNE_PARAM(THREAT_LMR, 1, 0, 3);
+// Undo reductions: a quiet move that takes back our own move from two plies
+// ago (the same piece straight back), off the main line, when that piece is
+// not the null move's threatened piece and the move gives no check, is
+// reduced UNDO_LMR plies more: undoing a move gives away two tempi.
+TUNE_PARAM(UNDO_LMR, 1, 0, 2);
 // History pruning: at depth <= HIST_PRUNE_DEPTH off the main line, a quiet
 // move whose history (its own plus both continuation histories) is below
 // -HIST_PRUNE_MARGIN per ply is skipped. 0 = off (flat on 5.2).
@@ -972,6 +977,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         const int reduction = (depth >= 7 ? 3 : 2) + (depth >= NULL_DEEP_START ? 1 + (depth - NULL_DEEP_START) / NULL_DEEP_DIV : 0) +
                               (NULL_EVAL_DIV > 0 ? std::min((eval - beta) / std::max(int(NULL_EVAL_DIV), 1), int(NULL_EVAL_MAX)) : 0);
         ply_move_[ply] = -1;
+        ply_mv_[ply] = Move();
         pos.make_null_move();
         tt_.prefetch(pos.key());
         const int score = -negamax(depth - 1 - reduction, -beta, -beta + 1, ply + 1, !cut_node, true);
@@ -1001,6 +1007,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           const Move move = pick_next(captures, scores, i);
           if (!pos.see_ge(move, probcut_beta - static_eval) || !pos.legal(move)) continue;
           ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();
+          ply_mv_[ply] = move;
           pos.make_move(move);
           // A quiescence search first, which is cheap; the real test only if it passes.
           int score = -quiesce(-probcut_beta, -probcut_beta + 1, ply + 1);
@@ -1137,6 +1144,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     double_exts_[ply + 1] = double_exts_[ply] + (extension >= 2);
 
     ply_move_[ply] = piece * 64 + move.to();
+    ply_mv_[ply] = move;
     ply_bucket_[ply] = bucket;
     ply_bfly_[ply] = bfly * 64 + move.to();
     move_number_[ply] = legal;
@@ -1165,6 +1173,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
         if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
+        if (UNDO_LMR && !pv_node && ply >= 2 && !pos.in_check() && move.from() != threat_sq && ply_mv_[ply - 2] &&
+            move.from() == ply_mv_[ply - 2].to() && move.to() == ply_mv_[ply - 2].from())
+          reduction += UNDO_LMR;  // takes back our own last move
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
