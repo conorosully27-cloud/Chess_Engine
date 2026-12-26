@@ -144,6 +144,10 @@ TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);  // H0 vs 8.4; +3.9 at 2,500 vs 8.3.1
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
 // 0 = off (flat on 5.2).
 TUNE_PARAM(THREAT_LMR, 1, 0, 3);
+// Shallow hash cutoffs: off the main line, a hash entry one ply shallower
+// than the node still cuts when its bound clears beta (or alpha) by at least
+// TT_SHALLOW_MARGIN cp: one more ply rarely moves a score that far.
+TUNE_PARAM(TT_SHALLOW_MARGIN, 150, 0, 600);  // 0 = off
 // History pruning: at depth <= HIST_PRUNE_DEPTH off the main line, a quiet
 // move whose history (its own plus both continuation histories) is below
 // -HIST_PRUNE_MARGIN per ply is skipped. 0 = off (flat on 5.2).
@@ -913,6 +917,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         return score;
       }
     }
+    if (TT_SHALLOW_MARGIN && !pv_node && !excluding && tte.depth == depth - 1 && depth >= 2 && !is_mate_score(tt_score) &&
+        ((tte.bound == BOUND_LOWER && tt_score >= beta + int(TT_SHALLOW_MARGIN)) ||
+         (tte.bound == BOUND_UPPER && tt_score <= alpha - int(TT_SHALLOW_MARGIN))))
+      return tt_score;  // a big margin: one more ply would not change it
   }
   // Tablebases: an exact result for this position. Off the root, only right
   // after a capture or pawn move (the tables don't know the fifty-move count).

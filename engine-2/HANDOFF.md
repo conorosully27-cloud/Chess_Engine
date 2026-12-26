@@ -434,7 +434,12 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
 - **UNDO_LMR** (vs 8.16): a ply more reduction for a quiet move that
   takes back our own move from two plies ago (same piece straight back),
   off the main line, unless the piece is the null-move threat's target
-  or the move checks. Bench 910104. At 8s: running (`~/undo-8s.log`).
+  or the move checks. Bench 910104. At 8s: 806 games, -4.3 +/- 10.9,
+  +92 -102 =612, H0 (LLR -2.95).
+- **TT_SHALLOW_CUT** (vs 8.16): off the main line, a hash entry one ply
+  shallower than the node also cuts when its bound clears beta (or
+  alpha) by 150cp (`TT_SHALLOW_MARGIN`). Bench 790928. At 8s: running
+  (`~/ttshallow-8s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
