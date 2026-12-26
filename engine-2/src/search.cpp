@@ -417,7 +417,7 @@ TUNE_PARAM(QS_FUT_MARGIN, 120, 0, 600);
 // QS_RECAP_PLY (new): out of check, from this many quiescence plies deep
 // on, only recaptures on the last move's square are searched; longer
 // chains of unrelated captures that deep are mostly noise. 0 = off.
-TUNE_PARAM(QS_RECAP_PLY, 5, 0, 20);
+TUNE_PARAM(QS_RECAP_PLY, 0, 0, 20);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only

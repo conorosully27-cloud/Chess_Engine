@@ -11,6 +11,28 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Deep-quiescence recaptures only, on 8.16 (Dec 2026)
+
+**Change** (`QS_RECAP_PLY` 5, commit `771f188`, own design): out of check,
+from 5 quiescence plies deep on, only captures on the last move's square
+(recaptures) and promotions are searched; other captures that deep are
+skipped. Bench 842484 with it on (about 5% fewer nodes); 890519 (= 8.16)
+with it off.
+
+**Result:** 8+0.08 screen vs 8.16 stopped at the 1,000-game cap:
++139 -120 =741, +6.6 +/- 10.3, LOS 89.6%, LLR 0.74. Then SPRT [0, 5]
+against 8.16 at 40+0.4, 4 at a time, **H0** at 3,810 games: +303 -304
+=3203, **Elo -0.1 +/- 4.1**, LOS 48.3%, LLR -2.99. Pentanomial
+[3, 244, 1415, 237, 6] (`~/matches/qsrecap-ltc.log`). It led early (+8.0
+at 520 games) and drifted to zero. Resumed twice from its save (watcher
+stop, container restart).
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. Deep
+quiescence chains are already short after 8.16's even-trade pruning, so
+the extra cut saves few nodes at long time controls and the positions it
+misjudges cancel what it saves. Switched off (`QS_RECAP_PLY` 0), bench
+back to 890519, ctest 7/7.
+
 ## Optimism, on 8.14 (Dec 2026)
 
 **Change** (`OPT_MAX` 30, commit `b63f753`, own design): the static
