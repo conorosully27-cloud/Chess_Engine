@@ -418,6 +418,10 @@ TUNE_PARAM(QS_FUT_MARGIN, 120, 0, 600);
 // on, only recaptures on the last move's square are searched; longer
 // chains of unrelated captures that deep are mostly noise. 0 = off.
 TUNE_PARAM(QS_RECAP_PLY, 0, 0, 20);
+// IIR_STALE_GAP (new): internal iterative reduction also at cut nodes whose
+// remembered best move comes from a search more than this many plies
+// shallower; such a move is little better than none. 0 = off.
+TUNE_PARAM(IIR_STALE_GAP, 4, 0, 20);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -940,7 +944,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
   // Internal iterative reduction: with no remembered best move the ordering
   // here is poor, so a full-depth search is mostly wasted; go a ply shallower.
-  if (ply > 0 && depth >= 4 && !tt_move) depth--;
+  if (ply > 0 && depth >= 4 &&
+      (!tt_move || (IIR_STALE_GAP && cut_node && !pv_node && !excluding && tt_depth + int(IIR_STALE_GAP) < depth)))
+    depth--;
 
   int raw_eval = 0, static_eval = 0;
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
