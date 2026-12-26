@@ -11,6 +11,30 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## IIR from a shallow table entry (`IIR_TT_GAP`), on 8.15 and 8.16 (Dec 2026)
+
+**Change:** `IIR_TT_GAP` 4 (commit `ed281e7`, now off). The existing
+internal iterative reduction (one ply less with no table move, depth >= 4)
+also applies when there is a table move but its entry was searched at
+least 4 plies shallower than this node. Only at non-PV nodes with
+depth >= 6, and not in singular-test searches. Bench 886286 on 8.16
+(890519 off).
+
+**Result:**
+- vs 8.15 at 8+0.08: stopped at 180 games when 8.16 came out (-3.9 +/- 19.3).
+- vs 8.16 at 8+0.08, 1,000-game screen: +8.3 +/- 9.5, +126 -102 =772,
+  LOS 95.8%, LLR 1.26, pentanomial [1, 76, 327, 90, 6].
+- vs 8.16 at 40+0.4, SPRT [0, 5], 4 at a time: **H0 after 2,336 games,
+  -0.9 +/- 4.7**, +160 -166 =2010, pentanomial [1, 125, 924, 115, 3],
+  LLR -2.96 (`~/matches/iirgap-816-ltc.log`).
+
+**Promise:** 5/10.
+
+**Why it failed:** the 8s gain did not carry over to 40s. At short time
+controls the saved nodes are worth more, and the reduced nodes are rarely
+the ones that decide a game. At 40+0.4 the shallow table move is probably
+still a good enough guide that searching a ply less loses as much as it saves.
+
 ## Optimism (root-score bias in static eval), on 8.14 and 8.15 (Dec 2026)
 
 **Change:** `OPT_MAX` 40, `OPT_DIV` 150 (commit `bc013d1`, now off).
