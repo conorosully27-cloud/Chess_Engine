@@ -149,7 +149,7 @@ TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);  // H0 vs 8.4; +3.9 at 2,500 vs 8.3.1
 // fails high is checked by a normal search at the reduced depth with null
 // moves banned for the next 3/4 of that depth in plies, so a zugzwang the
 // pass hides can't cut. 0 = off (8.15).
-TUNE_PARAM(NULL_VERIFY_DEPTH, 10, 0, 40);
+TUNE_PARAM(NULL_VERIFY_DEPTH, 0, 0, 40);
 // Threat-aware reductions: when the null move fails, the reply that refuted
 // it is the opponent's threat. If it captures one of our pieces, moves of
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.

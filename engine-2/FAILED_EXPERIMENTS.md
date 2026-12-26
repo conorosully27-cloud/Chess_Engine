@@ -11,6 +11,30 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Null-move verification, on 8.16 (Dec 2026)
+
+**Change** (commit `250c2a3` on `claude/swarm-pruning`, switch
+`NULL_VERIFY_DEPTH`, now 0 = off): from depth 10, a null move that fails high
+is checked by a normal search at the reduced depth with null moves banned for
+the next 3/4 of that depth in plies (`null_min_ply_`); the cut is taken only if
+the check also fails high. Guards against zugzwang. Bench 891050 on 8.16 (off:
+890519).
+
+**Results** (SPRT [0,5]):
+- vs 8.15: 8+0.08, 102 games, +23.9 +/- 30.1 (stopped); 40+0.4 stopped at
+  482 games when testing moved to 8.16, +1.4 +/- 11.8, LLR -0.15.
+- vs 8.16 at 40+0.4: a first run lost 70 games to a container restart (60
+  logged, -11.6 +/- 42.5); the fresh run reached **H0** at 4,644 games,
+  +0.6 +/- 3.5 Elo, LOS 63.3%, LLR -3.06, W/L/D 348/340/3956, pentanomial
+  [4, 258, 1789, 268, 3].
+
+**Prior:** 4/10.
+
+**Why it failed:** about zero Elo. At depth >= 10 a verified null-move cut
+seldom differs from the plain one, and NNUE plus the existing non-pawn-material
+guard already keep the null move out of most zugzwang positions; the extra
+verify searches cost about as much as the rare save gains.
+
 ## ProbCut margin cut when improving, on 8.15 (Dec 2026)
 
 **Change** (commit `d5187de` on `claude/swarm-pruning`, switch
