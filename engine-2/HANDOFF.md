@@ -438,8 +438,10 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   +92 -102 =612, H0 (LLR -2.95).
 - **TT_SHALLOW_CUT** (vs 8.16): off the main line, a hash entry one ply
   shallower than the node also cuts when its bound clears beta (or
-  alpha) by 150cp (`TT_SHALLOW_MARGIN`). Bench 790928. At 8s: running
-  (`~/ttshallow-8s.log`).
+  alpha) by 150cp (`TT_SHALLOW_MARGIN`). Bench 790928. At 8s: stopped at
+  2,660 games, +4.0 +/- 5.7, +301 -270 =2089, LLR -1.10 (clearly flat or
+  better, so it went straight to 40s). At 40s: running
+  (`~/ttshallow-40s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
