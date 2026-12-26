@@ -457,6 +457,10 @@ TUNE_PARAM(OPT_MAT_BASE, 40, 0, 400);
 // IIR also when the remembered best move comes from a search this many plies
 // shallower than this one (its ordering is a weak guide here). 0 = off.
 TUNE_PARAM(IIR_TT_GAP, 0, 0, 20);
+// Singular reductions: once the table move proved singular here (it got a
+// singular extension), the other quiet moves are reduced this much more;
+// nothing else came near it, so they are unlikely to matter. 0 = off.
+TUNE_PARAM(SINGULAR_LMR, 0, -2, 3);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -1055,6 +1059,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   Move best_move;
   int legal = 0;
   bool lmr_surprised = false;  // a reduced move here beat alpha at full depth
+  bool tt_singular = false;    // the table move got a singular extension here
 
   while (const Move move = picker.next()) {
     if (move == excluded || !pos.legal(move)) continue;
@@ -1125,6 +1130,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (stopped_) return 0;
       if (score < singular_beta) {
         extension = 1;
+        tt_singular = true;
         if (!pv_node && score < singular_beta - DOUBLE_EXT_MARGIN && double_exts_[ply] < DOUBLE_EXT_MAX) extension = 2;
         if (extension == 2 && TRIPLE_EXT_MARGIN && !move.is_capture() && !move.is_promotion() &&
             score < singular_beta - TRIPLE_EXT_MARGIN)
@@ -1169,6 +1175,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
         if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
+        if (tt_singular) reduction += SINGULAR_LMR;  // the table move stood alone
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
