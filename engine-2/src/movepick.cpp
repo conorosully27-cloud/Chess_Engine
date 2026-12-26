@@ -3,11 +3,29 @@
 #include <algorithm>
 #include <utility>
 
+#include "tune.h"
+
 namespace chess {
+
+// Recapture ordering (swarm-ordering, on 8.16): a capture on the square the
+// opponent's last move went to gains RECAPT_ORDER among the captures, so
+// taking back the piece that just arrived is tried before other captures of
+// a similar victim. On the MVV-LVA scale a pawn victim is 1000, so 500 moves
+// it within its victim class. Ordering only. 0 = off (8.16).
+TUNE_PARAM(RECAPT_ORDER, 500, 0, 4000);
+
+namespace {
+// The square the opponent's last move went to, or -1 after a null move or at the start.
+int recapture_square(const Position& pos) {
+  const Move prev = pos.last_move();
+  return RECAPT_ORDER && prev ? int(prev.to()) : -1;
+}
+}  // namespace
 
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2, ContHistoryRow pawn,
                  ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct) {
+  const int recapt_sq = recapture_square(pos);
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
     const int promo = m.is_promotion() ? ORDER_VALUE[m.promotion_type()] : 0;
@@ -15,7 +33,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
     if (m == tt_move) score = TT_MOVE_SCORE;
     else if (m.is_capture())
       score = (pos.see_ge(m, 0) ? CAPTURE_SCORE : BAD_CAPTURE_SCORE) + ORDER_VALUE[captured_type(pos, m)] * 10 -
-              ORDER_VALUE[type_of(pos.piece_on(m.from()))] + promo;
+              ORDER_VALUE[type_of(pos.piece_on(m.from()))] + promo + (int(m.to()) == recapt_sq ? int(RECAPT_ORDER) : 0);
     else if (m.is_promotion()) score = PROMOTION_SCORE + promo;
     else if (m == killer1) score = KILLER1_SCORE;
     else if (m == killer2) score = KILLER2_SCORE;
@@ -33,6 +51,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
 }
 
 void score_tactical(const Position& pos, const MoveList& list, int* scores, const CaptureHistory* capt) {
+  const int recapt_sq = recapture_square(pos);
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
     int mvv_lva = 0;
@@ -41,6 +60,7 @@ void score_tactical(const Position& pos, const MoveList& list, int* scores, cons
       const PieceType victim = captured_type(pos, m);
       mvv_lva = ORDER_VALUE[victim] * 10 - ORDER_VALUE[type_of(piece)];
       if (capt) mvv_lva += (*capt)[piece][m.to()][victim] / CAPT_HIST_DIV;
+      if (int(m.to()) == recapt_sq) mvv_lva += RECAPT_ORDER;
     }
     if (!m.is_promotion()) scores[i] = CAPTURE_SCORE + mvv_lva;
     else if (m.is_capture())  // as score_moves
