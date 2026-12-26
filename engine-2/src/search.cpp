@@ -421,7 +421,11 @@ TUNE_PARAM(QS_RECAP_PLY, 0, 0, 20);
 // IIR_STALE_GAP (new): internal iterative reduction also at cut nodes whose
 // remembered best move comes from a search more than this many plies
 // shallower; such a move is little better than none. 0 = off.
-TUNE_PARAM(IIR_STALE_GAP, 4, 0, 20);
+TUNE_PARAM(IIR_STALE_GAP, 0, 0, 20);  // stopped: duplicates IIR_TT_GAP (H0 on claude/swarm-lmr)
+// PAWN_END_EXT (new): a capture that takes the last piece other than kings
+// and pawns gets this many plies more. Pawn endings turn on exact counting
+// (opposition, races) that the evaluation gets wrong. 0 = off.
+TUNE_PARAM(PAWN_END_EXT, 1, 0, 2);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -1143,6 +1147,11 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         extension = -CUT_NEG_EXT;  // not singular, and a refutation is expected here anyway
       }
     }
+    // Into a pure pawn ending: the captured piece is the last one besides
+    // kings and pawns (so the capturer is a king or pawn).
+    if (PAWN_END_EXT && extension <= 0 && ply < 2 * root_depth_ && move.is_capture() && !move.is_promotion() &&
+        (pos.pieces() & ~(pos.pieces(PAWN) | pos.pieces(KING))) == square_bb(move.to()))
+      extension = int(PAWN_END_EXT);
     const int new_depth = depth - 1 + extension;
     double_exts_[ply + 1] = double_exts_[ply] + (extension >= 2);
 
