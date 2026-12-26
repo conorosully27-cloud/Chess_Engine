@@ -339,6 +339,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Combined: pruning SPSA values + optimism (+ v24 net) (`claude/swarm-lmr`) | SPSA values + `OPT_MAX` 40 | 922315 | **Rejected** (killed by owner): flat at 8+0.08, -0.4 vs 8.14 (2,640 games), +1.5 vs 8.15 (2,060 games) (`FAILED_EXPERIMENTS.md`) |
 | Optimism (root-score bias in static eval) on 8.15 (`claude/swarm-lmr`) | `OPT_MAX` 40 | 825260 | **Rejected**: H0 vs 8.15 at 40+0.4 after 3,332 games, 0.0 +/- 4.0 (+3.8 vs 8.14 had looked promising) (`FAILED_EXPERIMENTS.md`) |
 | IIR from a shallow table entry (`claude/swarm-lmr`) | `IIR_TT_GAP` 4 | 886286 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4 after 2,336 games, -0.9 +/- 4.7 (+8.3 in the 1,000-game 8s screen) (`FAILED_EXPERIMENTS.md`) |
+| Singular reductions (`claude/swarm-lmr`) | `SINGULAR_LMR` 1 | 852303 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4 after 1,314 games, -3.4 +/- 6.2 (`FAILED_EXPERIMENTS.md`) |
 | Even-trade pruning in quiescence (`claude/swarm-tm-corr`) | `QS_FUT_MARGIN` 120 | 890519 (on 8.15) | **Accepted: 8.16** (vs 8.15 at 40+0.4: +4.7 +/- 4.0, LOS 98.9%, 3,400 games, LLR 2.59; released by the owner before H1) |
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |

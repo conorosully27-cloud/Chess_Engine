@@ -11,6 +11,24 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Singular reductions (`SINGULAR_LMR` 1), on 8.16 (Dec 2026)
+
+**Change:** `SINGULAR_LMR` 1 (commit `8d1c85d`, now off). Once the table
+move gets a singular extension at a node, every later quiet move there
+gets one more ply of late move reduction. Bench 852303 (890519 off).
+
+**Result:** vs 8.16 at 40+0.4, SPRT [0, 5], 4 at a time: **H0 after
+1,314 games, -3.4 +/- 6.2**, +80 -93 =1141, pentanomial
+[1, 73, 522, 60, 1], LLR -2.97 (`~/matches/singlmr-816-ltc.log`).
+
+**Promise:** 4/10.
+
+**Why it failed:** a move being singular says the table move is much
+better than the alternatives at a reduced depth. It does not say the
+alternatives are irrelevant: when the singular move later fails, one of
+them has to be found, and reducing them more makes that slower. The
+opposite direction (`SINGULAR_LMR` -1, reduce them less) is tested next.
+
 ## IIR from a shallow table entry (`IIR_TT_GAP`), on 8.15 and 8.16 (Dec 2026)
 
 **Change:** `IIR_TT_GAP` 4 (commit `ed281e7`, now off). The existing
