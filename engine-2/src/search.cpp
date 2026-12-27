@@ -35,6 +35,14 @@ TUNE_PARAM(RFP_SOFT, 0, 0, 1);  // H0 on 8.3.1
 TUNE_PARAM(FUT_DEPTH, 6, 1, 8);
 TUNE_PARAM(FUT_BASE, -3, -100, 300);
 TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
+// History-aware quiet futility: when > 0, futility is decided per quiet
+// move, the margin raised by the move's quiet history (main + continuation,
+// as in history pruning) / FUT_HIST_DIV, clamped to +/-FUT_HIST_CLAMP cp, so
+// moves with a good record are spared and ones with a bad one pruned
+// sooner. Remaining quiets are skipped only once even +FUT_HIST_CLAMP can't
+// reach alpha. 0 = off (the margin is the same for every move).
+TUNE_PARAM(FUT_HIST_DIV, 0, 0, 1024);  // 128: H0 at 40+0.4 on 8.16, -2.8, off
+TUNE_PARAM(FUT_HIST_CLAMP, 200, 0, 600);
 
 // Net-accuracy margin scale (percent) on RFP_MARGIN and FUT_MARGIN, which
 // were tuned on the 1,024-unit 7.3 net. Over bench the 8.3 net's static
@@ -197,6 +205,13 @@ TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
 // it came after PRIOR_LATE_MOVE others (ordering had it wrong).
 TUNE_PARAM(PRIOR_BONUS_PCT, 0, 0, 300);  // v2 at 50: -1.7 over 602 games, off
 TUNE_PARAM(PRIOR_LATE_MOVE, 6, 1, 30);
+// Countermove heuristic: a table by the opponent's last move (piece and
+// target square) holding the quiet move that last cut off in reply to it;
+// that move is tried right after the killers. 0 = off.
+TUNE_PARAM(COUNTER_MOVE, 0, 0, 1);  // -7.6 at 8+0.08 on 8.16, off
+// v2: 1 or more = the countermove is not tried early but gets this bonus
+// on its quiet-ordering score (history sum). 0 = off.
+TUNE_PARAM(COUNTER_BONUS, 8000, 0, 40000);  // 8.17: +3.7 at 40+0.4 vs 8.16 (-3.8 at 8+0.08)
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
@@ -462,12 +477,6 @@ TUNE_PARAM(SING_LMR, 0, 0, 3);
 // jumpy score gets a wider window and fewer re-searches, a steady one keeps
 // the tight window. 0 = off.
 TUNE_PARAM(ASP_VOL_PCT, 0, 0, 200);
-// FUT_HIST_DIV (new): futility no longer drops every quiet at once. A quiet
-// whose history (butterfly + continuation) divided by this beats the gap
-// between the futility estimate and alpha is still searched; the first quiet
-// that doesn't stops the rest (the picker orders quiets by that history).
-// 0 = off.
-TUNE_PARAM(FUT_HIST_DIV, 0, 0, 1024);
 // PAWN_PUSH_LMR (new): a quiet pawn move to the sixth or seventh rank (one
 // or two steps from promoting) is reduced this many plies less: such pushes
 // change the game but rarely have the history to show it, and their point
@@ -617,6 +626,7 @@ void SearchWorker::new_game() {
   std::fill(&capt_history_[0][0][0], &capt_history_[0][0][0] + PIECE_NB * 64 * 6, std::int16_t(0));
   std::fill(cont_history_.begin(), cont_history_.end(), std::int16_t(0));
   std::fill(pawn_history_.begin(), pawn_history_.end(), std::int16_t(0));
+  std::fill(std::begin(counter_moves_), std::end(counter_moves_), Move());
   std::fill(&corr_history_[0][0], &corr_history_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(&corr_non_pawn_[0][0][0], &corr_non_pawn_[0][0][0] + COLOR_NB * COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(corr_cont_.begin(), corr_cont_.end(), std::int16_t(0));
@@ -971,14 +981,13 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (ply > 0 && depth >= 4 && !tt_move) depth -= 1 + (IIR_CUT_DEPTH && cut_node && depth >= IIR_CUT_DEPTH);
 
   int raw_eval = 0, static_eval = 0;
-  Bitboard node_attacks = 0;  // the opponent's attacks, when threat correction already computed them
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
   bool big_threat = false;  // passing here loses a lot
   bool tt_singular = false;  // the singular test found every other move well short
   if (!in_check) {
     // The table keeps the static evaluation: reuse it rather than evaluate again.
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
-    node_attacks = set_threat_key(pos, ply);
+    set_threat_key(pos, ply);
     // Corrected by what searches of this pawn structure have found.
     static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN + optimism(pos);
   }
@@ -1061,8 +1070,12 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   }
 
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
+  const bool fut_node = !pv_node && !in_check && depth <= FUT_DEPTH;
   const int fut_value = static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth);
-  const bool futile = !pv_node && !in_check && depth <= FUT_DEPTH && fut_value <= alpha;
+  // With FUT_HIST_DIV, `futile` means even the best history can't save a
+  // quiet move here; fut_per_move means each quiet move is tested on its own.
+  const bool futile = fut_node && fut_value + (FUT_HIST_DIV ? FUT_HIST_CLAMP : 0) <= alpha;
+  const bool fut_per_move = FUT_HIST_DIV && fut_node && !futile && fut_value - FUT_HIST_CLAMP <= alpha;
   const bool prune_late = !pv_node && !in_check && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
   const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
@@ -1075,6 +1088,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   int quiets_count = 0;
 
   const Move killer1 = killers_[ply][0], killer2 = killers_[ply][1];
+  const int counter_index = (COUNTER_MOVE || COUNTER_BONUS) && ply >= 1 ? ply_move_[ply - 1] : -1;
+  const Move counter_move = counter_index >= 0 ? counter_moves_[counter_index] : Move();
   std::int16_t* const cont1 = cont_row(ply, 1);
   std::int16_t* const cont2 = cont_row(ply, 2);
   std::int16_t* const cont4 = CONT_PLY4 ? cont_row(ply, 4) : nullptr;
@@ -1082,8 +1097,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       PAWN_HIST ? &pawn_history_[(pos.pawn_key() & (PAWN_HIST_SIZE - 1)) * CONT_INDEX] : nullptr;
   std::int16_t* const low_ply_row = LOW_PLY_HIST && ply < LOW_PLY_N ? low_ply_history_[ply] : nullptr;
   MovePicker picker(pos, skipping ? root_hint_ : excluding ? Move() : tt_move, killer1, killer2, history_, cont1, cont2, &capt_history_,
-                    pawn_row, cont4, THREAT_HIST ? node_attacks : 0, low_ply_row, LOW_PLY_HIST / (ply + 1),
-                    bool(THREAT_HIST) && !node_attacks);
+                    pawn_row, cont4, 0, low_ply_row, LOW_PLY_HIST / (ply + 1), bool(THREAT_HIST), counter_move,
+                    COUNTER_MOVE ? 0 : COUNTER_BONUS);
   const int alpha_at_start = alpha;
   int best_score = -INF;
   Move best_move;
@@ -1111,16 +1126,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // Once one quiet move is pruned by these two rules, every later one is
       // too: the picker skips generating/scoring remaining quiets.
       if (futile && quiet && !gives_check()) {
-        bool spared = false;
-        if (FUT_HIST_DIV) {
-          const int index = piece * 64 + move.to();
-          const int h = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0);
-          spared = fut_value + h / std::max(1, int(FUT_HIST_DIV)) > alpha;
-        }
-        if (!spared) {
-          picker.skip_quiets();
-          continue;
-        }
+        picker.skip_quiets();
+        continue;
       }
       // Late move pruning: moves ordered this late almost never matter here.
       if (prune_late && quiet && !gives_check() && ++quiets_tried > lmp_quiets) {
@@ -1129,12 +1136,18 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       }
       int quiet_history = 0;
       const bool need_quiet_hist =
-          !pv_node && !in_check && quiet && (depth <= HIST_PRUNE_DEPTH || (see_prune && SEE_QUIET_HIST_DIV > 0));
+          !pv_node && !in_check && quiet &&
+          (depth <= HIST_PRUNE_DEPTH || (see_prune && SEE_QUIET_HIST_DIV > 0) || fut_per_move);
       if (need_quiet_hist) {
         const int index = piece * 64 + move.to();
         quiet_history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                         (cont4 ? cont4[index] : 0);
       }
+      // History-aware quiet futility (FUT_HIST_DIV): this move alone.
+      if (fut_per_move && quiet &&
+          fut_value + std::clamp(quiet_history / int(FUT_HIST_DIV ? FUT_HIST_DIV : 1), -int(FUT_HIST_CLAMP), int(FUT_HIST_CLAMP)) <= alpha &&
+          !gives_check())
+        continue;
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
       if (!pv_node && !in_check && quiet && depth <= HIST_PRUNE_DEPTH &&
@@ -1307,6 +1320,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
               killers_[ply][1] = killer1;
               killers_[ply][0] = move;
             }
+            if (counter_index >= 0) counter_moves_[counter_index] = move;
             const auto cont_add = [&](std::int16_t* row, int index, int amount) {
               if (row) row[index] = std::int16_t(gravity(row[index], amount, CONT_HIST_GRAVITY));
             };
@@ -1336,7 +1350,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
       }
     }
-    if (futile && !FUT_HIST_DIV && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
+    if (futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
     if (quiet) {
       quiets_index[quiets_count] = std::uint16_t(piece * 64 + move.to());
       quiets_searched[quiets_count++] = std::uint16_t((bucket << 13) | (bfly * 64 + move.to()));

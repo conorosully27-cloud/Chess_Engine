@@ -198,12 +198,18 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
+**Current best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
+countermove ordering bonus (`COUNTER_BONUS` 8000: the quiet move that last
+cut off after the opponent's last move gets +8000 on its history score).
+Bench **964119**. Vs 8.16 at 40+0.4, SPRT [0, 5]: passed under the LOS rule
+at 3,098 games, **+3.7 +/- 4.0**, LOS 96.4%, LLR 1.41. New experiments go
+on top of 8.17.
+
+**Previous best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
 pruning in quiescence (`QS_FUT_MARGIN` 120: with the stand pat 120 or more
 below alpha, captures with SEE below 1 are skipped). Bench **890519**. Vs
 8.15 at 40+0.4, SPRT [0, 5]: released by the owner at 3,400 games before
 H1, **+4.7 +/- 4.0**, LOS 98.9%, LLR 2.59. The phone app is still 8.15.
-New experiments go on top of 8.16.
 
 **Previous best: ChessMcEngineFace 8.15** (Dec 24) = 8.14 plus a new net,
 `nets/engine-8.15.nnue` (v24: 8.6's v22 fine-tuned, 140 superbatches,
@@ -346,9 +352,11 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Singular-aware reductions (new idea) | `SING_LMR` 1 | 819467 (on 8.15) | **Rejected** vs 8.15: 1,806 games, -2.7 +/- 5.7, LLR -2.99 |
 | Volatility-scaled aspiration window (new idea) | `ASP_VOL_PCT` 50 | 899433 (on 8.15) | **Rejected** vs 8.15: 1,472 games, -4.5 +/- 6.6, LLR -3.03 |
 | History-spared futility (new idea) | `FUT_HIST_DIV` 128 | 922639 (on 8.16) | **Rejected** vs 8.16: 2,274 games, -1.7 +/- 5.2, LLR -2.94 (vs 8.15 stopped at 522 games, +6.7) |
-| Advanced pawn push reductions (new idea) | `PAWN_PUSH_LMR` 1 | 942168 (on 8.16) | Running vs 8.16 (`~/matches/pawnpush816.log`) |
+| Advanced pawn push reductions (new idea) | `PAWN_PUSH_LMR` 1 | 969848 (on 8.17) | Stopped vs 8.16 at 4,540 games when 8.17 came out (+350 -325 =3865, +1.9 +/- 3.5, LOS 86%, LLR -0.92); running vs 8.17 (`~/matches/pawnpush817.log`) |
 | Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
+| Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
+| History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
