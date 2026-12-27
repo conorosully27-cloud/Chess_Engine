@@ -268,8 +268,8 @@ TUNE_PARAM(CUT_NEG_EXT, 1, 0, 2);
 // Stronger negative extension: off the main line, when the alternatives
 // reach the test's score and the table's score beats beta, the hash move is
 // searched TT_NEG_EXT_EXTRA more plies shallower (two in all at 1). 0 = off
-// (8.16).
-TUNE_PARAM(TT_NEG_EXT_EXTRA, 1, 0, 2);
+// (8.17).
+TUNE_PARAM(TT_NEG_EXT_EXTRA, 0, 0, 2);
 // Check extension: a ply more in check, while the remaining depth is below
 // CHECK_EXT_DEPTH (6.1: always, i.e. MAX_PLY).
 TUNE_PARAM(CHECK_EXT_DEPTH, 7, 1, 128);

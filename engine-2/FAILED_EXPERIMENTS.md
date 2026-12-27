@@ -11,6 +11,29 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Stronger negative extension off the main line, on 8.17 (Dec 2026)
+
+**Change** (commit `751a8ec` on `claude/swarm-pruning`, merged onto 8.17 at
+`03b6705`; switch `TT_NEG_EXT_EXTRA`, now 0 = off): in the singular block, when
+the singular test fails (the alternatives reach singular_beta) and tt_score >=
+beta, non-PV nodes search the hash move 2 plies shallower instead of 1. PV
+nodes keep -1. Bench 890525 on 8.17 (off: 964119); 835799 on 8.16 (off:
+890519).
+
+**Results** (SPRT [0,5], 40+0.4):
+- vs 8.16: 958 games, +1.8 +/- 7.7, LLR -0.22 (lost to a container restart);
+  a fresh run stopped at 1,200 games when testing moved to 8.17, +2.3 +/- 6.4,
+  LLR -0.09.
+- vs 8.17: **H0** at 1,558 games, -3.4 +/- 6.0 Elo, LOS 13.9%, LLR -3.03,
+  W/L/D 121/136/1301, pentanomial [1, 98, 597, 81, 2].
+
+**Prior:** 4/10.
+
+**Why it failed:** about zero on 8.16 and slightly negative on 8.17. A hash
+move that beats beta while the alternatives also hold is often still the best
+move; cutting its depth by two saves little and sometimes misses the refutation.
+The -1 already in place seems to be the right amount.
+
 ## Null-move verification, on 8.16 (Dec 2026)
 
 **Change** (commit `250c2a3` on `claude/swarm-pruning`, switch
