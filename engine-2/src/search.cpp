@@ -212,6 +212,10 @@ TUNE_PARAM(COUNTER_MOVE, 0, 0, 1);  // -7.6 at 8+0.08 on 8.16, off
 // v2: 1 or more = the countermove is not tried early but gets this bonus
 // on its quiet-ordering score (history sum). 0 = off.
 TUNE_PARAM(COUNTER_BONUS, 8000, 0, 40000);  // 8.17: +3.7 at 40+0.4 vs 8.16 (-3.8 at 8+0.08)
+// Countermove reductions: the countermove (the quiet move that last refuted
+// the opponent's last move) gets COUNTER_LMR plies less reduction, as the
+// killers do. 0 = off.
+TUNE_PARAM(COUNTER_LMR, 1, 0, 2);
 // Pawn history: a third continuation-style table for quiet moves, indexed
 // by the pawn structure (as Stockfish's pawnHistory), so a plan that works
 // with these pawns is tried early in other positions with them. Used in
@@ -1190,6 +1194,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (cut_node) reduction += CUT_NODE_LMR;  // a refutation is expected: the late moves matter less
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
+        else if (COUNTER_LMR && move == counter_move) reduction -= COUNTER_LMR;  // it refuted this reply before
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
