@@ -152,10 +152,6 @@ TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);  // H0 vs 8.4; +3.9 at 2,500 vs 8.3.1
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
 // 0 = off (flat on 5.2).
 TUNE_PARAM(THREAT_LMR, 1, 0, 3);
-// Hopeless-node reductions: off the main line, once four moves have been
-// searched and the best of them is still HOPELESS_MARGIN cp or more below
-// alpha, the node looks lost: later quiet moves get a ply more reduction.
-TUNE_PARAM(HOPELESS_MARGIN, 200, 0, 800);  // 0 = off
 // History pruning: at depth <= HIST_PRUNE_DEPTH off the main line, a quiet
 // move whose history (its own plus both continuation histories) is below
 // -HIST_PRUNE_MARGIN per ply is skipped. 0 = off (flat on 5.2).
@@ -1199,9 +1195,6 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
         if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
-        if (HOPELESS_MARGIN && !pv_node && legal > 4 && best_score > -INF && !is_mate_score(best_score) &&
-            best_score < alpha_at_start - int(HOPELESS_MARGIN))
-          reduction++;  // nothing so far comes close: later moves are unlikely to either
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
