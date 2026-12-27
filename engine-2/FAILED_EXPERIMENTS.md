@@ -11,6 +11,24 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Main-history weight 50% in quiet ordering, on 8.17 (Dec 2026)
+
+**Change** (`MAIN_ORDER_PCT` 50 in `src/movepick.cpp`, commit `934a774`;
+retest of the `claude/swarm-ordering` idea, written fresh into the 8.17
+tree): the main (threat-bucketed butterfly) history counts at 50% in the
+quiet move-ordering score only; continuation, pawn and low-ply tables
+keep full weight, and pruning and reductions are unchanged. Bench
+964119 -> 1007673.
+
+**Results**: earlier 8+0.08 screen vs 8.16, 1,000 games: -0.7 (never run
+at 40s). Now 40+0.4 SPRT [0, 5] vs 8.17: **H0** after 1,550 games,
+100/112/1338, -2.7 +/- 5.7, LOS 17.6%, LLR -3.06, Ptnml
+[0, 88, 612, 74, 1]. It led early (+6.4 at 540 games) and then faded.
+
+**Promise beforehand**: 3/10. **Why it failed**: the main history is
+the best-sampled of the quiet tables; halving it hands ordering to the
+noisier continuation tables. Off: `MAIN_ORDER_PCT` 100 (bench 964119).
+
 ## History-aware quiet futility, on 8.16 (Dec 2026)
 
 **Change** (`FUT_HIST_DIV` 128, `FUT_HIST_CLAMP` 200 in `src/search.cpp`,

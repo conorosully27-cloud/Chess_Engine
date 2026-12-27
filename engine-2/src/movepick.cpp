@@ -10,7 +10,8 @@ namespace chess {
 // Weight of the main (threat-bucketed butterfly) history in quiet move
 // ordering, in percent; the continuation and other tables keep 100.
 // Ordering only: pruning and reductions keep their own sums. 100 = off.
-TUNE_PARAM(MAIN_ORDER_PCT, 50, 0, 400);
+// 50 lost: H0 vs 8.17 at 40+0.4 (see FAILED_EXPERIMENTS.md).
+TUNE_PARAM(MAIN_ORDER_PCT, 100, 0, 400);
 
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2, ContHistoryRow pawn,
