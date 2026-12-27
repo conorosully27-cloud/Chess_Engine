@@ -426,6 +426,10 @@ TUNE_PARAM(IIR_STALE_GAP, 0, 0, 20);  // stopped: duplicates IIR_TT_GAP (H0 on c
 // and pawns gets this many plies more. Pawn endings turn on exact counting
 // (opposition, races) that the evaluation gets wrong. 0 = off.
 TUNE_PARAM(PAWN_END_EXT, 0, 0, 2);  // H0 vs 8.16 at 40+0.4
+// KILLER_RESET (new): on entering a node, clear the killers two plies down,
+// so this node's grandchildren start from killers found under this node
+// and not from an unrelated branch searched earlier. 0 = off.
+TUNE_PARAM(KILLER_RESET, 1, 0, 1);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -951,6 +955,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (ply > 0 && depth >= 4 &&
       (!tt_move || (IIR_STALE_GAP && cut_node && !pv_node && !excluding && tt_depth + int(IIR_STALE_GAP) < depth)))
     depth--;
+
+  if (KILLER_RESET && ply + 2 < MAX_PLY) killers_[ply + 2][0] = killers_[ply + 2][1] = Move();
 
   int raw_eval = 0, static_eval = 0;
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
