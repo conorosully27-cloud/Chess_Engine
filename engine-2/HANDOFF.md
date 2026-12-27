@@ -451,7 +451,8 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   5.7, +301 -270 =2089, LLR -1.10 (clearly flat or better, so it went
   straight to 40s). At 40s vs 8.16: stopped when 8.17 landed, 3,056 games
   over two logs (container restart), +1.1 +/- 4.7, +229 -219 =2608, LLR
-  -1.18. At 40s vs 8.17: running (`~/ttshallow817-40s.log`).
+  -1.18. At 40s vs 8.17: 1,090 games, -6.4 +/- 7.6,
+  +74 -94 =922, H0 (LLR -2.96). Reverted.
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
