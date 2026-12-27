@@ -159,14 +159,14 @@ bool push_promotion(const Position& pos) {
 // pick_next scans fewer entries, and skips capture/promotion branches in the
 // common case (no push promotions).
 void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move, bool k1_done, bool k2_done,
-                  Move killer1, Move killer2, const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2,
+                  Move killer1, Move killer2, bool cm_done, Move counter, int counter_bonus, const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2,
                   ContHistoryRow pawn, ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct,
                   bool has_push_promos) {
   const LesserAttacks lesser(pos);
   int out = 0;
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
-    if (m == tt_move || (k1_done && m == killer1) || (k2_done && m == killer2)) continue;
+    if (m == tt_move || (k1_done && m == killer1) || (k2_done && m == killer2) || (cm_done && m == counter)) continue;
     int score;
     if (has_push_promos && m.is_promotion()) {
       score = PROMOTION_SCORE + ORDER_VALUE[m.promotion_type()];
@@ -174,6 +174,8 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       score = KILLER1_SCORE;
     } else if (!k2_done && m == killer2) {
       score = KILLER2_SCORE;
+    } else if (!cm_done && counter && m == counter && !counter_bonus) {
+      score = KILLER2_SCORE - 1;
     } else {
       const Piece pc = pos.piece_on(m.from());
       const Square to = m.to();
@@ -187,6 +189,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
       if (ESCAPE_ORDER) score += lesser.adjust(type_of(pc), m);
       if (CHECK_ORDER && pos.gives_check(m) && pos.see_ge(m, 0)) score += CHECK_ORDER;
+      if (counter_bonus && m == counter) score += counter_bonus;
     }
     list.moves[out] = m;
     scores[out] = score;
@@ -240,13 +243,14 @@ Move MovePicker::next() {
       [[fallthrough]];
     case KILLERS:
       if (!skip_quiets_ && killers_first_) {
-        while (next_killer_ < 2) {
+        while (next_killer_ < 3) {
           const int slot = next_killer_++;
-          const Move k = slot == 0 ? killer1_ : killer2_;
+          const Move k = slot == 0 ? killer1_ : slot == 1 ? killer2_ : counter_bonus_ ? Move() : counter_;
           if (k && k != tt_move_ && !k.is_capture() && !k.is_promotion() && (slot == 0 || k != killer1_) &&
               pseudo_legal(pos_, k)) {
             if (slot == 0) killer1_emitted_ = true;
-            else killer2_emitted_ = true;
+            else if (slot == 1) killer2_emitted_ = true;
+            else counter_emitted_ = true;
             return k;
           }
         }
@@ -262,7 +266,7 @@ Move MovePicker::next() {
       } else {
         generate<QUIETS>(pos_, quiets_);
         score_quiets(pos_, quiets_, quiet_scores_, tt_move_, killer1_emitted_, killer2_emitted_, killer1_, killer2_,
-                     history_, cont1_, cont2_, pawn_, cont4_, threats(), low_ply_, low_ply_pct_, !killers_first_);
+                     counter_emitted_, counter_, counter_bonus_, history_, cont1_, cont2_, pawn_, cont4_, threats(), low_ply_, low_ply_pct_, !killers_first_);
       }
       stage_ = QUIET_MOVES;
       [[fallthrough]];
@@ -270,10 +274,12 @@ Move MovePicker::next() {
       if (checks_only_) {
         while (next_quiet_ < quiets_.count) {
           const Move m = quiets_.moves[next_quiet_++];
-          if (m != tt_move_ && !(killer1_emitted_ && m == killer1_) && !(killer2_emitted_ && m == killer2_)) return m;
+          if (m != tt_move_ && !(killer1_emitted_ && m == killer1_) && !(killer2_emitted_ && m == killer2_) &&
+              !(counter_emitted_ && m == counter_))
+            return m;
         }
       } else {
-        // score_quiets already stripped tt_move and any emitted killers.
+        // score_quiets already stripped tt_move and any emitted killers / countermove.
         while (next_quiet_ < quiets_.count) {
           if (skip_quiets_) {
             const Move m = quiets_.moves[next_quiet_++];
