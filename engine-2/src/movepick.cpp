@@ -3,7 +3,14 @@
 #include <algorithm>
 #include <utility>
 
+#include "tune.h"
+
 namespace chess {
+
+// Weight of the main (threat-bucketed butterfly) history in quiet move
+// ordering, in percent; the continuation and other tables keep 100.
+// Ordering only: pruning and reductions keep their own sums. 100 = off.
+TUNE_PARAM(MAIN_ORDER_PCT, 50, 0, 400);
 
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2, ContHistoryRow pawn,
@@ -22,6 +29,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
     else {
       const int index = pos.piece_on(m.from()) * 64 + m.to();
       score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][m.to()];
+      if (MAIN_ORDER_PCT != 100) score = score * MAIN_ORDER_PCT / 100;
       if (cont1) score += cont1[index];
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
@@ -84,6 +92,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       const Square to = m.to();
       const int index = pc * 64 + to;
       score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][to];
+      if (MAIN_ORDER_PCT != 100) score = score * MAIN_ORDER_PCT / 100;
       if (cont1) score += cont1[index];
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
