@@ -122,6 +122,67 @@ to cut on even with a 400 cp margin: the cut skips the real search (and its
 table store and history updates) in positions where the shallow result was
 wrong, and the bench grew 11%, so the lost information cost more search
 elsewhere. Off (`TT_PROBCUT_MARGIN` 0, bench 882458 = 8.12).
+## History-aware quiet futility, on 8.16 (Dec 2026)
+
+**Change** (`FUT_HIST_DIV` 128, `FUT_HIST_CLAMP` 200 in `src/search.cpp`,
+commit `9e7d8ee`; owner's idea): quiet futility decided per move instead
+of once per node: the margin is raised by the move's quiet history (main
++ continuation 1, 2 and 4, as history pruning uses) / 128, clamped to
++/-200 cp, so quiets with a good record are spared and ones with a bad
+one pruned sooner. The remaining quiets are skipped wholesale only when
+even +200 can't reach alpha. Bench 890519 -> 949353 (+6.6%).
+
+**Result:** SPRT [0, 5] against 8.16 at 40+0.4, 4 at a time (no 8+0.08
+screen, by the owner's new rule): **H0 accepted** at 1,632 games, +114
+-127 =1391, **Elo -2.8 +/- 5.8**, LOS 17.6%, LLR -2.95. Pentanomial
+[2, 96, 633, 83, 2] (`~/matches/futhist-ltc.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** flat to slightly worse. Sparing good-history quiets at
+nodes already 200+ cp short of alpha costs 6.6% more nodes for little,
+and the moves pruned sooner were mostly already late in the order (LMP
+and history pruning catch them). `FUT_MARGIN` was tuned for a uniform
+margin; a smaller divisor or one-sided clamp (spare only, never prune
+sooner) are untried. Off (`FUT_HIST_DIV` 0, bench 890519 = 8.16).
+
+## Countermove heuristic (two versions), on 8.16 (Dec 2026)
+
+**Change** (`COUNTER_MOVE` 1 in `src/search.cpp`, commit `30586c5`, own
+code): a table by the opponent's last move (piece * 64 + to, as the
+continuation history's index) holding the quiet move that last caused a
+beta cutoff in reply to it; `MovePicker` tries it right after the two
+killers (as a third killer slot; ranked just below the killers when a
+push promotion delays them). Ordering only, not in LMR. Bench 890519 ->
+873737 (-1.9%).
+
+**Result:** 8+0.08 screen, SPRT [0, 5], 4 at a time, stopped at the
+1,000-game cap: +106 -128 =766, **Elo -7.6 +/- 10.0**, LOS 6.8%, LLR
+-1.93. Pentanomial [7, 96, 312, 82, 3] (`~/matches/counter-stc.log`).
+Not run at 40+0.4 (failed the screen).
+
+**Prior:** 4/10.
+
+**Commentary:** worse. The continuation history after the opponent's
+move (cont1) already holds this information, graded instead of a single
+last-cutoff move, so a fixed slot ahead of all history-ordered quiets
+mostly displaces better-scored moves. Off (`COUNTER_MOVE` 0, bench
+890519 = 8.16).
+
+**v2** (`COUNTER_BONUS` 8000, commit `b01877e`): no early slot; the
+countermove instead gets +8000 on its quiet-ordering score (the history
+sum, each table within about +/-15000), so it competes with the
+history-ordered quiets. Bench 964119 (+8%). 8+0.08 screen, SPRT [0, 5],
+stopped at the 1,000-game cap: +110 -121 =769, **Elo -3.8 +/- 10.1**,
+LOS 22.9%, LLR -1.19. Pentanomial [8, 85, 323, 78, 6]
+(`~/matches/counter2-stc.log`). Also flat to worse: the table adds
+nothing the continuation history doesn't already know. Both off
+(`COUNTER_MOVE` 0, `COUNTER_BONUS` 0, bench 890519).
+
+**Update (Dec 27): v2 accepted as 8.17.** Re-tested straight at 40+0.4
+(the owner dropped 8+0.08 screens): +3.7 +/- 4.0 vs 8.16, LOS 96.4% at
+3,098 games (see CHANGELOG.md). Only v1 (`COUNTER_MOVE`) stays rejected.
+
 ## Optimism, on 8.14 (Dec 2026)
 
 **Change** (`OPT_MAX` 30, commit `b63f753`, own design): the static
