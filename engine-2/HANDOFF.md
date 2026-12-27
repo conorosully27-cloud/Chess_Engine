@@ -460,7 +460,8 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   -3.01), just under the -3 cutoff for 40s. Reverted.
 - **COUNTER_LMR** (vs 8.17): the countermove (8.17's ordering bonus move)
   gets a ply less reduction, as the killers do. Bench 898222. At 8s:
-  running (`~/counterlmr-8s.log`).
+  stopped at 1,318 games, +3.2 +/- 8.3, +150 -138 =1030, LLR -1.03
+  (positive, so on to 40s). At 40s: running (`~/counterlmr-40s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
