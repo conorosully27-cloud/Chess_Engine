@@ -425,7 +425,7 @@ TUNE_PARAM(IIR_STALE_GAP, 0, 0, 20);  // stopped: duplicates IIR_TT_GAP (H0 on c
 // PAWN_END_EXT (new): a capture that takes the last piece other than kings
 // and pawns gets this many plies more. Pawn endings turn on exact counting
 // (opposition, races) that the evaluation gets wrong. 0 = off.
-TUNE_PARAM(PAWN_END_EXT, 1, 0, 2);
+TUNE_PARAM(PAWN_END_EXT, 0, 0, 2);  // H0 vs 8.16 at 40+0.4
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only

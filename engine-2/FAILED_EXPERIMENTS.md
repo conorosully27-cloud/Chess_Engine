@@ -11,6 +11,33 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Pawn-ending extension, on 8.16 (Dec 2026)
+
+**Change** (`PAWN_END_EXT` 1, commit `8f36079`, own design): a capture
+that takes the last piece other than kings and pawns (so the position
+becomes a pure pawn ending) is searched one ply deeper, unless it is
+already extended. Bench 904744 with it on; 890519 (= 8.16) with it off.
+
+**Result:** SPRT [0, 5] against 8.16 at 40+0.4 (no 8+0.08 screen, per the
+owner's rule), 4 at a time, **H0** at 1,322 games: +92 -105 =1125,
+**Elo -3.4 +/- 6.2**, LOS 13.8%, LLR -2.98. Pentanomial
+[1, 75, 521, 64, 0] (`~/matches/pawnend-ltc.log`). Resumed once from its
+save after a container restart.
+
+**Promise beforehand:** 5/10. **Why it failed:** too rare to gain and
+slightly costly. Trades into pawn endings happen in few games, and where
+they do the search at 40+0.4 already reaches deep enough; the extra ply
+mostly spends time on lines that do not change the move. Switched off
+(`PAWN_END_EXT` 0), bench back to 890519, ctest 7/7.
+
+## Stale-hash IIR, on 8.16 (Dec 2026) (stopped as a duplicate)
+
+**Change** (`IIR_STALE_GAP` 4, commit `68d0fac`): internal iterative
+reduction also at non-PV cut nodes whose hash move came from a search more
+than 4 plies shallower. Stopped after 2 games: it duplicates `IIR_TT_GAP`
+on `claude/swarm-lmr`, which already ended H0 vs 8.16 at 40+0.4 (2,336
+games, -0.9 +/- 4.7). Off since `8f36079`.
+
 ## Deep-quiescence recaptures only, on 8.16 (Dec 2026)
 
 **Change** (`QS_RECAP_PLY` 5, commit `771f188`, own design): out of check,
