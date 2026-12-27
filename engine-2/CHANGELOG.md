@@ -15,6 +15,25 @@ normal search is untouched: bench still **907235**, and 8351071 at depth 16
 before and after. For the app's analysis; not for games (it splits the time
 between the lines).
 
+## 8.17: countermove ordering bonus
+
+8.16 plus `COUNTER_BONUS` 8000 (`src/search.cpp`, `src/movepick.*`): a
+table indexed by the opponent's last move (piece * 64 + to, as the
+continuation history) holds the quiet move that last caused a beta cutoff
+in reply to it; that move gets +8000 on its quiet-ordering score (the
+history sum), so it competes with the history-ordered quiets instead of
+taking a slot of its own. Ordering only, not in pruning or reductions.
+Bench **964119** (8.16: 890519; with `COUNTER_BONUS` 0 it is 890519
+again). The version with a fixed slot after the killers (`COUNTER_MOVE` 1)
+lost at 8+0.08 and stays off.
+
+**Against 8.16** (40+0.4, SPRT [0, 5], 4 at a time, cloud container):
+passed under the LOS rule at 3,098 games, before H1: +227 -194 =2677,
+**+3.7 +/- 4.0**, LOS 96.4%, LLR 1.41, Ptnml [1, 148, 1219, 179, 2]
+(`~/matches/counter2-ltc.log`; resumed once after a container restart).
+At 8+0.08 it had been -3.8 +/- 10.1 over 1,000 games, the screen that
+first rejected it.
+
 ## 8.16: even-trade pruning in quiescence
 
 8.15 plus `QS_FUT_MARGIN` 120 (`src/search.cpp`): out of check in

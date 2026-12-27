@@ -68,6 +68,10 @@ LOS 22.9%, LLR -1.19. Pentanomial [8, 85, 323, 78, 6]
 nothing the continuation history doesn't already know. Both off
 (`COUNTER_MOVE` 0, `COUNTER_BONUS` 0, bench 890519).
 
+**Update (Dec 27): v2 accepted as 8.17.** Re-tested straight at 40+0.4
+(the owner dropped 8+0.08 screens): +3.7 +/- 4.0 vs 8.16, LOS 96.4% at
+3,098 games (see CHANGELOG.md). Only v1 (`COUNTER_MOVE`) stays rejected.
+
 ## Optimism, on 8.14 (Dec 2026)
 
 **Change** (`OPT_MAX` 30, commit `b63f753`, own design): the static
