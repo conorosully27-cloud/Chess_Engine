@@ -453,6 +453,14 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   over two logs (container restart), +1.1 +/- 4.7, +229 -219 =2608, LLR
   -1.18. At 40s vs 8.17: 1,090 games, -6.4 +/- 7.6,
   +74 -94 =922, H0 (LLR -2.96). Reverted.
+- **HOPELESS_LMR** (vs 8.17): off the main line, once four moves have
+  been searched and the best is still 200cp or more below alpha
+  (`HOPELESS_MARGIN`), later quiet moves get a ply more reduction. Bench
+  819043. At 8s: 806 games, -3.0 +/- 10.0, +74 -81 =651, H0 (LLR
+  -3.01), just under the -3 cutoff for 40s. Reverted.
+- **COUNTER_LMR** (vs 8.17): the countermove (8.17's ordering bonus move)
+  gets a ply less reduction, as the killers do. Bench 898222. At 8s:
+  running (`~/counterlmr-8s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
