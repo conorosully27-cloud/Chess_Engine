@@ -11,6 +11,23 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Three-idea bundle, on 8.16 (Dec 2026)
+
+**Change** (commit `ad9716a`, owner's request): opponent-worsening futility
+(`WORSEN_FUT` 30), countermove ordering bonus (`COUNTER_BONUS` 8000) and
+recapture ordering (`RECAPT_ORDER` 500) switched on together on 8.16.
+Bench 962000; 890519 (= 8.16) with all three off.
+
+**Result:** SPRT [0, 5] against 8.16 at 40+0.4, 4 at a time: **H0** at
+1,444 games, +94 -108 =1242, **Elo -3.4 +/- 6.0**, LLR -3.05. Pentanomial
+[1, 85, 564, 71, 1] (`~/matches/combo3-vs-816.log`).
+
+**Why it failed:** the parts did not add up. Each was slightly positive
+alone at 40+0.4 (countermove passed as 8.17 at +3.7; recapture ordering
+about +2, worsening futility about +3 early), but together they were
+slightly negative. Two of them change move ordering, and their small gains
+likely overlap or interfere. Switched off (all three 0), bench 890519.
+
 ## Opponent worsening (RFP), on 8.16 (Dec 2026)
 
 **Change** (`WORSEN_RFP` 30, `WORSEN_THRESH` 20, commit `3ffb029`, own

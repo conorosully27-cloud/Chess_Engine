@@ -12,7 +12,7 @@ namespace chess {
 // taking back the piece that just arrived is tried before other captures of
 // a similar victim. On the MVV-LVA scale a pawn victim is 1000, so 500 moves
 // it within its victim class. Ordering only. 0 = off (8.16).
-TUNE_PARAM(RECAPT_ORDER, 500, 0, 4000);
+TUNE_PARAM(RECAPT_ORDER, 0, 0, 4000);  // 500: part of the H0 bundle vs 8.16
 
 namespace {
 // The square the opponent's last move went to, or -1 after a null move or at the start.

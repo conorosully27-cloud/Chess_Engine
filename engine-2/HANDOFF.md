@@ -7,6 +7,13 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Dec 27, 2026: three-idea bundle failed (coordinator branch)
+
+Opponent-worsening futility + countermove bonus + recapture ordering
+together on 8.16: H0 at 40+0.4 (1,444 games, -3.4 +/- 6.0). All three are
+switched off on this branch (bench 890519 = 8.16). Countermove alone passed
+as 8.17 (claude/swarm-counter, a1add36). Details in FAILED_EXPERIMENTS.md.
+
 ## Next session: start here (Nov 9, after 6.1)
 
 ### Testing policy from 6.7 on (owner, Nov 14): read before any SPRT
