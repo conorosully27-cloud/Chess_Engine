@@ -444,12 +444,14 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   off the main line, unless the piece is the null-move threat's target
   or the move checks. Bench 910104. At 8s: 806 games, -4.3 +/- 10.9,
   +92 -102 =612, H0 (LLR -2.95).
-- **TT_SHALLOW_CUT** (vs 8.16): off the main line, a hash entry one ply
-  shallower than the node also cuts when its bound clears beta (or
-  alpha) by 150cp (`TT_SHALLOW_MARGIN`). Bench 790928. At 8s: stopped at
-  2,660 games, +4.0 +/- 5.7, +301 -270 =2089, LLR -1.10 (clearly flat or
-  better, so it went straight to 40s). At 40s: running
-  (`~/ttshallow-40s.log`).
+- **TT_SHALLOW_CUT** (first vs 8.16, now vs 8.17): off the main line, a
+  hash entry one ply shallower than the node also cuts when its bound
+  clears beta (or alpha) by 150cp (`TT_SHALLOW_MARGIN`). Bench 790928 on
+  8.16, 909382 on 8.17. At 8s vs 8.16: stopped at 2,660 games, +4.0 +/-
+  5.7, +301 -270 =2089, LLR -1.10 (clearly flat or better, so it went
+  straight to 40s). At 40s vs 8.16: stopped when 8.17 landed, 3,056 games
+  over two logs (container restart), +1.1 +/- 4.7, +229 -219 =2608, LLR
+  -1.18. At 40s vs 8.17: running (`~/ttshallow817-40s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
