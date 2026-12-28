@@ -524,6 +524,9 @@ TUNE_PARAM(IIR_TT_GAP, 0, 0, 20);
 // singular extension), the other quiet moves are reduced this much more;
 // nothing else came near it, so they are unlikely to matter. 0 = off.
 TUNE_PARAM(SINGULAR_LMR, 0, -2, 3);
+// Countermove reductions: the countermove (8.17) gets COUNTER_LMR plies
+// less late move reduction, as the killers get one. 0 = off.
+TUNE_PARAM(COUNTER_LMR, 1, 0, 2);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -1255,6 +1258,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (cut_node) reduction += CUT_NODE_LMR;  // a refutation is expected: the late moves matter less
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
+        else if (COUNTER_LMR && move == counter_move) reduction -= COUNTER_LMR;  // the reply that refuted this move before
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
         if (!improving && !in_check && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
