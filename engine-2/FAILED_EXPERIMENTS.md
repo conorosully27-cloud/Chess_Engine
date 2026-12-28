@@ -67,6 +67,30 @@ at 40s). Now 40+0.4 SPRT [0, 5] vs 8.17: **H0** after 1,550 games,
 the best-sampled of the quiet tables; halving it hands ordering to the
 noisier continuation tables. Off: `MAIN_ORDER_PCT` 100 (bench 964119).
 
+## Five search changes together, on 8.17 (Dec 2026)
+
+**Change** (commit `8c31fa2`, `claude/wizardly-bohr-rqa245`, from the
+engine review), each with its own switch in `src/search.cpp`:
+`PV_PRUNE` 1 (near-leaf pruning also on the main line, except at the
+root), `NULL_CUT_ONLY` 1 (null move only at cut nodes), `ROOT_LMR` 4 (late
+move reductions at the root from the 4th move), `CORR_ERROR_CAP_CP` 150
+(one result teaches the correction histories at most 150 cp) and
+`EVAL_HIST_OFFSET` 600 -> 0 (no constant bonus in the eval-change
+history). Bench 964119 -> 477960.
+
+**Result:** SPRT [0, 5] against 8.17 at 40+0.4, 4 at a time: **H0
+accepted** at 2,972 games, +207 -211 =2554, **Elo -0.5 +/- 4.4**, LOS
+41.7%, LLR -3.00. Pentanomial [4, 167, 1147, 165, 3]
+(`~/matches/five-817.log`).
+
+**Commentary:** level, despite +36.6 +/- 16.3 over 8.17 at 20,000 nodes a
+move (800 games). The gain was already smaller at 60,000 nodes (+20.9 +/-
+18.2 over 8.16), so it seems to belong to short searches: **games at a
+small fixed node count did not predict the result at 40+0.4** here, and
+aren't enough alone to pick search changes. The match can't say whether all
+five do nothing or good and bad ones cancel out; none was tested alone at
+40+0.4. All off (bench 964119 = 8.17).
+
 ## Capture-split continuation history, on 8.16 (Dec 2026)
 
 **Change** (`CONT_CAPT_SPLIT` 1, commit `d766cca`): each continuation
