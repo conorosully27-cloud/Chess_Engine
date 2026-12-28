@@ -164,6 +164,28 @@ TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
 TUNE_PARAM(HIST_BONUS_MUL, 323, 50, 600);
 TUNE_PARAM(HIST_BONUS_SUB, 29, 0, 600);
 TUNE_PARAM(HIST_BONUS_MAX, 2461, 300, 4000);
+// Quiet history curves (swarm-ordering, on 8.13): with HIST_CURVE 1 the quiet
+// history updates (main, continuation, pawn, low-ply) use their own curves,
+// quadratic in depth and separate for the cutoff move's bonus and the earlier
+// quiets' malus: (QUAD * d * d + LIN * d - OFF), capped at MAX. Smaller than
+// the linear bonus at depth 1-4 and steeper after; the malus runs about 10%
+// above the bonus (8.9's 75% malus lost). Captures keep the linear bonus.
+// 0 = off (8.13).
+TUNE_PARAM(HIST_CURVE, 0, 0, 1);
+TUNE_PARAM(HIST_BONUS_QUAD, 16, 0, 100);
+TUNE_PARAM(HIST_BONUS_LIN, 240, 0, 600);
+TUNE_PARAM(HIST_BONUS_OFF, 40, -300, 600);
+TUNE_PARAM(HIST_MALUS_QUAD, 18, 0, 100);
+TUNE_PARAM(HIST_MALUS_LIN, 264, 0, 600);
+TUNE_PARAM(HIST_MALUS_OFF, 40, -300, 600);
+TUNE_PARAM(HIST_MALUS_MAX, 2700, 300, 4000);
+// PV-node history (swarm-ordering, on 8.15): the quiet histories learn only
+// at beta cutoffs, so a PV node whose best move raised alpha without cutting
+// off teaches them nothing. With EXACT_HIST_PCT > 0, at such a node (exact
+// bound) whose best move is quiet, that move gets EXACT_HIST_PCT percent of
+// the cutoff bonus in the main, continuation and low-ply histories, and the
+// other quiets searched there the same malus. Killers unchanged. 0 = off (8.15).
+TUNE_PARAM(EXACT_HIST_PCT, 0, 0, 200);  // 100 on 8.15: H0 at 40+0.4 (FAILED_EXPERIMENTS.md)
 // Big-cutoff bonus: when the cutoff beats beta by more than
 // HIST_BIG_CUT_CP, the history bonus is the one for a ply deeper (as
 // Stockfish). 0 = off.
@@ -187,6 +209,14 @@ TUNE_PARAM(CONT_HIST_GRAVITY, 14859, 4000, 30000);
 // ordering, history pruning and reductions next to the one- and two-ply
 // rows, updated the same way. 0 = off (8.0).
 TUNE_PARAM(CONT_PLY4, 0, 0, 1);
+// Capture-split continuation history (swarm-ordering, on 8.16): each
+// continuation row is kept twice, once for an earlier move that was quiet and
+// once for one that captured. What answers a capture (often a recapture or
+// an in-between move) differs from what answers a quiet move to the same
+// square, and sharing a row lets one teach the other noise. Same reads and
+// updates otherwise; the moves read through it are still only quiets.
+// 0 = off (8.16). 1 lost at 40+0.4 (-8.6, H0; FAILED_EXPERIMENTS.md).
+TUNE_PARAM(CONT_CAPT_SPLIT, 0, 0, 1);
 // Eval-change history: when the opponent's last move was quiet, the
 // change in static evaluation it caused (its eval before, ours after)
 // trains the main history of that move: a quiet move that made the
@@ -338,6 +368,7 @@ TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
 // network's estimate is least reliable with pieces en prise, and which
 // ones are hanging is a pattern it can learn to correct. Learns at
 // CORR_THREAT_RATE percent, held within +/-CORR_THREAT_LIMIT_CP. 0 = off.
+// 20 on 8.14 lost (-13 Elo at 8+0.08; FAILED_EXPERIMENTS.md).
 TUNE_PARAM(CORR_THREAT_RATE, 0, 0, 100);
 TUNE_PARAM(CORR_THREAT_LIMIT_CP, 32, 8, 127);
 // Re-search depth from the reduced search's own result. A late move that
@@ -442,7 +473,7 @@ TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_PV_FRESH: extra slack for a PV node's result to replace a deeper
 // entry of the same position (Stockfish adds 2), since PV results matter
 // most. 0 = off.
-TUNE_PARAM(TT_PV_FRESH, 0, 0, 4);  // waits: stopped at 80 games when 8.4 was found
+TUNE_PARAM(TT_PV_FRESH, 0, 0, 4);  // 2 alone on 8.14: flat (FAILED_EXPERIMENTS.md)
 // ASP_DELTA: the first aspiration window's half-width (6.4: 15; 35 before,
 // 15 alone was 0 +/- 12 on 6.3).
 TUNE_PARAM(ASP_DELTA, 16, 5, 100);
@@ -1028,6 +1059,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           const Move move = pick_next(captures, scores, i);
           if (!pos.see_ge(move, probcut_beta - static_eval) || !pos.legal(move)) continue;
           ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();
+          ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
           pos.make_move(move);
           // A quiescence search first, which is cheap; the real test only if it passes.
           int score = -quiesce(-probcut_beta, -probcut_beta + 1, ply + 1);
@@ -1068,6 +1100,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   std::int16_t* captures_searched[MoveList::MAX_MOVES];  // capture history entries of captures tried
   int captures_count = 0;
   int quiets_count = 0;
+  int best_quiet_slot = -1;  // EXACT_HIST_PCT: the best move's slot in quiets_searched, if quiet
 
   const Move killer1 = killers_[ply][0], killer2 = killers_[ply][1];
   const int counter_index = (COUNTER_MOVE || COUNTER_BONUS) && ply >= 1 ? ply_move_[ply - 1] : -1;
@@ -1180,6 +1213,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     double_exts_[ply + 1] = double_exts_[ply] + (extension >= 2);
 
     ply_move_[ply] = piece * 64 + move.to();
+    ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
     ply_bucket_[ply] = bucket;
     ply_bfly_[ply] = bfly * 64 + move.to();
     move_number_[ply] = legal;
@@ -1272,6 +1306,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (score > best_score) {
       best_score = score;
       best_move = move;
+      best_quiet_slot = quiet ? quiets_count : -1;
       if (score > alpha) {
         alpha = score;
         update_pv(ply, move);
@@ -1294,6 +1329,15 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           for (int c = 0; c < captures_count; c++)
             *captures_searched[c] = std::int16_t(gravity(*captures_searched[c], -bonus, CAPT_HIST_GRAVITY));
           if (quiet) {
+            // Quiet bonus and malus: the linear bonus, or (HIST_CURVE) their own curves.
+            const int qbonus = HIST_CURVE ? std::clamp(HIST_BONUS_QUAD * bonus_depth * bonus_depth +
+                                                           HIST_BONUS_LIN * bonus_depth - HIST_BONUS_OFF,
+                                                       0, int(HIST_BONUS_MAX))
+                                          : bonus;
+            const int qmalus = HIST_CURVE ? std::clamp(HIST_MALUS_QUAD * bonus_depth * bonus_depth +
+                                                           HIST_MALUS_LIN * bonus_depth - HIST_MALUS_OFF,
+                                                       0, int(HIST_MALUS_MAX))
+                                          : bonus;
             if (move != killer1) {
               killers_[ply][1] = killer1;
               killers_[ply][0] = move;
@@ -1303,25 +1347,25 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
               if (row) row[index] = std::int16_t(gravity(row[index], amount, CONT_HIST_GRAVITY));
             };
             std::int16_t& h = history_[bucket][bfly][move.to()];
-            h = std::int16_t(gravity(h, bonus, HIST_GRAVITY));
-            cont_add(cont1, piece * 64 + move.to(), bonus);
-            cont_add(cont2, piece * 64 + move.to(), bonus);
-            cont_add(cont4, piece * 64 + move.to(), bonus);
-            if (pawn_row) pawn_row[piece * 64 + move.to()] = std::int16_t(gravity(pawn_row[piece * 64 + move.to()], bonus, PAWN_HIST_GRAVITY));
-            cont_add(low_ply_row, piece * 64 + move.to(), bonus);
+            h = std::int16_t(gravity(h, qbonus, HIST_GRAVITY));
+            cont_add(cont1, piece * 64 + move.to(), qbonus);
+            cont_add(cont2, piece * 64 + move.to(), qbonus);
+            cont_add(cont4, piece * 64 + move.to(), qbonus);
+            if (pawn_row) pawn_row[piece * 64 + move.to()] = std::int16_t(gravity(pawn_row[piece * 64 + move.to()], qbonus, PAWN_HIST_GRAVITY));
+            cont_add(low_ply_row, piece * 64 + move.to(), qbonus);
             // The quiet moves tried before it failed here: count against them.
             for (int q = 0; q < quiets_count; q++) {
               const int packed = quiets_searched[q];
               const int qb = packed >> 13;
               const int qbf = packed & 8191;
               std::int16_t& hq = history_[qb][qbf >> 6][qbf & 63];
-              hq = std::int16_t(gravity(hq, -bonus, HIST_GRAVITY));
+              hq = std::int16_t(gravity(hq, -qmalus, HIST_GRAVITY));
               const int qidx = quiets_index[q];
-              cont_add(cont1, qidx, -bonus);
-              cont_add(cont2, qidx, -bonus);
-              cont_add(cont4, qidx, -bonus);
-              if (pawn_row) pawn_row[qidx] = std::int16_t(gravity(pawn_row[qidx], -bonus, PAWN_HIST_GRAVITY));
-              cont_add(low_ply_row, qidx, -bonus);
+              cont_add(cont1, qidx, -qmalus);
+              cont_add(cont2, qidx, -qmalus);
+              cont_add(cont4, qidx, -qmalus);
+              if (pawn_row) pawn_row[qidx] = std::int16_t(gravity(pawn_row[qidx], -qmalus, PAWN_HIST_GRAVITY));
+              cont_add(low_ply_row, qidx, -qmalus);
             }
           }
           break;
@@ -1340,6 +1384,22 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (legal == 0) return excluding ? alpha : in_check ? -MATE + ply : 0;
 
   const Bound bound = best_score >= beta ? BOUND_LOWER : best_score > alpha_at_start ? BOUND_EXACT : BOUND_UPPER;
+  if (EXACT_HIST_PCT && bound == BOUND_EXACT && !excluding && best_quiet_slot >= 0 && best_quiet_slot < quiets_count) {
+    const int amount = std::min(HIST_BONUS_MUL * depth - HIST_BONUS_SUB, int(HIST_BONUS_MAX)) * EXACT_HIST_PCT / 100;
+    if (amount > 0) {
+      const auto add = [](std::int16_t& v, int a, int limit) { v = std::int16_t(v + a - v * std::abs(a) / limit); };
+      for (int q = 0; q < quiets_count; q++) {
+        const int a = q == best_quiet_slot ? amount : -amount;
+        const int packed = quiets_searched[q];
+        const int qbf = packed & 8191;
+        add(history_[packed >> 13][qbf >> 6][qbf & 63], a, HIST_GRAVITY);
+        const int qidx = quiets_index[q];
+        for (std::int16_t* row : {cont1, cont2, cont4, low_ply_row})
+          if (row) add(row[qidx], a, CONT_HIST_GRAVITY);
+        if (pawn_row) add(pawn_row[qidx], a, PAWN_HIST_GRAVITY);
+      }
+    }
+  }
   if (PRIOR_BONUS_PCT && bound == BOUND_UPPER && !excluding && ply >= 1 && ply_move_[ply - 1] >= 0) {
     const Move prev = pos.last_move();
     if (prev && !prev.is_capture() && !prev.is_promotion()) {
@@ -1467,6 +1527,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       continue;  // a safe escape already exists: don't chase losing ones
     if (!pos.legal(move)) continue;
     ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();  // for the child's correction history
+    ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
     pos.make_move(move);
     if (QS_TT) tt_.prefetch(pos.key());
     legal++;
