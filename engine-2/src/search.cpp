@@ -357,6 +357,13 @@ TUNE_PARAM(RESEARCH_SHALLOWER_CP, 8, 0, 50);
 // same against it when it doesn't (as Stockfish), times POST_LMR_PCT / 100.
 // 0 = off.
 TUNE_PARAM(POST_LMR_PCT, 0, 0, 200);  // lost on 8.4
+// ALPHA_RAISE_CUT: once a move in a node raises alpha without reaching
+// beta (so a PV node, with a good move already in hand), the moves after
+// it are searched this many plies shallower. Only between depths
+// ALPHA_RAISE_MIN and ALPHA_RAISE_MAX, and not on mate scores. 0 = off.
+TUNE_PARAM(ALPHA_RAISE_CUT, 1, 0, 2);
+TUNE_PARAM(ALPHA_RAISE_MIN, 3, 2, 10);
+TUNE_PARAM(ALPHA_RAISE_MAX, 11, 4, 64);
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).
@@ -1075,6 +1082,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   Move best_move;
   int legal = 0;
   bool lmr_surprised = false;  // a reduced move here beat alpha at full depth
+  int raise_cut = 0;  // plies taken off later moves once alpha was raised (ALPHA_RAISE_CUT)
 
   while (const Move move = picker.next()) {
     if (move == excluded || !pos.legal(move)) continue;
@@ -1163,7 +1171,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         extension = -CUT_NEG_EXT;  // not singular, and a refutation is expected here anyway
       }
     }
-    const int new_depth = depth - 1 + extension;
+    const int new_depth = depth - 1 + extension - raise_cut;
     double_exts_[ply + 1] = double_exts_[ply] + (extension >= 2);
 
     ply_move_[ply] = piece * 64 + move.to();
@@ -1261,6 +1269,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (score > alpha) {
         alpha = score;
         update_pv(ply, move);
+        if (ALPHA_RAISE_CUT && ply > 0 && score < beta && depth >= ALPHA_RAISE_MIN && depth <= ALPHA_RAISE_MAX &&
+            !is_mate_score(score))
+          raise_cut = ALPHA_RAISE_CUT;
         if (ply == 0) {
           root_pv_score_ = score;
           root_pv_lower_ = score >= beta;
