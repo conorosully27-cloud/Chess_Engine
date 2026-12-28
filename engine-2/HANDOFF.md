@@ -582,7 +582,8 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   +/- 9.9, +17 -33 =370, H0 (LLR -2.95). Reverted.
 - **QS_RECAPT_DEPTH** (vs 8.19): out of check, from 5 plies into
   quiescence on, only recaptures on the last move's square are searched.
-  Bench 930103. At 8s: running (`~/qsrecapt-8s.log`).
+  Bench 930103. At 8s: 242 games, +27.3 +/- 17.0, +36 -17 =189, H1
+  (LLR 2.95). At 40s: running (`~/qsrecapt-40s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
