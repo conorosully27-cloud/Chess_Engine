@@ -512,7 +512,7 @@ TUNE_PARAM(SINGULAR_LMR, 0, -2, 3);
 TUNE_PARAM(EVASION_LMR, 0, 0, 1);
 // Second-move reductions: off the main line, quiet late move reductions
 // start from the second move instead of the third. 0 = off.
-TUNE_PARAM(LMR_SECOND, 1, 0, 1);
+TUNE_PARAM(LMR_SECOND, 0, 0, 1);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {

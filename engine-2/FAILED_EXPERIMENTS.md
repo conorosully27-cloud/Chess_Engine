@@ -11,6 +11,24 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Second-move reductions (`LMR_SECOND` 1), on 8.18 (Dec 2026)
+
+**Change:** `LMR_SECOND` 1 (commit `1b79389`, now off). Off the main line,
+quiet late move reductions start from the second legal move instead of
+the third. Bench 832066 (912657 off).
+
+**Result:** vs 8.18 at 40+0.4, SPRT [0, 5]: **stopped at 980 games
+(LLR -2.77 of -2.94) when 8.19 came out, -6.4 +/- 7.8**, +66 -84 =830,
+pentanomial [2, 65, 373, 49, 1], LOS 5.4%
+(`~/matches/lmrsecond-818-ltc.log`).
+
+**Promise:** 5/10.
+
+**Why it failed:** the second move at a non-PV node is usually the best
+quiet left after a failed hash move (a killer, countermove or recapture,
+all ordered high), so it is the move most likely to refute. Reducing it
+saves nodes (bench -9%) at the cost of missing exactly those refutations.
+
 ## Evasion reductions (`EVASION_LMR` 1), on 8.17 (Dec 2026)
 
 **Change:** `EVASION_LMR` 1 (commit `482e694`, now off). Late quiet moves
