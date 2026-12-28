@@ -257,6 +257,10 @@ TUNE_PARAM(CUT_NEG_EXT, 1, 0, 2);
 // Check extension: a ply more in check, while the remaining depth is below
 // CHECK_EXT_DEPTH (6.1: always, i.e. MAX_PLY).
 TUNE_PARAM(CHECK_EXT_DEPTH, 7, 1, 128);
+// Seventh-rank push extension: a pawn push to its seventh rank that SEE
+// says is safe gets a ply more (it threatens to promote next move), within
+// twice the root depth. 0 = off.
+TUNE_PARAM(PAWN7_EXT, 1, 0, 1);
 // Late move reductions for captures: the table's value less
 // CAPT_LMR_BASE hundredths of a ply (rounded down after), a ply less per CAPT_LMR_HISTORY of capture
 // history (or more below zero), at most two either way.
@@ -1163,6 +1167,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         extension = -CUT_NEG_EXT;  // not singular, and a refutation is expected here anyway
       }
     }
+    if (PAWN7_EXT && extension == 0 && ply > 0 && ply < 2 * root_depth_ &&
+        ((piece == W_PAWN && rank_of(move.to()) == 6) || (piece == B_PAWN && rank_of(move.to()) == 1)) &&
+        pos.see_ge(move, 0))
+      extension = 1;  // one step from promoting
     const int new_depth = depth - 1 + extension;
     double_exts_[ply + 1] = double_exts_[ply] + (extension >= 2);
 
