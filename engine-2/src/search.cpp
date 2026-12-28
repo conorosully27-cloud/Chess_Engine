@@ -361,7 +361,7 @@ TUNE_PARAM(POST_LMR_PCT, 0, 0, 200);  // lost on 8.4
 // beta (so a PV node, with a good move already in hand), the moves after
 // it are searched this many plies shallower. Only between depths
 // ALPHA_RAISE_MIN and ALPHA_RAISE_MAX, and not on mate scores. 0 = off.
-TUNE_PARAM(ALPHA_RAISE_CUT, 1, 0, 2);
+TUNE_PARAM(ALPHA_RAISE_CUT, 0, 0, 2);  // stopped flat vs 8.17 (+0.2, 1,460 games), off
 TUNE_PARAM(ALPHA_RAISE_MIN, 3, 2, 10);
 TUNE_PARAM(ALPHA_RAISE_MAX, 11, 4, 64);
 

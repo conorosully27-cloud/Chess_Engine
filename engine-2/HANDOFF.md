@@ -350,6 +350,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Main-history ordering weight 50% (`claude/swarm-counter`; idea from `claude/swarm-ordering`) | `MAIN_ORDER_PCT` 50 | 1007673 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 1,550 games, -2.7 +/- 5.7 (earlier -0.7 at 8+0.08 vs 8.16, 1,000 games); `FAILED_EXPERIMENTS.md` |
+| Alpha-raise depth cut (`claude/swarm-counter`, own idea) | `ALPHA_RAISE_CUT` 1 | 694122 (on 8.17) | **Stopped** flat vs 8.17 at 40+0.4, 1,460 games, +0.2 +/- 6.0, LLR -1.21 (`FAILED_EXPERIMENTS.md`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then

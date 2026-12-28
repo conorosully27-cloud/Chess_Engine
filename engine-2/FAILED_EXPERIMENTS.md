@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Alpha-raise depth cut, on 8.17 (Dec 2026)
+
+**Change** (`ALPHA_RAISE_CUT` 1, `ALPHA_RAISE_MIN` 3, `ALPHA_RAISE_MAX` 11
+in `src/search.cpp`, commit `295457a`; own idea): once a move in a node
+raises alpha without reaching beta (a PV node with a good move in hand),
+the moves after it are searched one ply shallower. Not at the root, only
+at depths 3-11, not on mate scores. Bench 964119 -> 694122.
+
+**Results**: 40+0.4 SPRT [0, 5] vs 8.17, **stopped flat** at 1,460
+games when the base moved to 8.18: 109/108/1243, +0.2 +/- 6.0, LOS
+53.1%, LLR -1.21, Ptnml [2, 75, 574, 78, 1]. Led early (+6.1 at 284
+games, +6.0 at 580), then faded to even.
+
+**Promise beforehand**: 5/10. **Why it failed**: the 28% fewer nodes
+did not turn into strength; the later moves at PV nodes that get cut
+are also the ones where a missed better move costs most. Could be
+retried with a cut only for quiets, or a narrower depth range. Off:
+`ALPHA_RAISE_CUT` 0 (bench 964119 on 8.17).
+
 ## Main-history weight 50% in quiet ordering, on 8.17 (Dec 2026)
 
 **Change** (`MAIN_ORDER_PCT` 50 in `src/movepick.cpp`, commit `934a774`;
