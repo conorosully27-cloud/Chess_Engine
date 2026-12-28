@@ -482,6 +482,10 @@ TUNE_PARAM(ASP_VOL_PCT, 0, 0, 200);
 // change the game but rarely have the history to show it, and their point
 // often lies beyond the reduced horizon. 0 = off.
 TUNE_PARAM(PAWN_PUSH_LMR, 0, 0, 2);
+// OPP_WORSE_RFP (new): when the opponent's last move left them worse off by
+// their own static eval (ours is above minus theirs), reverse futility prunes
+// this many centipawns sooner. 0 = off.
+TUNE_PARAM(OPP_WORSE_RFP, 0, 0, 100);
 // Optimism (OPT_*): the side the engine plays rates its own positions a
 // little higher when the last finished depth said it was ahead, and a little
 // lower when behind (the opponent's positions get the mirror shift). The
@@ -1003,11 +1007,12 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   }
   const bool improving = !in_check && (ply < 2 || eval_stack_[ply - 2] == EVAL_NONE || static_eval > eval_stack_[ply - 2]);
   const int eval = static_eval;
+  const bool opp_worse = !in_check && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && static_eval > -eval_stack_[ply - 1];
   if (!in_check) {
     if (!pv_node && !excluding && !is_mate_score(beta)) {
       // Reverse futility: so far ahead that a shallow search won't change it
       // (a little sooner when the position is getting better).
-      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta)
+      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) + (opp_worse ? int(OPP_WORSE_RFP) : 0) >= beta)
         return RFP_SOFT && !is_mate_score(eval) ? (eval + beta) / 2 : eval;
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
