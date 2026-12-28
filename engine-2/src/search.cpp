@@ -260,6 +260,12 @@ TUNE_PARAM(LOW_PLY_HIST, 200, 0, 800);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
+// Quiescence capture history (swarm-ordering, on 8.18): a capture that
+// causes a beta cutoff in quiescence (not in check) gets QS_CAPT_BONUS on its
+// capture history, with the same gravity as the main search's update, so the
+// many quiescence results also teach the capture ordering. The main search's
+// depth-1 bonus is 294. 0 = off (8.18).
+TUNE_PARAM(QS_CAPT_BONUS, 100, 0, 1000);
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -1526,7 +1532,13 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
         alpha = score;
         best_move = move;
         update_pv(ply, move);
-        if (score >= beta) break;
+        if (score >= beta) {
+          if (QS_CAPT_BONUS && !in_check && move.is_capture()) {
+            std::int16_t& e = capt_history_[pos.piece_on(move.from())][move.to()][captured_type(pos, move)];
+            e = std::int16_t(e + QS_CAPT_BONUS - e * int(QS_CAPT_BONUS) / int(CAPT_HIST_GRAVITY));
+          }
+          break;
+        }
       }
     }
   }

@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Dropped untested: history-relaxed good-capture test (Dec 28, swarm-ordering)
+
+`GOOD_CAPT_HIST_DIV` 128 (commit 0a9adb9, bench 915785 on 8.18) was stopped at 0 games: it is the relax half of the failed capture-history SEE threshold on 8.12 (FAILED_EXPERIMENTS.md). Switched off (0); bench 912657. Replaced by quiescence capture history (`QS_CAPT_BONUS`).
+
 ## Accepted: recapture ordering = 8.18 (Dec 28, swarm-ordering)
 
 `RECAPT_ORDER` 500 vs 8.17 at 40+0.4, SPRT [0, 5]: passed under the LOS rule at 3,360 games, +261 -220 =2879, **+4.2 +/- 3.9** Elo, LOS 98.4%, LLR 2.20, Ptnml [2, 156, 1324, 195, 3] (`~/matches/recapt-817-ltc.log`). Earlier vs 8.16 it was stopped without a verdict at 5,660 games (+1.5 +/- 3.2, LOS 83.0%, LLR -1.86) when 8.17 came out. Bench 912657; with `RECAPT_ORDER` 0 it is 964119 (8.17).

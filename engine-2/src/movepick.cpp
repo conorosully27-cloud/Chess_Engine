@@ -53,8 +53,9 @@ TUNE_PARAM(RECAPT_ORDER, 500, 0, 4000);
 // the quiets) if its SEE is at least -capture_history / GOOD_CAPT_HIST_DIV,
 // so a capture that keeps working despite a small material loss is not
 // pushed behind every quiet move. Only relaxes (the threshold is never above
-// 0); pruning is untouched. 0 = off (8.18).
-TUNE_PARAM(GOOD_CAPT_HIST_DIV, 128, 0, 1024);
+// 0); pruning is untouched. 0 = off (8.18). Not tested: too close to the
+// failed capture-history SEE threshold on 8.12 (FAILED_EXPERIMENTS.md).
+TUNE_PARAM(GOOD_CAPT_HIST_DIV, 0, 0, 1024);
 
 namespace {
 // The square the opponent's last move went to, or -1 after a null move or at the start.
@@ -244,7 +245,7 @@ Move MovePicker::next() {
         int see_min = 0;
         if (GOOD_CAPT_HIST_DIV && capt_ && !m.is_promotion())
           see_min = std::min(0, -int((*capt_)[pos_.piece_on(m.from())][m.to()][captured_type(pos_, m)]) /
-                                    int(GOOD_CAPT_HIST_DIV));
+                                    std::max(1, int(GOOD_CAPT_HIST_DIV)));
         if (!m.is_promotion() && !pos_.see_ge(m, see_min)) {
           bad_captures_.add(m);  // loses material: after the quiet moves
           continue;
