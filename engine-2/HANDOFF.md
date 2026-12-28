@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Accepted: recapture ordering = 8.18 (Dec 28, swarm-ordering)
+
+`RECAPT_ORDER` 500 vs 8.17 at 40+0.4, SPRT [0, 5]: passed under the LOS rule at 3,360 games, +261 -220 =2879, **+4.2 +/- 3.9** Elo, LOS 98.4%, LLR 2.20, Ptnml [2, 156, 1324, 195, 3] (`~/matches/recapt-817-ltc.log`). Earlier vs 8.16 it was stopped without a verdict at 5,660 games (+1.5 +/- 3.2, LOS 83.0%, LLR -1.86) when 8.17 came out. Bench 912657; with `RECAPT_ORDER` 0 it is 964119 (8.17).
+
 ## Failed: capture-split continuation history (Dec 25, swarm-ordering)
 
 `CONT_CAPT_SPLIT` 1 (commit d766cca) vs 8.16: 8+0.08 screen +0.7 +/- 9.0 at 1,000 games; 40+0.4 **H0** at 772 games, +47 -66 =659, -8.6 +/- 8.4 Elo, LLR -2.96. Switched off (0); bench 890519.
@@ -242,12 +246,18 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
+**Current best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
+ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
+the opponent's last move went to gets +500 on its MVV-LVA score, in the main
+search and in quiescence). Bench **912657**. Vs 8.17 at 40+0.4, SPRT [0, 5]:
+passed under the LOS rule at 3,360 games, **+4.2 +/- 3.9**, LOS 98.4%, LLR
+2.20. New experiments go on top of 8.18.
+
+**Previous best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
 countermove ordering bonus (`COUNTER_BONUS` 8000: the quiet move that last
 cut off after the opponent's last move gets +8000 on its history score).
 Bench **964119**. Vs 8.16 at 40+0.4, SPRT [0, 5]: passed under the LOS rule
-at 3,098 games, **+3.7 +/- 4.0**, LOS 96.4%, LLR 1.41. New experiments go
-on top of 8.17.
+at 3,098 games, **+3.7 +/- 4.0**, LOS 96.4%, LLR 1.41.
 
 **Previous best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
 pruning in quiescence (`QS_FUT_MARGIN` 120: with the stand pat 120 or more
