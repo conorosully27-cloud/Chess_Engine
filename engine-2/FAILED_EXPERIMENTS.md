@@ -11,6 +11,26 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## King-placement correction history, on 8.18 (Dec 2026) (stopped, flat)
+
+**Change** (`CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24, commit on
+`claude/swarm-tm-corr` after `7af9d75`, own design): an eighth correction
+table keyed only by the two king squares, per side to move (2 x 4,096
+entries), learning at 10% speed and held within +/-24 cp. Bench 822381
+with it on; 912657 (= 8.18) off.
+
+**Result:** SPRT [0, 5] against 8.18 at 40+0.4, 4 at a time, **stopped**
+at 1,020 games when the owner moved all tests to 8.19: +89 -88 =843,
+**Elo +0.3 +/- 8.0**, LOS 53.3%, LLR -0.64. Pentanomial
+[2, 63, 380, 62, 3] (`~/matches/kingcorr-ltc.log`). It was -9.9 at 280
+games and climbed back to even.
+
+**Promise beforehand:** 4/10. **Why it failed:** nothing to learn. The
+king squares are already in every network input (king buckets) and in
+the pawn and non-pawn correction keys' positions, so a table on them
+alone finds no consistent error. Not retried on 8.19, whose own change is
+to correction history. Switched off (`CORR_KING_RATE` 0).
+
 ## Grandchild killer reset, on 8.17 (Dec 2026) (stopped near H0)
 
 **Change** (`KILLER_RESET` 1, commit `9b36d99`, own design): on entering a
@@ -78,6 +98,30 @@ quiescence chains are already short after 8.16's even-trade pruning, so
 the extra cut saves few nodes at long time controls and the positions it
 misjudges cancel what it saves. Switched off (`QS_RECAP_PLY` 0), bench
 back to 890519, ctest 7/7.
+## Five search changes together, on 8.17 (Dec 2026)
+
+**Change** (commit `8c31fa2`, `claude/wizardly-bohr-rqa245`, from the
+engine review), each with its own switch in `src/search.cpp`:
+`PV_PRUNE` 1 (near-leaf pruning also on the main line, except at the
+root), `NULL_CUT_ONLY` 1 (null move only at cut nodes), `ROOT_LMR` 4 (late
+move reductions at the root from the 4th move), `CORR_ERROR_CAP_CP` 150
+(one result teaches the correction histories at most 150 cp) and
+`EVAL_HIST_OFFSET` 600 -> 0 (no constant bonus in the eval-change
+history). Bench 964119 -> 477960.
+
+**Result:** SPRT [0, 5] against 8.17 at 40+0.4, 4 at a time: **H0
+accepted** at 2,972 games, +207 -211 =2554, **Elo -0.5 +/- 4.4**, LOS
+41.7%, LLR -3.00. Pentanomial [4, 167, 1147, 165, 3]
+(`~/matches/five-817.log`).
+
+**Commentary:** level, despite +36.6 +/- 16.3 over 8.17 at 20,000 nodes a
+move (800 games). The gain was already smaller at 60,000 nodes (+20.9 +/-
+18.2 over 8.16), so it seems to belong to short searches: **games at a
+small fixed node count did not predict the result at 40+0.4** here, and
+aren't enough alone to pick search changes. The match can't say whether all
+five do nothing or good and bad ones cancel out; none was tested alone at
+40+0.4. All off (bench 964119 = 8.17).
+
 ## Capture-split continuation history, on 8.16 (Dec 2026)
 
 **Change** (`CONT_CAPT_SPLIT` 1, commit `d766cca`): each continuation
