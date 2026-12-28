@@ -528,9 +528,11 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   moves off the main line get a ply more reduction (the idea behind
   Stockfish's cutoffCnt, own code). Bench 934199. At 8s: 434 games,
   -7.2 +/- 12.4, +33 -42 =359, H0 (LLR -3.06). Reverted.
-- **PAWN7_EXT** (vs 8.17): a pawn push to its seventh rank that SEE says
-  is safe gets a ply more, within twice the root depth. Bench 1000863.
-  At 8s: running (`~/pawn7-8s.log`).
+- **PAWN7_EXT** (first vs 8.17, now vs 8.18): a pawn push to its
+  seventh rank that SEE says is safe gets a ply more, within twice the
+  root depth. Bench 1000863 on 8.17, 921976 on 8.18. At 8s vs 8.17:
+  stopped at 120 games (+11.6, LLR 0.31) to move to 8.18 (`41ba687` on
+  `claude/swarm-ordering`). At 8s vs 8.18: running (`~/pawn7-818-8s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
