@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Null move only at cut nodes, alone, on 8.18 (Dec 2026)
+
+**Change** (`NULL_CUT_ONLY` 1, commit `b38cac3`, `claude/swarm-worsen`):
+null-move pruning only at nodes expected to fail high (`cut_node`); at an
+expected all-node the null search usually fails low and costs time. This is
+one of the five changes in the 8.17 bundle below, tested here on its own.
+Bench 942344 on 8.18 (912657 off).
+
+**Result:** SPRT [0, 5] against 8.18 at 40+0.4, 4 at a time. Stopped at
+1,002 games when 8.19 landed: +72 -68 =862, **Elo +1.4 +/- 7.1**, LOS
+65.0%, LLR -0.43 (`~/matches/nullcut-818-ltc.log`). It peaked at +7.5
+(LOS 93%) at 560 games and drifted down.
+
+**Promise beforehand:** 4/10. **Why it failed:** about level. Null move at
+expected all-nodes rarely cuts, but when it does it saves a whole subtree,
+and cut_node predictions are often wrong; the time saved roughly equals
+what the lost cutoffs cost. Below the ~80% LOS bar for a retest on 8.19,
+so dropped. Off (main's `NULL_CUT_ONLY` 0), bench 871280 (= 8.19).
+
 ## Opponent worsening (futility variant), on 8.16 and 8.17 (Dec 2026)
 
 **Change** (`WORSEN_FUT` 30, `WORSEN_THRESH` 20; commits `5d00979`..`822b9c0`,
@@ -56,6 +75,30 @@ buys; the improving flag already gives RFP a similar early exit
 (`IMPROVING_RFP` 53), so the two overlap. A big gain at 8+0.08 that
 vanishes at 40+0.4 is a reminder that short screens mislead for pruning
 margins. Switched off (`WORSEN_RFP` 0), bench 890519, ctest 7/7.
+
+## Five search changes together, on 8.17 (Dec 2026)
+
+**Change** (commit `8c31fa2`, `claude/wizardly-bohr-rqa245`, from the
+engine review), each with its own switch in `src/search.cpp`:
+`PV_PRUNE` 1 (near-leaf pruning also on the main line, except at the
+root), `NULL_CUT_ONLY` 1 (null move only at cut nodes), `ROOT_LMR` 4 (late
+move reductions at the root from the 4th move), `CORR_ERROR_CAP_CP` 150
+(one result teaches the correction histories at most 150 cp) and
+`EVAL_HIST_OFFSET` 600 -> 0 (no constant bonus in the eval-change
+history). Bench 964119 -> 477960.
+
+**Result:** SPRT [0, 5] against 8.17 at 40+0.4, 4 at a time: **H0
+accepted** at 2,972 games, +207 -211 =2554, **Elo -0.5 +/- 4.4**, LOS
+41.7%, LLR -3.00. Pentanomial [4, 167, 1147, 165, 3]
+(`~/matches/five-817.log`).
+
+**Commentary:** level, despite +36.6 +/- 16.3 over 8.17 at 20,000 nodes a
+move (800 games). The gain was already smaller at 60,000 nodes (+20.9 +/-
+18.2 over 8.16), so it seems to belong to short searches: **games at a
+small fixed node count did not predict the result at 40+0.4** here, and
+aren't enough alone to pick search changes. The match can't say whether all
+five do nothing or good and bad ones cancel out; none was tested alone at
+40+0.4. All off (bench 964119 = 8.17).
 
 ## Capture-split continuation history, on 8.16 (Dec 2026)
 
