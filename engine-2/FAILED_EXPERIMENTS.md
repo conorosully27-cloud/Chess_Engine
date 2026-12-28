@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Evasion reductions (`EVASION_LMR` 1), on 8.17 (Dec 2026)
+
+**Change:** `EVASION_LMR` 1 (commit `482e694`, now off). Late quiet moves
+made while the side to move is in check get the normal late move
+reduction too (without the not-improving term, which has no static eval
+in check). Before, nothing was reduced in check. Bench 987435 (964119 off).
+
+**Result:** vs 8.17 at 40+0.4, SPRT [0, 5]: **stopped at 460 games,
+-6.0 +/- 10.9**, +26 -34 =400, pentanomial [0, 31, 176, 23, 0], LOS
+13.8%, LLR -1.37 (`~/matches/evasionlmr-817-ltc.log`). Stopped on the
+owner's call when 8.18 came out: negative, not worth carrying over.
+
+**Promise:** 4/10.
+
+**Why it failed:** positions in check are exactly where the tactics are,
+and the evasion list is short, so a "late" evasion is often only the
+third or fourth of five and still a real candidate. Reducing them saves
+few nodes and misses defences.
+
 ## Singular reductions reversed (`SINGULAR_LMR` -1), on 8.16 and 8.17 (Dec 2026)
 
 **Change:** `SINGULAR_LMR` -1 (commits `bc10b12`, `c8cd307`, now off).
