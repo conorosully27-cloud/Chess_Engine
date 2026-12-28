@@ -11,6 +11,27 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Singular reductions reversed (`SINGULAR_LMR` -1), on 8.16 and 8.17 (Dec 2026)
+
+**Change:** `SINGULAR_LMR` -1 (commits `bc10b12`, `c8cd307`, now off).
+Once the table move gets a singular extension at a node, every later
+quiet move there gets one ply *less* late move reduction. Bench 989092 on
+8.17 (964119 off).
+
+**Result:** vs 8.16 at 40+0.4, SPRT [0, 5]: stopped at 2,960 games to move
+to 8.17, +1.5 +/- 4.2, +211 -198 =2551, LOS 76.5%, LLR -1.08. vs 8.17 at
+40+0.4: **H0 after 2,910 games, -0.7 +/- 4.5**, +220 -226 =2464,
+pentanomial [5, 170, 1112, 162, 6], LLR -2.98
+(`~/matches/singlmrneg-817-ltc.log`).
+
+**Promise:** 5/10.
+
+**Why it failed:** both directions are flat, so the singular flag carries
+little information about the other quiet moves. Singular nodes are rare,
+and at them the table move almost always holds, so the reduction of the
+rest barely matters; when it does, the extra nodes cost as much as they
+find.
+
 ## Singular reductions (`SINGULAR_LMR` 1), on 8.16 (Dec 2026)
 
 **Change:** `SINGULAR_LMR` 1 (commit `8d1c85d`, now off). Once the table
