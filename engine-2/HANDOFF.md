@@ -405,6 +405,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Main-history ordering weight 50% (`claude/swarm-counter`; idea from `claude/swarm-ordering`) | `MAIN_ORDER_PCT` 50 | 1007673 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 1,550 games, -2.7 +/- 5.7 (earlier -0.7 at 8+0.08 vs 8.16, 1,000 games); `FAILED_EXPERIMENTS.md` |
 | Alpha-raise depth cut (`claude/swarm-counter`, own idea) | `ALPHA_RAISE_CUT` 1 | 694122 (on 8.17) | **Stopped** flat vs 8.17 at 40+0.4, 1,460 games, +0.2 +/- 6.0, LLR -1.21 (`FAILED_EXPERIMENTS.md`) |
+| Root effort ordering (`claude/swarm-counter`, own idea) | `ROOT_NODE_ORDER` 1 | 859309 (on 8.18) | **Stopped** flat vs 8.18 at 40+0.4, 978 games, -0.7 +/- 7.8, LLR -1.00 (`FAILED_EXPERIMENTS.md`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then

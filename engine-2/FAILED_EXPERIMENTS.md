@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Root effort ordering, on 8.18 (Dec 2026)
+
+**Change** (`ROOT_NODE_ORDER` 1 in `src/search.cpp`, commit `20c42a3`;
+own idea): from the second iteration, root moves after the hash move are
+searched in order of the nodes their subtrees have used so far in the
+search (most first), the move picker's order breaking ties. Bench
+912657 -> 859309.
+
+**Results**: 40+0.4 SPRT [0, 5] vs 8.18, **stopped flat** at 978 games
+when the base moved to 8.19: 71/73/834, -0.7 +/- 7.8, LOS 42.9%, LLR
+-1.00, Ptnml [1, 60, 369, 58, 1]. Behind all the way (-5.4 at 260
+games, -5.0 at 560).
+
+**Promise beforehand**: 4/10. **Why it failed**: only the root's order
+changes, and after the hash move the root's alternatives are mostly
+refuted quickly whatever their order; cumulative node counts also favour
+moves that were best in early iterations over ones that are rising.
+Off: `ROOT_NODE_ORDER` 0 (bench 912657 on 8.18).
+
 ## Alpha-raise depth cut, on 8.17 (Dec 2026)
 
 **Change** (`ALPHA_RAISE_CUT` 1, `ALPHA_RAISE_MIN` 3, `ALPHA_RAISE_MAX` 11

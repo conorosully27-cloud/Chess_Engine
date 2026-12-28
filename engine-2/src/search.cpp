@@ -400,7 +400,7 @@ TUNE_PARAM(ALPHA_RAISE_MAX, 11, 4, 64);
 // in this search (most first); moves with equal counts keep the move
 // picker's order. A move that needed a big tree is one the search found
 // hard to refute, so it is the likeliest to take over. 0 = off.
-TUNE_PARAM(ROOT_NODE_ORDER, 1, 0, 1);
+TUNE_PARAM(ROOT_NODE_ORDER, 0, 0, 1);  // stopped flat vs 8.18 (-0.7, 978 games), off
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).
