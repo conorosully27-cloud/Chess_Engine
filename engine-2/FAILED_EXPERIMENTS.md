@@ -11,6 +11,29 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Opponent worsening (futility variant), on 8.16 and 8.17 (Dec 2026)
+
+**Change** (`WORSEN_FUT` 30, `WORSEN_THRESH` 20; commits `5d00979`..`822b9c0`,
+own design): the same test as the RFP version below (the opponent's last
+move left the position 20+ cp better for us by both static evaluations),
+but applied to quiet futility instead: the futility value is 30 cp lower,
+so quiet moves are skipped sooner. Reverse futility unchanged. Bench on
+8.16: 897304 (890519 off); on 8.17: 929712 (964119 off).
+
+**Result:** SPRT [0, 5] at 40+0.4, 4 at a time. Vs 8.16: stopped at 2,480
+games to retest on 8.17: +189 -150 =2141, **Elo +5.5 +/- 4.6**, LOS
+99.0%, LLR 2.67 (`~/matches/worsenfut-ltc.log`). Vs 8.17: **H0** at 2,674
+games: +182 -186 =2306, **Elo -0.5 +/- 4.4**, LOS 40.9%, LLR -2.95.
+Pentanomial [0, 153, 1035, 149, 0] (`~/matches/worsenfut-817-ltc.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** the gain over 8.16 did
+not survive 8.17's countermove ordering bonus. Both make late quiet moves
+cheaper where they likely don't matter (better ordering puts the useful
+quiets first; this prunes more of the rest), so they probably overlap; the
+8.16 result may also have been partly luck (it was below H1). Worth
+retrying only with a different margin or on a later baseline. Switched
+off (`WORSEN_FUT` 0), bench 964119 (= 8.17), ctest 7/7.
+
 ## Opponent worsening (RFP), on 8.16 (Dec 2026)
 
 **Change** (`WORSEN_RFP` 30, `WORSEN_THRESH` 20, commit `3ffb029`, own

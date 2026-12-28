@@ -85,7 +85,7 @@ TUNE_PARAM(WORSEN_RFP, 0, 0, 150);  // H0 on 8.16 at 40+0.4
 TUNE_PARAM(WORSEN_THRESH, 20, -100, 300);
 // Variant: futility pruning (quiet moves) treats such nodes as WORSEN_FUT cp
 // further below alpha, i.e. skips quiet moves sooner. 0 = off.
-TUNE_PARAM(WORSEN_FUT, 30, 0, 150);
+TUNE_PARAM(WORSEN_FUT, 0, 0, 150);  // H0 on 8.17 at 40+0.4
 
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
 TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
