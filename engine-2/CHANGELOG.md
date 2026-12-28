@@ -14,13 +14,15 @@ score by hundreds says little about the evaluation of similar positions.
 Bench **871280** (8.18: 912657; with `CORR_ERROR_CAP_CP` 0 it is 912657
 again).
 
-**Against 8.18** (40+0.4, SPRT [0, 5]): released by the owner under the
-LOS rule, before H1, on two matches added together: 1,186 games, +119 -90 =977, **+8.5 +/- 7.7**, LOS 98.5%, LLR 1.95, Ptnml [1, 70, 424, 95, 3].
-Testing goes on for final numbers.
-- Cloud container, 4 at a time: 880 games, +80 -61 =739, +7.5 +/- 8.4, LOS 96.0%,
-  LLR 1.37, Ptnml [0, 48, 327, 63, 2] (`~/matches/cap-818.log`).
-- Laptop (`scripts/tune/laptop-sprt-818-cap.ps1`): 306 games, +39 -29 =238,
-  +11.4 +/- 17.5, LOS 89.9%, LLR 0.55, Ptnml [1, 22, 97, 32, 1].
+**Against 8.18** (40+0.4, SPRT [0, 5]), two matches added together, final:
+2,800 games, +298 -264 =2238, **+4.2 +/- 5.3**, LOS 94.2%, LLR 1.20, Ptnml
+[6, 189, 980, 215, 10]. Both were stopped by the owner, undecided.
+Released earlier under the LOS rule, at 1,186 games (+8.5 +/- 7.7, LOS
+98.5%, LLR 1.95); the final LOS is just under the rule's 95%.
+- Cloud container, 4 at a time: 900 games, +80 -63 =757, +6.6 +/- 8.3, LOS
+  93.9%, LLR 1.14, Ptnml [0, 50, 335, 63, 2] (`~/matches/cap-818.log`).
+- Laptop (`scripts/tune/laptop-sprt-818-cap.ps1`): 1,900 games, +218 -201
+  =1481, +3.1 +/- 6.7, LOS 81.9%, LLR 0.26, Ptnml [6, 139, 645, 152, 8].
 
 The same change was one of five that were level with 8.17 when tested
 together (`FAILED_EXPERIMENTS.md`).
