@@ -5,6 +5,23 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.18: recapture ordering
+
+8.17 plus `RECAPT_ORDER` 500 (`src/movepick.cpp`): a capture whose target
+square is the square the opponent's last move went to gets +500 on its
+MVV-LVA ordering score (victim value x 10 - attacker, so a pawn victim is
+1000), in both the main search's capture ordering and quiescence. Taking
+back the piece that just arrived is tried before other captures of a
+similar victim. Ordering only. Bench **912657** (8.17: 964119; with
+`RECAPT_ORDER` 0 it is 964119 again).
+
+**Against 8.17** (40+0.4, SPRT [0, 5], 4 at a time, cloud container):
+passed under the LOS rule at 3,360 games, before H1: +261 -220 =2879,
+**+4.2 +/- 3.9**, LOS 98.4%, LLR 2.20, Ptnml [2, 156, 1324, 195, 3]
+(`~/matches/recapt-817-ltc.log`). Against 8.16 the same change had been
+stopped without a verdict at 5,660 games (+1.5 +/- 3.2, LOS 83.0%, LLR
+-1.86) when 8.17 was released.
+
 ## MultiPV option (no version change)
 
 `MultiPV` (default 1, max 256): analysis with several best moves, each with

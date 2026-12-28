@@ -3,11 +3,103 @@
 #include <algorithm>
 #include <utility>
 
+#include "tune.h"
+
 namespace chess {
+
+// Lesser-attacker ordering (swarm-ordering, on 8.10): a quiet knight, bishop,
+// rook or queen move gains ESCAPE_ORDER (scaled by the piece: 2/2, 3/2, 4/2
+// for minor, rook, queen) when it leaves a square attacked by a cheaper enemy
+// piece for one that isn't, and loses the same when it steps onto such a
+// square from one that isn't. Pawns attack minors; pawns and minors attack
+// rooks; pawns, minors and rooks attack the queen. 0 = off (8.10). Lost: H0 at
+// 2,212 games, -1.3 +/- 4.9 vs 8.10 (FAILED_EXPERIMENTS.md).
+TUNE_PARAM(ESCAPE_ORDER, 0, 0, 16000);
+
+// Quiet-check ordering (swarm-ordering, on 8.14): a quiet move that gives
+// check and does not lose material by SEE gains CHECK_ORDER on its history
+// score, so safe checks are searched before quiets of similar history. Only
+// the quiet history-scored moves; killers, the hash move and the late
+// checks-only stage are unchanged. 0 = off (8.14). 8000 lost: H0 at 40+0.4
+// (FAILED_EXPERIMENTS.md).
+TUNE_PARAM(CHECK_ORDER, 0, 0, 32000);
+
+// Reply-history weight (swarm-ordering, on 8.15): in quiet move ordering the
+// continuation history keyed by the opponent's last move (cont1) counts at
+// CONT1_ORDER_PCT percent instead of 100: it is the most specific of the
+// histories, a quiet's record as a reply to exactly this move. Ordering only;
+// history pruning and reductions keep their own sums. 100 = off (8.15).
+// 200 lost (-10.6) and 50 lost (-3.6), both at 8+0.08 (FAILED_EXPERIMENTS.md).
+TUNE_PARAM(CONT1_ORDER_PCT, 100, 0, 400);
+// Main-history weight (swarm-ordering, on 8.15): in quiet move ordering the
+// threat-bucketed butterfly history counts at MAIN_ORDER_PCT percent. It has
+// the most updates per entry, so it is the steadiest of the summed tables;
+// raising it leans ordering on the long record over the sparse continuation
+// tables. Ordering only; pruning and reductions keep their own sums.
+// 100 = off. 200 lost (-15.3 at 8+0.08 vs 8.15) and 50 was even (-0.7 at
+// 8+0.08 vs 8.16), FAILED_EXPERIMENTS.md.
+TUNE_PARAM(MAIN_ORDER_PCT, 100, 0, 400);
+
+// Recapture ordering (swarm-ordering, on 8.16): a capture on the square the
+// opponent's last move went to gains RECAPT_ORDER among the captures, so
+// taking back the piece that just arrived is tried before other captures of
+// a similar victim. On the MVV-LVA scale a pawn victim is 1000, so 500 moves
+// it within its victim class. Ordering only. 0 = off (8.17). 8.18: +4.2 at
+// 40+0.4 vs 8.17 (3,360 games, LOS 98.4%).
+TUNE_PARAM(RECAPT_ORDER, 500, 0, 4000);
+
+namespace {
+// The square the opponent's last move went to, or -1 after a null move or at the start.
+int recapture_square(const Position& pos) {
+  const Move prev = pos.last_move();
+  return RECAPT_ORDER && prev ? int(prev.to()) : -1;
+}
+}  // namespace
+
+namespace {
+
+// Squares the side not to move attacks with pieces cheaper than a minor,
+// a rook and a queen.
+struct LesserAttacks {
+  Bitboard by_pawn = 0, by_minor = 0, by_rook = 0;
+  explicit LesserAttacks(const Position& pos) {
+    if (!ESCAPE_ORDER) return;
+    const Color them = ~pos.side_to_move();
+    const Bitboard occ = pos.pieces();
+    Bitboard b = pos.pieces(them, PAWN);
+    while (b) by_pawn |= PawnAttacks[them][pop_lsb(b)];
+    by_minor = by_pawn;
+    b = pos.pieces(them, KNIGHT);
+    while (b) by_minor |= KnightAttacks[pop_lsb(b)];
+    b = pos.pieces(them, BISHOP);
+    while (b) by_minor |= bishop_attacks(pop_lsb(b), occ);
+    by_rook = by_minor;
+    b = pos.pieces(them, ROOK);
+    while (b) by_rook |= rook_attacks(pop_lsb(b), occ);
+  }
+  int adjust(PieceType pt, Move m) const {
+    Bitboard danger;
+    int weight;
+    switch (pt) {
+      case KNIGHT:
+      case BISHOP: danger = by_pawn; weight = 2; break;
+      case ROOK: danger = by_minor; weight = 3; break;
+      case QUEEN: danger = by_rook; weight = 4; break;
+      default: return 0;
+    }
+    const bool from = (danger >> m.from()) & 1, to = (danger >> m.to()) & 1;
+    if (from == to) return 0;
+    return (from ? ESCAPE_ORDER : -ESCAPE_ORDER) * weight / 2;
+  }
+};
+
+}  // namespace
 
 void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt_move, Move killer1, Move killer2,
                  const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2, ContHistoryRow pawn,
                  ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct) {
+  const LesserAttacks lesser(pos);
+  const int recapt_sq = recapture_square(pos);
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
     const int promo = m.is_promotion() ? ORDER_VALUE[m.promotion_type()] : 0;
@@ -15,24 +107,28 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
     if (m == tt_move) score = TT_MOVE_SCORE;
     else if (m.is_capture())
       score = (pos.see_ge(m, 0) ? CAPTURE_SCORE : BAD_CAPTURE_SCORE) + ORDER_VALUE[captured_type(pos, m)] * 10 -
-              ORDER_VALUE[type_of(pos.piece_on(m.from()))] + promo;
+              ORDER_VALUE[type_of(pos.piece_on(m.from()))] + promo + (int(m.to()) == recapt_sq ? int(RECAPT_ORDER) : 0);
     else if (m.is_promotion()) score = PROMOTION_SCORE + promo;
     else if (m == killer1) score = KILLER1_SCORE;
     else if (m == killer2) score = KILLER2_SCORE;
     else {
       const int index = pos.piece_on(m.from()) * 64 + m.to();
       score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][m.to()];
-      if (cont1) score += cont1[index];
+      if (MAIN_ORDER_PCT != 100) score = score * MAIN_ORDER_PCT / 100;
+      if (cont1) score += CONT1_ORDER_PCT == 100 ? cont1[index] : cont1[index] * CONT1_ORDER_PCT / 100;
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
+      if (ESCAPE_ORDER) score += lesser.adjust(type_of(pos.piece_on(m.from())), m);
+      if (CHECK_ORDER && pos.gives_check(m) && pos.see_ge(m, 0)) score += CHECK_ORDER;
     }
     scores[i] = score;
   }
 }
 
 void score_tactical(const Position& pos, const MoveList& list, int* scores, const CaptureHistory* capt) {
+  const int recapt_sq = recapture_square(pos);
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
     int mvv_lva = 0;
@@ -41,6 +137,7 @@ void score_tactical(const Position& pos, const MoveList& list, int* scores, cons
       const PieceType victim = captured_type(pos, m);
       mvv_lva = ORDER_VALUE[victim] * 10 - ORDER_VALUE[type_of(piece)];
       if (capt) mvv_lva += (*capt)[piece][m.to()][victim] / CAPT_HIST_DIV;
+      if (int(m.to()) == recapt_sq) mvv_lva += RECAPT_ORDER;
     }
     if (!m.is_promotion()) scores[i] = CAPTURE_SCORE + mvv_lva;
     else if (m.is_capture())  // as score_moves
@@ -66,6 +163,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
                   Move killer1, Move killer2, bool cm_done, Move counter, int counter_bonus, const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2,
                   ContHistoryRow pawn, ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct,
                   bool has_push_promos) {
+  const LesserAttacks lesser(pos);
   int out = 0;
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
@@ -84,11 +182,14 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       const Square to = m.to();
       const int index = pc * 64 + to;
       score = history[hist_bucket(threats, m)][bfly_row(pos.side_to_move(), m)][to];
-      if (cont1) score += cont1[index];
+      if (MAIN_ORDER_PCT != 100) score = score * MAIN_ORDER_PCT / 100;
+      if (cont1) score += CONT1_ORDER_PCT == 100 ? cont1[index] : cont1[index] * CONT1_ORDER_PCT / 100;
       if (cont2) score += cont2[index];
       if (cont4) score += cont4[index];
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
+      if (ESCAPE_ORDER) score += lesser.adjust(type_of(pc), m);
+      if (CHECK_ORDER && pos.gives_check(m) && pos.see_ge(m, 0)) score += CHECK_ORDER;
       if (counter_bonus && m == counter) score += counter_bonus;
     }
     list.moves[out] = m;
