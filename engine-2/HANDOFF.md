@@ -404,7 +404,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
-| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | Running vs 8.18 at 40+0.4 since Dec 28 (`~/matches/cap-818.log`); a run vs 8.17 was stopped after a few games for the new baseline |
+| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | Running vs 8.18 at 40+0.4 since Dec 28 (`~/matches/cap-818.log`), also set up for the laptop (`scripts/tune/laptop-sprt-818-cap.ps1`); a run vs 8.17 was stopped after a few games for the new baseline |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
