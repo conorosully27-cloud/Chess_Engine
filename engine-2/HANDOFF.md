@@ -461,7 +461,12 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
 - **COUNTER_LMR** (vs 8.17): the countermove (8.17's ordering bonus move)
   gets a ply less reduction, as the killers do. Bench 898222. At 8s:
   stopped at 1,318 games, +3.2 +/- 8.3, +150 -138 =1030, LLR -1.03
-  (positive, so on to 40s). At 40s: running (`~/counterlmr-40s.log`).
+  (positive, so on to 40s). At 40s: 908 games, -7.3 +/- 7.9, +55 -74
+  =779, H0 (LLR -3.00). Reverted.
+- **BLUNDER_RFP** (vs 8.17): when the opponent's last move was a quiet
+  move with main history below -4000 (`BLUNDER_RFP_HIST`: moves like it
+  usually fail), reverse futility gets 40cp easier (`BLUNDER_RFP`). Bench
+  839719. At 8s: running (`~/blunderrfp-8s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
