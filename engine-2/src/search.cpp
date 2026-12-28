@@ -367,8 +367,8 @@ TUNE_PARAM(CORR_MAX_WEIGHT, 15, 4, 64);
 // The most, in centipawns, one search result may differ from the corrected
 // evaluation as far as the correction histories learn from it: a combination
 // that swings the score by hundreds says little about the evaluation of
-// similar positions. 0 = no cap (8.17).
-TUNE_PARAM(CORR_ERROR_CAP_CP, 0, 0, 2000);
+// similar positions. 0 = no cap (8.18). On in 8.19.
+TUNE_PARAM(CORR_ERROR_CAP_CP, 150, 0, 2000);
 TUNE_PARAM(CORR_NON_PAWN_RATE, 20, 5, 100);
 // The last-two-moves table, far sparser, learns at CORR_CONT_RATE percent
 // and is held within +/-CORR_CONT_LIMIT_CP (the cautious version from 4.0,

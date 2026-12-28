@@ -3,8 +3,8 @@
 # (~/matches/cap-818.log there). Windows PowerShell, from engine-2\ on the
 # claude/wizardly-bohr-rqa245 branch:
 #   powershell -ExecutionPolicy Bypass -File scripts\tune\laptop-sprt-818-cap.ps1 [-Workers 16]
-# Both engines are built from this checkout, where the cap is off: that is
-# 8.18's search exactly (bench 912657). It stops if a bench is wrong.
+# Both engines are built from this checkout with the cap set to 0 and 150;
+# with it at 0 the search is 8.18's exactly (bench 912657). It stops if a bench is wrong.
 # Interrupted? Run it again with -Resume.
 param([int]$Workers = 16, [switch]$Resume)
 $ErrorActionPreference = "Stop"

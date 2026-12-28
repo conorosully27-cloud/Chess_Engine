@@ -246,12 +246,21 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
+**Current best: ChessMcEngineFace 8.19** (Dec 28) = 8.18 plus a cap on the
+correction histories' error (`CORR_ERROR_CAP_CP` 150, `src/search.cpp`: one
+search result teaches them a difference of at most 150 cp). Bench
+**871280**. Vs 8.18 at 40+0.4, SPRT [0, 5], cloud and laptop matches
+together: released by the owner under the LOS rule at 1,186 games,
++119 -90 =977, **+8.5 +/- 7.7**, LOS 98.5%, LLR 1.95. Both matches go on for final
+numbers (`~/matches/cap-818.log`; laptop `~\sprt-818-cap\sprt.log`). New
+experiments go on top of 8.19.
+
+**Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
 ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
 the opponent's last move went to gets +500 on its MVV-LVA score, in the main
 search and in quiescence). Bench **912657**. Vs 8.17 at 40+0.4, SPRT [0, 5]:
 passed under the LOS rule at 3,360 games, **+4.2 +/- 3.9**, LOS 98.4%, LLR
-2.20. New experiments go on top of 8.18.
+2.20.
 
 **Previous best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
 countermove ordering bonus (`COUNTER_BONUS` 8000: the quiet move that last
@@ -404,7 +413,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
-| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | Running vs 8.18 at 40+0.4 since Dec 28 (`~/matches/cap-818.log`), also set up for the laptop (`scripts/tune/laptop-sprt-818-cap.ps1`); a run vs 8.17 was stopped after a few games for the new baseline |
+| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | **Accepted: 8.19** (vs 8.18 at 40+0.4: +8.5 +/- 7.7, LOS 98.5%, 1,186 games, cloud and laptop together, LLR 1.95; released by the owner before H1, both matches still running for final numbers) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
@@ -417,13 +426,13 @@ Owner's rules (Dec 13): 4 games at a time; release once LOS reaches 95%
 **Five search changes, tested on 8.17: rejected together** (Dec 27-28,
 `claude/wizardly-bohr-rqa245`, from the engine review). SPRT [0, 5] vs
 8.17 at 40+0.4: **H0 after 2,972 games**, +207 -211 =2554, -0.5 +/- 4.4,
-LOS 41.7%, LLR -3.00. All five are now off; the tested code is commit
-`8c31fa2`. Only the cap is being
-tested alone at 40+0.4 (from Dec 28). Each has its own
+LOS 41.7%, LLR -3.00. All five were switched off; the tested code is commit
+`8c31fa2`. Only the cap was then
+tested alone at 40+0.4, and is on since 8.19. Each has its own
 switch in `src/search.cpp`; with all five at their 8.17 values the search
 is exactly 8.17's (bench 964119, and 8658793 at depth 16).
 
-| Switch | Tested | 8.17 (now) | Bench with only this one | What it does |
+| Switch | Tested | 8.17 | Bench with only this one | What it does |
 |---|---|---|---|---|
 | `PV_PRUNE` | 1 | 0 | 843853 | The pruning rules near the leaves also apply on the main line, except at the root |
 | `NULL_CUT_ONLY` | 1 | 0 | 914776 | Null move only at cut nodes |
