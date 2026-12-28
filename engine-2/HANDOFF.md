@@ -467,8 +467,13 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   move with main history below -4000 (`BLUNDER_RFP_HIST`: moves like it
   usually fail), reverse futility gets 40cp easier (`BLUNDER_RFP`). Bench
   839719. At 8s: stopped at 1,360 games, +2.8 +/- 7.5, +137 -126 =1097,
-  LLR -1.45 (positive, so on to 40s). At 40s: running
-  (`~/blunderrfp-40s.log`).
+  LLR -1.45 (positive, so on to 40s). At 40s: 516 games, -16.2 +/-
+  10.9, +27 -51 =438, H0 (LLR -2.95). Reverted.
+- **CHILD_CUTS** (vs 8.17): count the beta cutoffs in this node's
+  children's move loops; once more than 3 have cut off, later quiet
+  moves off the main line get a ply more reduction (the idea behind
+  Stockfish's cutoffCnt, own code). Bench 934199. At 8s: running
+  (`~/childcuts-8s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
