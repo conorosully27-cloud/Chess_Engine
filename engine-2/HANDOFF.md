@@ -350,6 +350,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
+| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 872327 (on 8.17) | Running vs 8.17 at 40+0.4 since Dec 28 (`~/matches/cap-817.log`) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
@@ -363,7 +364,8 @@ Owner's rules (Dec 13): 4 games at a time; release once LOS reaches 95%
 `claude/wizardly-bohr-rqa245`, from the engine review). SPRT [0, 5] vs
 8.17 at 40+0.4: **H0 after 2,972 games**, +207 -211 =2554, -0.5 +/- 4.4,
 LOS 41.7%, LLR -3.00. All five are now off; the tested code is commit
-`8c31fa2`. None has been tested alone at 40+0.4. Each has its own
+`8c31fa2`. Only the cap is being
+tested alone at 40+0.4 (from Dec 28). Each has its own
 switch in `src/search.cpp`; with all five at their 8.17 values the search
 is exactly 8.17's (bench 964119, and 8658793 at depth 16).
 
