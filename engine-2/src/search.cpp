@@ -422,7 +422,13 @@ TUNE_PARAM(ROOT_NODE_ORDER, 0, 0, 1);  // stopped flat vs 8.18 (-0.7, 978 games)
 // previous move, kept since 8.17) is reduced this many plies less in late
 // move reductions, as killers already are; it is skipped when it equals a
 // killer, which has had its ply. 0 = off.
-TUNE_PARAM(COUNTER_LMR, 1, 0, 2);
+TUNE_PARAM(COUNTER_LMR, 0, 0, 2);  // duplicate of the LMR swarm's test; off here
+// NULL_THREAT_MARGIN: when the null move fails and its (fail-soft, so an
+// upper bound) score is more than this many cp below beta, passing loses
+// badly: the opponent has a big threat (mates included). At that node the
+// move loop prunes nothing (late move, futility, history and SEE pruning),
+// so every defence is searched. Reductions are unchanged. 0 = off.
+TUNE_PARAM(NULL_THREAT_MARGIN, 300, 0, 3000);
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).
@@ -1022,6 +1028,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
   int raw_eval = 0, static_eval = 0;
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
+  bool null_threat = false;  // passing loses badly (NULL_THREAT_MARGIN)
   if (!in_check) {
     // The table keeps the static evaluation: reuse it rather than evaluate again.
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
@@ -1060,6 +1067,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         pos.unmake_null_move();
         if (stopped_) return 0;
         if (score >= beta) return is_mate_score(score) ? beta : score;
+        if (NULL_THREAT_MARGIN && score < beta - NULL_THREAT_MARGIN) null_threat = true;
         // The child's PV starts with its refutation of the pass: the threat.
         if (pv_length_[ply + 1] > ply + 1) {
           const Move threat = pv_table_[ply + 1][ply + 1];
@@ -1177,7 +1185,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
     // Pruned moves are decided before making them, which is cheaper. None
     // that give check, which is worked out only when a rule gets that far.
-    if (legal > 1 && best_score > -(TB_WIN - MAX_PLY)) {
+    if (legal > 1 && best_score > -(TB_WIN - MAX_PLY) && !null_threat) {
       int checks = -1;  // whether the move gives check; -1: not known yet
       const auto gives_check = [&] {
         if (checks < 0) checks = pos.gives_check(move);
@@ -1420,7 +1428,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
       }
     }
-    if (futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
+    if (futile && best_score > -(TB_WIN - MAX_PLY) && !null_threat) picker.skip_quiets();
     if (quiet) {
       quiets_index[quiets_count] = std::uint16_t(piece * 64 + move.to());
       quiets_searched[quiets_count++] = std::uint16_t((bucket << 13) | (bfly * 64 + move.to()));
