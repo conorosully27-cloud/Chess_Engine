@@ -418,6 +418,11 @@ TUNE_PARAM(ALPHA_RAISE_MAX, 11, 4, 64);
 // picker's order. A move that needed a big tree is one the search found
 // hard to refute, so it is the likeliest to take over. 0 = off.
 TUNE_PARAM(ROOT_NODE_ORDER, 0, 0, 1);  // stopped flat vs 8.18 (-0.7, 978 games), off
+// COUNTER_LMR: the countermove (the quiet that last refuted the opponent's
+// previous move, kept since 8.17) is reduced this many plies less in late
+// move reductions, as killers already are; it is skipped when it equals a
+// killer, which has had its ply. 0 = off.
+TUNE_PARAM(COUNTER_LMR, 1, 0, 2);
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).
@@ -1277,6 +1282,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (cut_node) reduction += CUT_NODE_LMR;  // a refutation is expected: the late moves matter less
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
+        else if (COUNTER_LMR && move == counter_move) reduction -= COUNTER_LMR;
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
