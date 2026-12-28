@@ -466,7 +466,9 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
 - **BLUNDER_RFP** (vs 8.17): when the opponent's last move was a quiet
   move with main history below -4000 (`BLUNDER_RFP_HIST`: moves like it
   usually fail), reverse futility gets 40cp easier (`BLUNDER_RFP`). Bench
-  839719. At 8s: running (`~/blunderrfp-8s.log`).
+  839719. At 8s: stopped at 1,360 games, +2.8 +/- 7.5, +137 -126 =1097,
+  LLR -1.45 (positive, so on to 40s). At 40s: running
+  (`~/blunderrfp-40s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
