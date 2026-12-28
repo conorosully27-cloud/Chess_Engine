@@ -2224,3 +2224,22 @@ LLR -2.94, Ptnml [5, 139, 858, 132, 3].
 same hopeless lines; and history-sorted quiets mean the spared moves are
 mostly ones LMR would reduce anyway. Untried: sparing only killers, or a
 larger divisor (256) so only outstanding history is spared.
+
+## Advanced pawn push reductions (Dec 2026)
+
+**Change:** a quiet pawn move to the sixth or seventh rank (from the mover's
+side) is reduced `PAWN_PUSH_LMR` 1 ply less in late move reductions (switch
+committed off on `claude/zealous-hopper-pz6olf`). Bench 964119 -> 969848 on 8.17.
+
+**Result:** vs 8.16 stopped at 4,540 games when 8.17 came out (+350 -325
+=3865, +1.9 +/- 3.5, LOS 86%, LLR -0.92). SPRT against 8.17 (40+0.4, 64 MB,
+4 at a time): H0 after 2,698 games, +183 -187 =2328, Elo -0.5 +/- 4.4,
+LOS 40.9%, LLR -3.00, Ptnml [1, 146, 1061, 138, 3].
+
+**Prior:** 4/10.
+
+**Commentary:** led early on both bases (+6.7 at 260, +4.6 at 1,362 vs
+8.17) and faded each time. Passed-pawn pushes are probably already well
+ordered by history and the threat-aware reduction, so the extra ply is
+mostly spent on pushes that don't matter. Untried: only passed pawns, or
+only the seventh rank.
