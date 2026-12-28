@@ -274,7 +274,7 @@ TUNE_PARAM(TT_NEG_EXT_EXTRA, 0, 0, 2);
 // table's score below beta), when the singular test's score reaches the
 // table's score, the alternatives are as good as the hash move, so it is
 // searched SING_SCORE_NEG_EXT ply shallower. 0 = off (8.17).
-TUNE_PARAM(SING_SCORE_NEG_EXT, 1, 0, 1);
+TUNE_PARAM(SING_SCORE_NEG_EXT, 0, 0, 1);
 // Check extension: a ply more in check, while the remaining depth is below
 // CHECK_EXT_DEPTH (6.1: always, i.e. MAX_PLY).
 TUNE_PARAM(CHECK_EXT_DEPTH, 7, 1, 128);

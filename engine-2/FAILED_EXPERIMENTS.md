@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Score-based negative extension, on 8.17 (Dec 2026)
+
+**Change** (commit `08b4e45` on `claude/swarm-pruning`, switch
+`SING_SCORE_NEG_EXT`, now 0 = off): in the singular block, at nodes that are
+not cut nodes and where tt_score < beta, when the singular test's score reaches
+tt_score (the alternatives are as good as the hash move), the hash move gets
+extension -1. Bench 863546 (off: 964119).
+
+**Results** (SPRT [0,5] vs 8.17, 40+0.4): **H0** at 1,048 games, -4.6 +/- 6.7
+Elo, LOS 8.9%, LLR -2.97, W/L/D 64/78/906, pentanomial [0, 61, 416, 47, 0].
+
+**Prior:** 4/10.
+
+**Why it failed:** at PV and all-nodes the hash move is still usually the best
+move even when the alternatives match its score at half depth; searching it
+shallower loses accuracy where it matters most. This and the stronger negative
+extension (also H0 on 8.17) suggest the existing negative extensions are
+already at the right strength; leave this block alone.
+
 ## Stronger negative extension off the main line, on 8.17 (Dec 2026)
 
 **Change** (commit `751a8ec` on `claude/swarm-pruning`, merged onto 8.17 at
