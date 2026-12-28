@@ -577,7 +577,9 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   root depth. Bench 1000863 on 8.17, 921976 on 8.18. At 8s vs 8.17:
   stopped at 120 games (+11.6, LLR 0.31) to move to 8.18 (`41ba687`, main). At 8s vs 8.18: 1,294 games, -0.3 +/-
   8.0, +150 -151 =993, H0 (LLR -3.09; flat, so on to 40s). At 40s vs
-  8.18: running (`~/pawn7-818-40s.log`).
+  8.18: stopped at 620 games when 8.19 landed, +1.7 +/- 9.3, +44 -41
+  =535, LLR -0.18. Bench 885172 on 8.19. At 40s vs 8.19: running
+  (`~/pawn7-819-40s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
