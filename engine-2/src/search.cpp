@@ -43,6 +43,10 @@ TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
 // reach alpha. 0 = off (the margin is the same for every move).
 TUNE_PARAM(FUT_HIST_DIV, 0, 0, 1024);  // 128: H0 at 40+0.4 on 8.16, -2.8, off
 TUNE_PARAM(FUT_HIST_CLAMP, 200, 0, 600);
+// When futility pruning skips quiet moves, the node's fail-low score is raised
+// to the futility value (a pruned quiet move is assumed worth about that), so
+// the upper bound stored in the table is less pessimistic. 0 = off (8.19).
+TUNE_PARAM(FUT_LIFT, 1, 0, 1);
 
 // Net-accuracy margin scale (percent) on RFP_MARGIN and FUT_MARGIN, which
 // were tuned on the 1,024-unit 7.3 net. Over bench the 8.3 net's static
@@ -1162,6 +1166,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // Once one quiet move is pruned by these two rules, every later one is
       // too: the picker skips generating/scoring remaining quiets.
       if (futile && quiet && !gives_check()) {
+        if (FUT_LIFT && !is_mate_score(best_score)) best_score = std::max(best_score, fut_value);
         picker.skip_quiets();
         continue;
       }
@@ -1392,7 +1397,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
       }
     }
-    if (futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
+    if (futile && best_score > -(TB_WIN - MAX_PLY)) {
+      if (FUT_LIFT && !is_mate_score(best_score)) best_score = std::max(best_score, fut_value);
+      picker.skip_quiets();
+    }
     if (quiet) {
       quiets_index[quiets_count] = std::uint16_t(piece * 64 + move.to());
       quiets_searched[quiets_count++] = std::uint16_t((bucket << 13) | (bfly * 64 + move.to()));
