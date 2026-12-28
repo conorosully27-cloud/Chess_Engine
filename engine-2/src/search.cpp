@@ -517,6 +517,10 @@ TUNE_PARAM(PAWN_PUSH_LMR, 0, 0, 2);
 // their own static eval (ours is above minus theirs), reverse futility prunes
 // this many centipawns sooner. 0 = off.
 TUNE_PARAM(OPP_WORSE_RFP, 0, 0, 100);
+// IIR_STALE_GAP (new): internal iterative reduction also applies when the
+// table's best move comes from a search at least this many plies shallower
+// than this one (a stale guess orders little better than none). 0 = off.
+TUNE_PARAM(IIR_STALE_GAP, 0, 0, 12);
 // Optimism (OPT_*): the side the engine plays rates its own positions a
 // little higher when the last finished depth said it was ahead, and a little
 // lower when behind (the opponent's positions get the mirror shift). The
@@ -1013,7 +1017,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
   // Internal iterative reduction: with no remembered best move the ordering
   // here is poor, so a full-depth search is mostly wasted; go a ply shallower.
-  if (ply > 0 && depth >= 4 && !tt_move) depth -= 1 + (IIR_CUT_DEPTH && cut_node && depth >= IIR_CUT_DEPTH);
+  if (ply > 0 && depth >= 4 && (!tt_move || (IIR_STALE_GAP && tt_depth + IIR_STALE_GAP <= depth))) depth -= 1 + (IIR_CUT_DEPTH && cut_node && depth >= IIR_CUT_DEPTH);
 
   int raw_eval = 0, static_eval = 0;
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
