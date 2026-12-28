@@ -11,6 +11,24 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Passed-pawn reductions, on 8.17 and 8.18 (Dec 2026)
+
+**Change** (commit `78eb7d1` on `claude/swarm-pruning`, switch `PASSED_LMR`,
+now 0 = off): a quiet push of a passed pawn to the fifth rank or beyond (from
+the mover's side) gets one ply less late move reduction. Bench on 8.18 903346
+(off: 912657).
+
+**Results** (SPRT [0,5], 40+0.4): vs 8.17, 740 games, +0.9 +/- 9.9, LLR -0.31,
+stopped when testing moved to 8.18. Vs 8.18, 1,000 games, -4.2 +/- 7.7 Elo,
+LOS 14.4%, LLR -2.13, W/L/D 69/81/850, pentanomial [3, 59, 387, 49, 2];
+stopped as clearly negative when testing moved to 8.19.
+
+**Prior:** 4/10.
+
+**Why it failed:** the history and the network already keep good passed-pawn
+pushes from being reduced much; a fixed extra ply for every advanced passer
+mostly spends time on pushes that don't matter.
+
 ## Score-based negative extension, on 8.17 (Dec 2026)
 
 **Change** (commit `08b4e45` on `claude/swarm-pruning`, switch
@@ -164,6 +182,30 @@ to cut on even with a 400 cp margin: the cut skips the real search (and its
 table store and history updates) in positions where the shallow result was
 wrong, and the bench grew 11%, so the lost information cost more search
 elsewhere. Off (`TT_PROBCUT_MARGIN` 0, bench 882458 = 8.12).
+## Five search changes together, on 8.17 (Dec 2026)
+
+**Change** (commit `8c31fa2`, `claude/wizardly-bohr-rqa245`, from the
+engine review), each with its own switch in `src/search.cpp`:
+`PV_PRUNE` 1 (near-leaf pruning also on the main line, except at the
+root), `NULL_CUT_ONLY` 1 (null move only at cut nodes), `ROOT_LMR` 4 (late
+move reductions at the root from the 4th move), `CORR_ERROR_CAP_CP` 150
+(one result teaches the correction histories at most 150 cp) and
+`EVAL_HIST_OFFSET` 600 -> 0 (no constant bonus in the eval-change
+history). Bench 964119 -> 477960.
+
+**Result:** SPRT [0, 5] against 8.17 at 40+0.4, 4 at a time: **H0
+accepted** at 2,972 games, +207 -211 =2554, **Elo -0.5 +/- 4.4**, LOS
+41.7%, LLR -3.00. Pentanomial [4, 167, 1147, 165, 3]
+(`~/matches/five-817.log`).
+
+**Commentary:** level, despite +36.6 +/- 16.3 over 8.17 at 20,000 nodes a
+move (800 games). The gain was already smaller at 60,000 nodes (+20.9 +/-
+18.2 over 8.16), so it seems to belong to short searches: **games at a
+small fixed node count did not predict the result at 40+0.4** here, and
+aren't enough alone to pick search changes. The match can't say whether all
+five do nothing or good and bad ones cancel out; none was tested alone at
+40+0.4. All off (bench 964119 = 8.17).
+
 ## Capture-split continuation history, on 8.16 (Dec 2026)
 
 **Change** (`CONT_CAPT_SPLIT` 1, commit `d766cca`): each continuation

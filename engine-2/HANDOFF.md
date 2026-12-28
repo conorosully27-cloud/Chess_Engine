@@ -250,6 +250,8 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 28): score-based negative extension** (SING_SCORE_NEG_EXT 1; swarm-pruning `08b4e45`, switched off): vs 8.17 at 40+0.4, H0 at 1,048 games, -4.6 +/- 6.7, LOS 8.9%, LLR -2.97 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Dec 28): passed-pawn reductions** (PASSED_LMR 1; swarm-pruning `78eb7d1`, switched off): vs 8.18 at 40+0.4, 1,000 games, -4.2 +/- 7.7, LOS 14.4%, LLR -2.13, stopped as negative when testing moved to 8.19 (see FAILED_EXPERIMENTS.md).
+
 **Failed (Dec 27): stronger negative extension** (TT_NEG_EXT_EXTRA 1; swarm-pruning `751a8ec`, switched off): vs 8.17 at 40+0.4, H0 at 1,558 games, -3.4 +/- 6.0, LOS 13.9%, LLR -3.03 (vs 8.16: +1.8 +/- 7.7 at 958 games and +2.3 +/- 6.4 at 1,200 games, both cut short; see FAILED_EXPERIMENTS.md).
 
 **Failed (Dec 26): null-move verification** (NULL_VERIFY_DEPTH 10; swarm-pruning `250c2a3`, switched off): vs 8.16 at 40+0.4, H0 at 4,644 games, +0.6 +/- 3.5, LOS 63.3%, LLR -3.06 (vs 8.15: +1.4 +/- 11.8 at 482 games before testing moved to 8.16; see FAILED_EXPERIMENTS.md).
@@ -263,11 +265,21 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 **Current best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
 **Current best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
 **Current best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
+**Current best: ChessMcEngineFace 8.19** (Dec 28) = 8.18 plus a cap on the
+correction histories' error (`CORR_ERROR_CAP_CP` 150, `src/search.cpp`: one
+search result teaches them a difference of at most 150 cp). Bench
+**871280**. Vs 8.18 at 40+0.4, SPRT [0, 5], cloud and laptop matches
+together: released by the owner under the LOS rule at 1,186 games,
++119 -90 =977, **+8.5 +/- 7.7**, LOS 98.5%, LLR 1.95. Both matches go on for final
+numbers (`~/matches/cap-818.log`; laptop `~\sprt-818-cap\sprt.log`). New
+experiments go on top of 8.19.
+
+**Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
 ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
 the opponent's last move went to gets +500 on its MVV-LVA score, in the main
 search and in quiescence). Bench **912657**. Vs 8.17 at 40+0.4, SPRT [0, 5]:
 passed under the LOS rule at 3,360 games, **+4.2 +/- 3.9**, LOS 98.4%, LLR
-2.20. New experiments go on top of 8.18.
+2.20.
 
 **Previous best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
 countermove ordering bonus (`COUNTER_BONUS` 8000: the quiet move that last
@@ -419,6 +431,8 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
+| Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
+| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | **Accepted: 8.19** (vs 8.18 at 40+0.4: +8.5 +/- 7.7, LOS 98.5%, 1,186 games, cloud and laptop together, LLR 1.95; released by the owner before H1, both matches still running for final numbers) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
@@ -427,6 +441,39 @@ If a test is cut off, resume it from its run folder
 (`matches/run-<stamp>/`) with `fastchess -config file=config.json`.
 Owner's rules (Dec 13): 4 games at a time; release once LOS reaches 95%
 (applied only past 1,000 games).
+
+**Five search changes, tested on 8.17: rejected together** (Dec 27-28,
+`claude/wizardly-bohr-rqa245`, from the engine review). SPRT [0, 5] vs
+8.17 at 40+0.4: **H0 after 2,972 games**, +207 -211 =2554, -0.5 +/- 4.4,
+LOS 41.7%, LLR -3.00. All five were switched off; the tested code is commit
+`8c31fa2`. Only the cap was then
+tested alone at 40+0.4, and is on since 8.19. Each has its own
+switch in `src/search.cpp`; with all five at their 8.17 values the search
+is exactly 8.17's (bench 964119, and 8658793 at depth 16).
+
+| Switch | Tested | 8.17 | Bench with only this one | What it does |
+|---|---|---|---|---|
+| `PV_PRUNE` | 1 | 0 | 843853 | The pruning rules near the leaves also apply on the main line, except at the root |
+| `NULL_CUT_ONLY` | 1 | 0 | 914776 | Null move only at cut nodes |
+| `ROOT_LMR` | 4 | 0 | 793018 | Late move reductions at the root from the 4th move |
+| `CORR_ERROR_CAP_CP` | 150 | 0 | 872327 | One result teaches the correction histories an error of at most 150 cp |
+| `EVAL_HIST_OFFSET` | 0 | 600 | 579027 | No constant bonus in the eval-change history |
+
+- **Together, short games at equal nodes:** vs 8.17 +36.6 +/- 16.3 at
+  20,000 nodes a move (800 games); vs 8.16 +45.0 +/- 15.3 at 20,000 (800
+  games) and +20.9 +/- 18.2 at 60,000 (500 games). The gain shrinks as
+  the searches get longer, and at 40+0.4 there was none. These games also don't
+  show the speed cost: 1.9% fewer nodes per second (+/- 1.3).
+- **Parts, vs 8.16 at 20,000 nodes:** the cap +16.1 +/- 16.1 (800 games);
+  `PV_PRUNE` + `NULL_CUT_ONLY` +21 +/- 17 (800 games). `ROOT_LMR` and
+  `EVAL_HIST_OFFSET` 0 only looked good in a screen of 18 ideas (about +6
+  +/- 10 each), so they are the least certain.
+- **Checks:** ctest 7/7. Won positions played out to mate without
+  adjudication: 147 of 150 won, 8.17 148. Mates are found slightly more
+  often and are slightly longer (4.6 moves against 4.4).
+- **To test some of them alone:** set its switch to the tested value
+  in `src/search.cpp`, or build both sides with `-DENGINE_TUNE=ON` and pass
+  the switches in `OPTS_A` / `OPTS_B` (`scripts/match.sh`).
 
 **Before 8.4: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
 quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
