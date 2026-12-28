@@ -476,6 +476,9 @@ TUNE_PARAM(IIR_TT_GAP, 0, 0, 20);
 // singular extension), the other quiet moves are reduced this much more;
 // nothing else came near it, so they are unlikely to matter. 0 = off.
 TUNE_PARAM(SINGULAR_LMR, 0, -2, 3);
+// Evasion reductions: late quiet moves out of check get late move
+// reductions too (without the not-improving term). 0 = off.
+TUNE_PARAM(EVASION_LMR, 1, 0, 1);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -1193,7 +1196,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // them shallower first and only re-search if they surprise us.
       // Not at the root: reducing there can miss a quicker mate.
       int reduction = 0;
-      if (depth >= 3 && legal > 2 && quiet && !in_check && (CHECK_LMR || !pos.in_check()) && ply > 0) {  // pos: after the move
+      if (depth >= 3 && legal > 2 && quiet && (!in_check || EVASION_LMR) && (CHECK_LMR || !pos.in_check()) && ply > 0) {  // pos: after the move
         reduction = LMR[std::min(depth, 63)][std::min(legal, 63)];
         if (pos.in_check()) reduction--;  // a checking move: a ply less
         if (pv_node) reduction--;  // less on the main line
@@ -1201,7 +1204,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
-        if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
+        if (!improving && !in_check && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
         if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
