@@ -48,6 +48,14 @@ TUNE_PARAM(MAIN_ORDER_PCT, 100, 0, 400);
 // 40+0.4 vs 8.17 (3,360 games, LOS 98.4%).
 TUNE_PARAM(RECAPT_ORDER, 500, 0, 4000);
 
+// History-relaxed good-capture test (swarm-ordering, on 8.18): in the main
+// search's capture stage, a capture stays among the good captures (ahead of
+// the quiets) if its SEE is at least -capture_history / GOOD_CAPT_HIST_DIV,
+// so a capture that keeps working despite a small material loss is not
+// pushed behind every quiet move. Only relaxes (the threshold is never above
+// 0); pruning is untouched. 0 = off (8.18).
+TUNE_PARAM(GOOD_CAPT_HIST_DIV, 128, 0, 1024);
+
 namespace {
 // The square the opponent's last move went to, or -1 after a null move or at the start.
 int recapture_square(const Position& pos) {
@@ -233,7 +241,11 @@ Move MovePicker::next() {
         if (capture_scores_[next_capture_] < 0) break;  // the rest are losing promotions: after the quiet moves
         next_capture_++;
         if (m == tt_move_) continue;
-        if (!m.is_promotion() && !pos_.see_ge(m, 0)) {
+        int see_min = 0;
+        if (GOOD_CAPT_HIST_DIV && capt_ && !m.is_promotion())
+          see_min = std::min(0, -int((*capt_)[pos_.piece_on(m.from())][m.to()][captured_type(pos_, m)]) /
+                                    int(GOOD_CAPT_HIST_DIV));
+        if (!m.is_promotion() && !pos_.see_ge(m, see_min)) {
           bad_captures_.add(m);  // loses material: after the quiet moves
           continue;
         }
