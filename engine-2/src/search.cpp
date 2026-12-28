@@ -163,6 +163,10 @@ TUNE_PARAM(NULL_VERIFY_DEPTH, 0, 0, 40);
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
 // 0 = off (flat on 5.2).
 TUNE_PARAM(THREAT_LMR, 1, 0, 3);
+// Passed-pawn reductions: a quiet push of a passed pawn to the fifth rank or
+// beyond (from the mover's side) gets PASSED_LMR plies less reduction. Such
+// pushes are often the plan, and their effect shows only deeper. 0 = off (8.17).
+TUNE_PARAM(PASSED_LMR, 1, 0, 2);
 // History pruning: at depth <= HIST_PRUNE_DEPTH off the main line, a quiet
 // move whose history (its own plus both continuation histories) is below
 // -HIST_PRUNE_MARGIN per ply is skipped. 0 = off (flat on 5.2).
@@ -556,6 +560,17 @@ bool is_fifty_move_draw(const Position& pos) {
   MoveList ev;
   generate_legal(pos, ev);
   return ev.size() > 0;
+}
+
+// Whether the pawn of colour `us` now on `to` has no enemy pawn ahead of it
+// on its own or a neighbouring file.
+bool is_passed_pawn(const Position& pos, Square to, Color us) {
+  const Bitboard file = file_bb(to);
+  const Bitboard files = file | ((file << 1) & ~FILE_A) | ((file >> 1) & ~FILE_H);
+  const int rank = rank_of(to);
+  const Bitboard ahead = us == WHITE ? (rank >= 7 ? 0 : ~Bitboard(0) << (8 * (rank + 1)))
+                                     : (rank <= 0 ? 0 : ~Bitboard(0) >> (8 * (8 - rank)));
+  return !(pos.pieces(Color(us ^ 1), PAWN) & files & ahead);
 }
 
 // Does the side to move have anything besides pawns and its king?
@@ -1242,6 +1257,11 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
+        if (PASSED_LMR && type_of(piece) == PAWN) {
+          const Color us = color_of(piece);
+          const int rel_rank = us == WHITE ? rank_of(move.to()) : 7 - rank_of(move.to());
+          if (rel_rank >= 4 && is_passed_pawn(pos, move.to(), us)) reduction -= PASSED_LMR;  // a passed pawn on the march
+        }
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
