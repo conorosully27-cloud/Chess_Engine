@@ -2497,3 +2497,25 @@ LOS 40.9%, LLR -3.00, Ptnml [1, 146, 1061, 138, 3].
 ordered by history and the threat-aware reduction, so the extra ply is
 mostly spent on pushes that don't matter. Untried: only passed pawns, or
 only the seventh rank.
+
+## Opponent-worsening reverse futility (Dec 2026)
+
+**Change:** when the opponent's last move left them worse off by their own
+static eval (ours is above minus theirs), reverse futility prunes
+`OPP_WORSE_RFP` 24 centipawns sooner (switch committed off on
+`claude/zealous-hopper-pz6olf`). Bench 964119 -> 765077 on 8.17,
+912657 -> 814711 on 8.18, 871280 -> 741525 on 8.19.
+
+**Result:** vs 8.17 stopped at 638 games when 8.18 came out (+49 -38 =551,
++6.0 +/- 8.9, LLR 0.86); vs 8.18 stopped at 900 games when 8.19 came out
+(+66 -59 =775, +2.7 +/- 7.6, LLR 0.06). SPRT against 8.19 (40+0.4, 64 MB,
+4 at a time): stopped by the owner near H0 after 760 games, +57 -71 =632,
+Elo -6.4 +/- 8.8, LOS 7.6%, LLR -2.22, Ptnml [1, 52, 287, 40, 0].
+
+**Prior:** 5/10.
+
+**Commentary:** the gain shrank with each release (+6.0, +2.7, -6.4). 8.19's
+capped correction error makes the corrected eval steadier, which may leave
+less room for a blunt eval-pair signal; 24 cp may also simply prune too much
+(bench -15 to -20%). Untried: a smaller margin (8 to 12), or using the
+signal only in futility rather than reverse futility.

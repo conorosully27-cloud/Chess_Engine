@@ -416,8 +416,8 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Volatility-scaled aspiration window (new idea) | `ASP_VOL_PCT` 50 | 899433 (on 8.15) | **Rejected** vs 8.15: 1,472 games, -4.5 +/- 6.6, LLR -3.03 |
 | History-spared futility (new idea) | `FUT_HIST_DIV` 128 | 922639 (on 8.16) | **Rejected** vs 8.16: 2,274 games, -1.7 +/- 5.2, LLR -2.94 (vs 8.15 stopped at 522 games, +6.7) |
 | Advanced pawn push reductions (new idea) | `PAWN_PUSH_LMR` 1 | 969848 (on 8.17) | Rejected: H0 vs 8.17 after 2,698 games (+183 -187 =2328, -0.5 +/- 4.4, LOS 41%); vs 8.16 stopped at 4,540 games (+1.9 +/- 3.5) |
-| Opponent-worsening reverse futility (new idea) | `OPP_WORSE_RFP` 24 | 741525 (on 8.19) | Stopped vs 8.17 at 638 games (+6.0 +/- 8.9, LLR 0.86) and vs 8.18 at 900 games (+66 -59 =775, +2.7 +/- 7.6, LLR 0.06) when newer versions came out; running vs 8.19 (`~/matches/oppworse819.log`) |
-| Stale-move IIR (new idea, queued) | `IIR_STALE_GAP` 4 | 817792 (on 8.18) | Not started |
+| Opponent-worsening reverse futility (new idea) | `OPP_WORSE_RFP` 24 | 741525 (on 8.19) | Rejected: stopped near H0 vs 8.19 at 760 games (+57 -71 =632, -6.4 +/- 8.8, LLR -2.22); +6.0 at 638 vs 8.17, +2.7 at 900 vs 8.18 |
+| Stale-move IIR (new idea) | `IIR_STALE_GAP` 4 | 844508 (on 8.19) | Running vs 8.19 (`~/matches/iirstale819.log`) |
 | Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
