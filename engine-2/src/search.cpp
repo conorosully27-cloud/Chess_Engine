@@ -378,7 +378,7 @@ TUNE_PARAM(CORR_THREAT_LIMIT_CP, 32, 8, 127);
 // versus uncastled, kings facing each other, kings on the same wing.
 // Learns at CORR_KING_RATE percent, held within +/-CORR_KING_LIMIT_CP.
 // 0 = off.
-TUNE_PARAM(CORR_KING_RATE, 10, 0, 100);
+TUNE_PARAM(CORR_KING_RATE, 0, 0, 100);
 TUNE_PARAM(CORR_KING_LIMIT_CP, 24, 4, 127);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
