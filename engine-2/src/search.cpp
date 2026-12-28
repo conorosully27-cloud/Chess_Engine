@@ -510,6 +510,9 @@ TUNE_PARAM(SINGULAR_LMR, 0, -2, 3);
 // Evasion reductions: late quiet moves out of check get late move
 // reductions too (without the not-improving term). 0 = off.
 TUNE_PARAM(EVASION_LMR, 0, 0, 1);
+// Second-move reductions: off the main line, quiet late move reductions
+// start from the second move instead of the third. 0 = off.
+TUNE_PARAM(LMR_SECOND, 1, 0, 1);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -1230,7 +1233,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // them shallower first and only re-search if they surprise us.
       // Not at the root: reducing there can miss a quicker mate.
       int reduction = 0;
-      if (depth >= 3 && legal > 2 && quiet && (!in_check || EVASION_LMR) && (CHECK_LMR || !pos.in_check()) && ply > 0) {  // pos: after the move
+      if (depth >= 3 && legal > (LMR_SECOND && !pv_node ? 1 : 2) && quiet && (!in_check || EVASION_LMR) && (CHECK_LMR || !pos.in_check()) && ply > 0) {  // pos: after the move
         reduction = LMR[std::min(depth, 63)][std::min(legal, 63)];
         if (pos.in_check()) reduction--;  // a checking move: a ply less
         if (pv_node) reduction--;  // less on the main line
