@@ -477,6 +477,11 @@ TUNE_PARAM(QS_CHIST_PRUNE, 0, 0, 20000);
 // below 1) are skipped: an even trade leaves the side still short of alpha.
 // 0 = off.
 TUNE_PARAM(QS_FUT_MARGIN, 120, 0, 600);
+// QS_RECAPT_DEPTH: out of check, from this many plies into quiescence on,
+// only recaptures on the square of the last move are searched (the
+// exchange there settles the score; new captures elsewhere this deep are
+// mostly noise). 0 = off.
+TUNE_PARAM(QS_RECAPT_DEPTH, 5, 0, 20);
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -912,6 +917,7 @@ SearchResult SearchWorker::search_multipv(const SearchLimits& limits, const Time
 int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node, bool after_null, Move excluded) {
   Position& pos = *pos_;
   pv_length_[ply] = ply;
+  in_qs_[ply] = false;
   if ((count_node() & 2047) == 0) check_limits();
   if (stopped_) return 0;
   const bool pv_node = beta - alpha > 1;
@@ -1460,6 +1466,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 int SearchWorker::quiesce(int alpha, int beta, int ply) {
   Position& pos = *pos_;
   pv_length_[ply] = ply;
+  in_qs_[ply] = true;
   if ((count_node() & 2047) == 0) check_limits();
   if (stopped_) return 0;
   if (ply > 0 && (pos.is_repetition() || pos.insufficient_material() || is_fifty_move_draw(pos))) return 0;
@@ -1512,9 +1519,15 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       if (moves.moves[i] == tt_move) scores[i] = TT_MOVE_SCORE;
   Move best_move;
 
+  // Plies into quiescence (this node included).
+  int qs_depth = 0;
+  if (QS_RECAPT_DEPTH && !in_check)
+    for (int p = ply; p > 0 && in_qs_[p] && qs_depth < int(QS_RECAPT_DEPTH); p--) qs_depth++;
+  const Square recapt_sq = qs_depth >= int(QS_RECAPT_DEPTH) && pos.last_move() ? pos.last_move().to() : NO_SQUARE;
   int legal = 0;
   for (int i = 0; i < moves.count; i++) {
     const Move move = pick_next(moves, scores, i);
+    if (recapt_sq != NO_SQUARE && move.to() != recapt_sq) continue;  // deep in quiescence: recaptures only
     if (!in_check && !move.is_promotion()) {
       // Delta pruning: even winning this piece outright wouldn't reach alpha.
       const PieceType victim = captured_type(pos, move);
