@@ -444,7 +444,7 @@ TUNE_PARAM(PAWN_END_EXT, 0, 0, 2);  // H0 vs 8.16 at 40+0.4
 // KILLER_RESET (new): on entering a node, clear the killers two plies down,
 // so this node's grandchildren start from killers found under this node
 // and not from an unrelated branch searched earlier. 0 = off.
-TUNE_PARAM(KILLER_RESET, 1, 0, 1);
+TUNE_PARAM(KILLER_RESET, 0, 0, 1);  // stopped near-H0 vs 8.17
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
