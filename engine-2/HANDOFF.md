@@ -7,6 +7,54 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Accepted: recapture ordering = 8.18 (Dec 28, swarm-ordering)
+
+`RECAPT_ORDER` 500 vs 8.17 at 40+0.4, SPRT [0, 5]: passed under the LOS rule at 3,360 games, +261 -220 =2879, **+4.2 +/- 3.9** Elo, LOS 98.4%, LLR 2.20, Ptnml [2, 156, 1324, 195, 3] (`~/matches/recapt-817-ltc.log`). Earlier vs 8.16 it was stopped without a verdict at 5,660 games (+1.5 +/- 3.2, LOS 83.0%, LLR -1.86) when 8.17 came out. Bench 912657; with `RECAPT_ORDER` 0 it is 964119 (8.17).
+
+## Failed: capture-split continuation history (Dec 25, swarm-ordering)
+
+`CONT_CAPT_SPLIT` 1 (commit d766cca) vs 8.16: 8+0.08 screen +0.7 +/- 9.0 at 1,000 games; 40+0.4 **H0** at 772 games, +47 -66 =659, -8.6 +/- 8.4 Elo, LLR -2.96. Switched off (0); bench 890519.
+
+## Failed: main history weighted 50% in ordering (Dec 25, swarm-ordering)
+
+`MAIN_ORDER_PCT` 50 (commit ce9c5cd) vs 8.16: 8+0.08 stopped at the 1,000-game cap, +102 -104 =794, -0.7 +/- 9.2 Elo, LOS 44.1%, LLR -0.72 (vs 8.15 earlier: 778 games, -2.2). At or below 0, so no 40+0.4. Switched off (100); bench 890519.
+
+## Failed: main history weighted 200% in ordering (Dec 25, swarm-ordering)
+
+`MAIN_ORDER_PCT` 200 (commit 501df60) vs 8.15: 8+0.08 **H0** at 796 games, +75 -110 =611, -15.3 +/- 10.7 Elo, LLR -2.97; no 40+0.4 run. 50% tested next.
+
+## Failed: PV-node quiet history (Dec 25, swarm-ordering)
+
+`EXACT_HIST_PCT` 100 (commit 3153252) vs 8.15: 8+0.08 stopped flat at 1,460 games, -1.2 +/- 8.4; 40+0.4 **H0** at 2,328 games, +168 -177 =1983, -1.3 +/- 5.0 Elo, LLR -2.95 (led +6.6, LOS 96.8% at 1,100 games, then faded). Switched off (0); bench 907235.
+
+## Failed: reply history weighted 200% / 50% in ordering (Dec 24, swarm-ordering)
+
+`CONT1_ORDER_PCT` 200 (commit 929dca3) vs 8.15: 8+0.08 **H0** at 1,014 games, +95 -126 =793, -10.6 +/- 9.2 Elo, LLR -2.95; no 40+0.4 run. 50% (7eb9a41) also **H0** at 8+0.08: 2,302 games, -3.6 +/- 6.3, LLR -2.96. Switched off (100); bench 907235.
+
+## Failed: quiet-check ordering (Dec 24, swarm-ordering)
+
+`CHECK_ORDER` 8000 (commit 917642c) vs 8.14: 8+0.08 stopped at 3,422 games, +1.2 +/- 5.3; 40+0.4 **H0** at 1,942 games, +151 -163 =1628, -2.2 +/- 5.5 Elo, LLR -2.95. Switched off (0). Details in FAILED_EXPERIMENTS.md.
+
+## Failed: TT_PV_FRESH 2 alone (Dec 23, swarm-ordering)
+
+`TT_PV_FRESH` 2 (commit 67dd3c7) vs 8.14: 8+0.08 stopped at 2,640 games, -1.3 +/- 6.0 (LLR -2.02, "+1 or less after 2,500" rule); 40+0.4 stopped at 260 games (-6.7 +/- 14.6) to start a new idea. Switched off (0); bench 867311.
+
+## Failed: threat correction history (Dec 23, swarm-ordering)
+
+`CORR_THREAT_RATE` 20 (commit e698e66) vs 8.14: 8+0.08 **H0** at 966 games, +98 -134 =734, -13.0 +/- 9.8 Elo, LLR -2.98; 40+0.4 stopped at 344 games (-1.0 +/- 13.0). Switched off (0); bench 867311. Details in FAILED_EXPERIMENTS.md.
+
+## Failed: separate quadratic quiet-history bonus/malus (Dec 23, swarm-ordering)
+
+`HIST_CURVE` (commit 300d61b) vs 8.13: 8+0.08 stopped unresolved at 2,260 games (+2.3 +/- 6.4, LLR -0.09); 40+0.4 **H0** at 1,354 games, +93 -110 =1151, -4.4 +/- 6.7 Elo, LLR -3.01. Switched off (0); bench 867311 on 8.14. Details in FAILED_EXPERIMENTS.md.
+
+## Failed: lesser-attacker quiet ordering (Dec 19, swarm-ordering)
+
+`ESCAPE_ORDER` (commit adf1d6a, 4000) vs 8.10: H0 at 2,212 games, +155 -163 =1894, -1.3 +/- 4.9 Elo, LLR -2.96. Switched off (0, bench 890946); details in FAILED_EXPERIMENTS.md.
+
+## Paused: low-ply history (Dec 13, swarm-ordering)
+
+Low-ply history (`LOW_PLY_HIST` 200, commit e8f5de1) vs 8.4 was paused at 882 games, +82 -68 =732, Elo +5.5 +/- 8.5, LLR 0.80, because the combined low-ply + capture-futility test on 8.4.1 covers it. Not a fail. Resume from `matches/run-20261213-161117/config.json` (`fastchess -config file=config.json`, log `~/matches/lowply-84.log`) if the combo fails.
+
 ## Next session: start here (Nov 9, after 6.1)
 
 ### Testing policy from 6.7 on (owner, Nov 14): read before any SPRT
@@ -198,12 +246,18 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
+**Current best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
+ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
+the opponent's last move went to gets +500 on its MVV-LVA score, in the main
+search and in quiescence). Bench **912657**. Vs 8.17 at 40+0.4, SPRT [0, 5]:
+passed under the LOS rule at 3,360 games, **+4.2 +/- 3.9**, LOS 98.4%, LLR
+2.20. New experiments go on top of 8.18.
+
+**Previous best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
 countermove ordering bonus (`COUNTER_BONUS` 8000: the quiet move that last
 cut off after the opponent's last move gets +8000 on its history score).
 Bench **964119**. Vs 8.16 at 40+0.4, SPRT [0, 5]: passed under the LOS rule
-at 3,098 games, **+3.7 +/- 4.0**, LOS 96.4%, LLR 1.41. New experiments go
-on top of 8.17.
+at 3,098 games, **+3.7 +/- 4.0**, LOS 96.4%, LLR 1.41.
 
 **Previous best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
 pruning in quiescence (`QS_FUT_MARGIN` 120: with the stand pat 120 or more
@@ -350,6 +404,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Deep-quiescence recaptures only (`claude/swarm-tm-corr`, own design) | `QS_RECAP_PLY` 5 | 842484 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 3,810 games, -0.1 +/- 4.1 (8+0.08 screen: +6.6 +/- 10.3 at 1,000 games); `FAILED_EXPERIMENTS.md` |
 | Pawn-ending extension (`claude/swarm-tm-corr`, own design) | `PAWN_END_EXT` 1 | 904744 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,322 games, -3.4 +/- 6.2; `FAILED_EXPERIMENTS.md` |
 | Stale-hash IIR (`claude/swarm-tm-corr`) | `IIR_STALE_GAP` 4 | 953070 (on 8.16) | **Stopped**: duplicates `IIR_TT_GAP` (H0 on `claude/swarm-lmr`) |
+| Grandchild killer reset (`claude/swarm-tm-corr`, own design) | `KILLER_RESET` 1 | 897491 (on 8.17) | **Stopped** near H0 vs 8.17 at 40+0.4, 3,360 games, +1.1 +/- 4.1, LOS 70.6%, LLR -1.54; `FAILED_EXPERIMENTS.md` |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 
