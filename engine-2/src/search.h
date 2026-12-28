@@ -138,6 +138,7 @@ class SearchWorker {
   int eval_stack_[MAX_PLY + 2] = {};  // each ply's static evaluation (EVAL_NONE in check), for "improving"
   int double_exts_[MAX_PLY + 2] = {};  // double extensions on the line from the root to each ply
   int move_number_[MAX_PLY + 1] = {};  // how many legal moves had been tried at each ply, this one included
+  int cutoff_cnt_[MAX_PLY + 2] = {};  // beta cutoffs in the move loop of nodes at each ply, since their parent started its loop
   int ply_move_[MAX_PLY + 1] = {};
   int ply_bfly_[MAX_PLY + 1] = {};  // bfly_row * 64 + to of the quiet move made at each ply (main history)
   int ply_bucket_[MAX_PLY + 1] = {};  // threat bucket of the move made at each ply (main history)  // piece * 64 + to of the move made at each ply; -1 for a null move
