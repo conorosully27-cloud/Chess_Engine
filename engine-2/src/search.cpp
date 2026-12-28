@@ -75,6 +75,12 @@ TUNE_PARAM(LMP_IMPROVING_PCT, 100, 100, 300);  // 150 tested on 7.5: -1, off
 // get IMPROVING_LMR plies more reduction. Earlier versions (2.10) halved
 // late move pruning and cut nodes by 35%: too much.
 TUNE_PARAM(IMPROVING_RFP, 53, 0, 150);
+// Opponent-blunder reverse futility: when the opponent's last move was a
+// quiet move with main history below -BLUNDER_RFP_HIST (moves like it
+// usually fail), reverse futility gets BLUNDER_RFP cp easier.
+// BLUNDER_RFP 0 = off.
+TUNE_PARAM(BLUNDER_RFP, 40, 0, 150);
+TUNE_PARAM(BLUNDER_RFP_HIST, 4000, 0, 16000);
 TUNE_PARAM(IMPROVING_LMR, 1, 0, 2);
 TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
 
@@ -977,9 +983,17 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const int eval = static_eval;
   if (!in_check) {
     if (!pv_node && !excluding && !is_mate_score(beta)) {
+      // The opponent's last move: a quiet one that usually fails?
+      int blunder_bonus = 0;
+      if (BLUNDER_RFP && ply >= 1 && ply_move_[ply - 1] >= 0 && depth <= RFP_DEPTH) {
+        const Move prev = pos.last_move();
+        if (prev && !prev.is_capture() && !prev.is_promotion() &&
+            history_[ply_bucket_[ply - 1]][ply_bfly_[ply - 1] / 64][ply_bfly_[ply - 1] % 64] < -int(BLUNDER_RFP_HIST))
+          blunder_bonus = BLUNDER_RFP;
+      }
       // Reverse futility: so far ahead that a shallow search won't change it
       // (a little sooner when the position is getting better).
-      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) >= beta)
+      if (depth <= RFP_DEPTH && eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth + (improving ? int(IMPROVING_RFP) : 0) + blunder_bonus >= beta)
         return RFP_SOFT && !is_mate_score(eval) ? (eval + beta) / 2 : eval;
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
