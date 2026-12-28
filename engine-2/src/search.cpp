@@ -371,6 +371,15 @@ TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
 // 20 on 8.14 lost (-13 Elo at 8+0.08; FAILED_EXPERIMENTS.md).
 TUNE_PARAM(CORR_THREAT_RATE, 0, 0, 100);
 TUNE_PARAM(CORR_THREAT_LIMIT_CP, 32, 8, 127);
+// King-placement correction history (new, own design): an eighth table
+// keyed only by where the two kings stand, per side to move (2 x 4,096
+// entries, so it fills fast and every position uses it). Learns what the
+// network gets wrong systematically for a given king placement: castled
+// versus uncastled, kings facing each other, kings on the same wing.
+// Learns at CORR_KING_RATE percent, held within +/-CORR_KING_LIMIT_CP.
+// 0 = off.
+TUNE_PARAM(CORR_KING_RATE, 10, 0, 100);
+TUNE_PARAM(CORR_KING_LIMIT_CP, 24, 4, 127);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
 // far it beat the best score so far says how much that second search
@@ -591,6 +600,7 @@ std::string score_to_uci(int score) {
 
 bool SearchWorker::corr_minmaj_on() { return CORR_MINMAJ_RATE > 0; }
 bool SearchWorker::corr_threat_on() { return CORR_THREAT_RATE > 0; }
+bool SearchWorker::corr_king_on() { return CORR_KING_RATE > 0; }
 
 void SearchWorker::set_threat_key(const Position& pos, int ply) {
   if (!corr_threat_on()) return;
@@ -654,6 +664,7 @@ void SearchWorker::new_game() {
   std::fill(&corr_minor_[0][0], &corr_minor_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(&corr_major_[0][0], &corr_major_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(&corr_threat_[0][0], &corr_threat_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
+  std::fill(&corr_king_[0][0], &corr_king_[0][0] + COLOR_NB * 64 * 64, std::int16_t(0));
   clear_eval_cache();
   last_search_ply_ = -1;
 }
@@ -1436,9 +1447,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     for (int i = 0; i < CORR_TABLES; i++) {
       if (!corr.entry[i]) continue;
       std::int16_t& c = *corr.entry[i];
-      const std::int64_t rate = i == 0 ? 100 : i < 3 ? CORR_NON_PAWN_RATE : i == 3 ? CORR_CONT_RATE : i < 6 ? CORR_MINMAJ_RATE : CORR_THREAT_RATE;  // percent
+      const std::int64_t rate = i == 0 ? 100 : i < 3 ? CORR_NON_PAWN_RATE : i == 3 ? CORR_CONT_RATE : i < 6 ? CORR_MINMAJ_RATE : i == 6 ? CORR_THREAT_RATE : CORR_KING_RATE;  // percent
       const std::int64_t scale = std::int64_t(CORR_WEIGHT_SCALE) * 100;
-      const int limit = (i < 3 ? CORR_LIMIT_CP : i == 3 ? CORR_CONT_LIMIT_CP : i < 6 ? CORR_MINMAJ_LIMIT_CP : CORR_THREAT_LIMIT_CP) * CORR_GRAIN;
+      const int limit = (i < 3 ? CORR_LIMIT_CP : i == 3 ? CORR_CONT_LIMIT_CP : i < 6 ? CORR_MINMAJ_LIMIT_CP : i == 6 ? CORR_THREAT_LIMIT_CP : CORR_KING_LIMIT_CP) * CORR_GRAIN;
       c = std::int16_t(std::clamp<std::int64_t>((c * scale + std::int64_t(error) * weight * rate) / scale, -limit, limit));
     }
   }

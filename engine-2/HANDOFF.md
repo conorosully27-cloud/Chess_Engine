@@ -405,6 +405,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Pawn-ending extension (`claude/swarm-tm-corr`, own design) | `PAWN_END_EXT` 1 | 904744 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,322 games, -3.4 +/- 6.2; `FAILED_EXPERIMENTS.md` |
 | Stale-hash IIR (`claude/swarm-tm-corr`) | `IIR_STALE_GAP` 4 | 953070 (on 8.16) | **Stopped**: duplicates `IIR_TT_GAP` (H0 on `claude/swarm-lmr`) |
 | Grandchild killer reset (`claude/swarm-tm-corr`, own design) | `KILLER_RESET` 1 | 897491 (on 8.17) | **Stopped** near H0 vs 8.17 at 40+0.4, 3,360 games, +1.1 +/- 4.1, LOS 70.6%, LLR -1.54; `FAILED_EXPERIMENTS.md` |
+| King-placement correction history (`claude/swarm-tm-corr`, own design) | `CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24 | 822381 (on 8.18) | **Testing**: SPRT [0, 5] vs 8.18 at 40+0.4 |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 
