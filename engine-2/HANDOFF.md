@@ -349,7 +349,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
-| Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | Running vs 8.17 at 40+0.4 (details below) |
+| Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
@@ -359,12 +359,15 @@ If a test is cut off, resume it from its run folder
 Owner's rules (Dec 13): 4 games at a time; release once LOS reaches 95%
 (applied only past 1,000 games).
 
-**Five search changes, for testing on 8.17** (Dec 27,
-`claude/wizardly-bohr-rqa245`, from the engine review). Each has its own
+**Five search changes, tested on 8.17: rejected together** (Dec 27-28,
+`claude/wizardly-bohr-rqa245`, from the engine review). SPRT [0, 5] vs
+8.17 at 40+0.4: **H0 after 2,972 games**, +207 -211 =2554, -0.5 +/- 4.4,
+LOS 41.7%, LLR -3.00. All five are now off; the tested code is commit
+`8c31fa2`. None has been tested alone at 40+0.4. Each has its own
 switch in `src/search.cpp`; with all five at their 8.17 values the search
 is exactly 8.17's (bench 964119, and 8658793 at depth 16).
 
-| Switch | For testing | 8.17 | Bench with only this one | What it does |
+| Switch | Tested | 8.17 (now) | Bench with only this one | What it does |
 |---|---|---|---|---|
 | `PV_PRUNE` | 1 | 0 | 843853 | The pruning rules near the leaves also apply on the main line, except at the root |
 | `NULL_CUT_ONLY` | 1 | 0 | 914776 | Null move only at cut nodes |
@@ -375,7 +378,7 @@ is exactly 8.17's (bench 964119, and 8658793 at depth 16).
 - **Together, short games at equal nodes:** vs 8.17 +36.6 +/- 16.3 at
   20,000 nodes a move (800 games); vs 8.16 +45.0 +/- 15.3 at 20,000 (800
   games) and +20.9 +/- 18.2 at 60,000 (500 games). The gain shrinks as
-  the searches get longer, so expect less at 40+0.4. These games also don't
+  the searches get longer, and at 40+0.4 there was none. These games also don't
   show the speed cost: 1.9% fewer nodes per second (+/- 1.3).
 - **Parts, vs 8.16 at 20,000 nodes:** the cap +16.1 +/- 16.1 (800 games);
   `PV_PRUNE` + `NULL_CUT_ONLY` +21 +/- 17 (800 games). `ROOT_LMR` and
@@ -384,8 +387,8 @@ is exactly 8.17's (bench 964119, and 8658793 at depth 16).
 - **Checks:** ctest 7/7. Won positions played out to mate without
   adjudication: 147 of 150 won, 8.17 148. Mates are found slightly more
   often and are slightly longer (4.6 moves against 4.4).
-- **To test some of them alone:** set the others to their 8.17 values in
-  `src/search.cpp`, or build both sides with `-DENGINE_TUNE=ON` and pass
+- **To test some of them alone:** set its switch to the tested value
+  in `src/search.cpp`, or build both sides with `-DENGINE_TUNE=ON` and pass
   the switches in `OPTS_A` / `OPTS_B` (`scripts/match.sh`).
 
 **Before 8.4: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus

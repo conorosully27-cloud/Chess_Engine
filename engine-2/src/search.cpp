@@ -135,7 +135,7 @@ TUNE_PARAM(CHECK_LMR, 1, 0, 1);
 // Late move reductions at the root: from the ROOT_LMR-th root move on, late
 // moves are reduced there too, as at any other main-line node, and searched
 // again in full if they beat alpha. 0 = off (8.17: never at the root).
-TUNE_PARAM(ROOT_LMR, 4, 0, 40);
+TUNE_PARAM(ROOT_LMR, 0, 0, 40);
 // Null move: a ply more reduction per NULL_EVAL_DIV centipawns the static
 // evaluation is above beta, at most NULL_EVAL_MAX (0 = off; flat alone on
 // 2.2 + IIR as "stronger null move v3").
@@ -153,7 +153,7 @@ TUNE_PARAM(NULL_EVAL_MAX, 3, 0, 6);
 TUNE_PARAM(NULL_TT_GUARD, 0, 0, 1);  // H0 vs 8.4; +3.9 at 2,500 vs 8.3.1
 // Null move only at cut nodes (null-window nodes expected to fail high).
 // 0 = off (8.17: at every null-window node).
-TUNE_PARAM(NULL_CUT_ONLY, 1, 0, 1);
+TUNE_PARAM(NULL_CUT_ONLY, 0, 0, 1);
 // Threat-aware reductions: when the null move fails, the reply that refuted
 // it is the opponent's threat. If it captures one of our pieces, moves of
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
@@ -168,7 +168,7 @@ TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
 // (futility, late moves, history, SEE, capture futility) also apply at PV
 // nodes, with the same margins, except at the root. 0 = off (8.17: only off
 // the main line).
-TUNE_PARAM(PV_PRUNE, 1, 0, 1);
+TUNE_PARAM(PV_PRUNE, 0, 0, 1);
 // Quiet history updates: a bonus of HIST_BONUS_MUL * depth - HIST_BONUS_SUB
 // (at most HIST_BONUS_MAX) for the move that cut off, the same against the
 // quiet moves tried before it, applied with gravity toward +/-HIST_GRAVITY
@@ -207,7 +207,7 @@ TUNE_PARAM(CONT_PLY4, 0, 0, 1);
 // +/-EVAL_HIST_MAX, plus EVAL_HIST_OFFSET. EVAL_HIST_MUL 0 = off (8.0). On in 8.1.
 TUNE_PARAM(EVAL_HIST_MUL, 100, 0, 300);
 TUNE_PARAM(EVAL_HIST_MAX, 1800, 200, 4000);
-TUNE_PARAM(EVAL_HIST_OFFSET, 0, -1000, 1500);  // 600 in 8.1-8.17
+TUNE_PARAM(EVAL_HIST_OFFSET, 600, -1000, 1500);
 // Prior countermove bonus: when every move here fails low, the opponent's
 // quiet move that led here was strong; its main history entry and its
 // continuation entries (from the parent's view) get PRIOR_BONUS_PCT percent
@@ -338,7 +338,7 @@ TUNE_PARAM(CORR_MAX_WEIGHT, 15, 4, 64);
 // evaluation as far as the correction histories learn from it: a combination
 // that swings the score by hundreds says little about the evaluation of
 // similar positions. 0 = no cap (8.17).
-TUNE_PARAM(CORR_ERROR_CAP_CP, 150, 0, 2000);
+TUNE_PARAM(CORR_ERROR_CAP_CP, 0, 0, 2000);
 TUNE_PARAM(CORR_NON_PAWN_RATE, 20, 5, 100);
 // The last-two-moves table, far sparser, learns at CORR_CONT_RATE percent
 // and is held within +/-CORR_CONT_LIMIT_CP (the cautious version from 4.0,
