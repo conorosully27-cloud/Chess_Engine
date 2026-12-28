@@ -5,6 +5,26 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.19: capped correction-history error
+
+8.18 plus `CORR_ERROR_CAP_CP` 150 (`src/search.cpp`): when a search result
+trains the correction histories, its difference from the corrected
+evaluation counts as at most 150 centipawns. A combination that swings the
+score by hundreds says little about the evaluation of similar positions.
+Bench **871280** (8.18: 912657; with `CORR_ERROR_CAP_CP` 0 it is 912657
+again).
+
+**Against 8.18** (40+0.4, SPRT [0, 5]): released by the owner under the
+LOS rule, before H1, on two matches added together: 1,186 games, +119 -90 =977, **+8.5 +/- 7.7**, LOS 98.5%, LLR 1.95, Ptnml [1, 70, 424, 95, 3].
+Testing goes on for final numbers.
+- Cloud container, 4 at a time: 880 games, +80 -61 =739, +7.5 +/- 8.4, LOS 96.0%,
+  LLR 1.37, Ptnml [0, 48, 327, 63, 2] (`~/matches/cap-818.log`).
+- Laptop (`scripts/tune/laptop-sprt-818-cap.ps1`): 306 games, +39 -29 =238,
+  +11.4 +/- 17.5, LOS 89.9%, LLR 0.55, Ptnml [1, 22, 97, 32, 1].
+
+The same change was one of five that were level with 8.17 when tested
+together (`FAILED_EXPERIMENTS.md`).
+
 ## 8.18: recapture ordering
 
 8.17 plus `RECAPT_ORDER` 500 (`src/movepick.cpp`): a capture whose target
