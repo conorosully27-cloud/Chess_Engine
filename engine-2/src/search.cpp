@@ -395,6 +395,12 @@ TUNE_PARAM(POST_LMR_PCT, 0, 0, 200);  // lost on 8.4
 TUNE_PARAM(ALPHA_RAISE_CUT, 0, 0, 2);  // stopped flat vs 8.17 (+0.2, 1,460 games), off
 TUNE_PARAM(ALPHA_RAISE_MIN, 3, 2, 10);
 TUNE_PARAM(ALPHA_RAISE_MAX, 11, 4, 64);
+// ROOT_NODE_ORDER: from the second iteration on, root moves after the hash
+// move are searched in order of the nodes their subtrees have used so far
+// in this search (most first); moves with equal counts keep the move
+// picker's order. A move that needed a big tree is one the search found
+// hard to refute, so it is the likeliest to take over. 0 = off.
+TUNE_PARAM(ROOT_NODE_ORDER, 1, 0, 1);
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).
@@ -1117,7 +1123,25 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   bool lmr_surprised = false;  // a reduced move here beat alpha at full depth
   int raise_cut = 0;  // plies taken off later moves once alpha was raised (ALPHA_RAISE_CUT)
 
-  while (const Move move = picker.next()) {
+  // Root effort ordering (ROOT_NODE_ORDER): the picker's moves, reordered.
+  MoveList root_order;
+  int root_at = 0;
+  const bool root_list = ROOT_NODE_ORDER && ply == 0 && root_depth_ >= 2 && !excluding;
+  if (root_list) {
+    while (const Move m = picker.next()) root_order.moves[root_order.count++] = m;
+    const Move first = skipping ? root_hint_ : tt_move;
+    const auto effort = [&](Move m) {
+      return m == first ? ~std::uint64_t(0) : root_move_nodes_[m.from() * 64 + m.to()];
+    };
+    std::stable_sort(root_order.moves, root_order.moves + root_order.count,
+                     [&](Move a, Move b) { return effort(a) > effort(b); });
+  }
+  const auto next_move = [&] {
+    if (!root_list) return picker.next();
+    return root_at < root_order.count ? root_order.moves[root_at++] : Move();
+  };
+
+  while (const Move move = next_move()) {
     if (move == excluded || !pos.legal(move)) continue;
     if (skipping && std::find(root_skip_.begin(), root_skip_.end(), move) != root_skip_.end()) continue;
     const bool quiet = !move.is_capture() && !move.is_promotion();
