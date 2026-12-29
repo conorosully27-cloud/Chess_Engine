@@ -43,6 +43,7 @@ struct SearchLimits {
   int movetime = -1;
   int depth = 0;
   std::uint64_t nodes = 0;
+  std::uint64_t soft_nodes = 0;  // stop after finishing an iteration at or past this node count
   bool infinite = false;
   int multipv = 1;  // how many best moves to report, each with its line (analysis)
 };

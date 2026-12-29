@@ -863,6 +863,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
       }
       if (elapsed >= soft) break;
     }
+    if (limits.soft_nodes && nodes_local_ >= limits.soft_nodes) break;
     if (stop && stop->load(std::memory_order_relaxed)) break;
   }
   nodes_.store(nodes_local_, std::memory_order_relaxed);
