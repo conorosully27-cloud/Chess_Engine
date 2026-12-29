@@ -11,6 +11,31 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Null-threat no-prune, on 8.19 (Dec 2026)
+
+**Change** (`NULL_THREAT_MARGIN` 300 in `src/search.cpp`, commit
+`49e66b4`; own idea): when the null move fails and its fail-soft score is
+more than 300 cp below beta (passing loses badly: a big threat, mates
+included), the node's move loop prunes nothing (late move, futility,
+history and SEE pruning, and the futile-node quiet skip). Reductions
+unchanged. A mate-only first version fired about 4 times in the whole
+bench and left it unchanged, so the margin was widened. Bench 871280 ->
+895737.
+
+**Results**: 40+0.4 SPRT [0, 5] vs 8.19, stopped by the owner:
+- cloud (4 at a time): 740 games, 55/56/629, -0.5 +/- 9.0, LOS 45.9%,
+  LLR -0.72, Ptnml [3, 39, 284, 44, 0]; it led early (+17.4 at 280 games);
+- owner's laptop (`scripts/tune/laptop-sprt-819-nullthreat.ps1`, 16 at a
+  time on a 6P+8E-core chip): 1,638 games, 152/168/1318, -3.4 +/- 7.1, LOS
+  17.3%, LLR -2.26, Ptnml [7, 125, 570, 111, 6].
+- together: 2,378 games, 207/224/1947, about **-2.5 Elo**.
+
+**Promise beforehand**: 5/10. **Why it failed**: the nodes it spares are
+mostly ones the null move already marks as lost or near-lost; searching
+every defence there costs nodes without changing the result, and the
+pruning rules' own checks (no pruning of checks, SEE) already keep the
+key defences. Off: `NULL_THREAT_MARGIN` 0 (bench 871280).
+
 ## Root effort ordering, on 8.18 (Dec 2026)
 
 **Change** (`ROOT_NODE_ORDER` 1 in `src/search.cpp`, commit `20c42a3`;

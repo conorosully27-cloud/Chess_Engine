@@ -428,7 +428,7 @@ TUNE_PARAM(COUNTER_LMR, 0, 0, 2);  // duplicate of the LMR swarm's test; off her
 // badly: the opponent has a big threat (mates included). At that node the
 // move loop prunes nothing (late move, futility, history and SEE pruning),
 // so every defence is searched. Reductions are unchanged. 0 = off.
-TUNE_PARAM(NULL_THREAT_MARGIN, 300, 0, 3000);
+TUNE_PARAM(NULL_THREAT_MARGIN, 0, 0, 3000);  // 300 lost vs 8.19 (-2.5 over 2,378 games), off
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).
