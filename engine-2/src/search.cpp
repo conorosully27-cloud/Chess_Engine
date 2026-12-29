@@ -75,6 +75,11 @@ TUNE_PARAM(LMP_SCALE, 69, 25, 300);
 // version halved the count when not improving and lost; this one only
 // searches more.)
 TUNE_PARAM(LMP_IMPROVING_PCT, 100, 100, 300);  // 150 tested on 7.5: -1, off
+// Cut-node LMP: at an expected cut node, a quiet move that refutes usually
+// comes early (TT move, killers, good history); once several have failed,
+// the node is probably an all node in disguise, so late move pruning keeps
+// only LMP_CUT_PCT percent of its usual quiet-move count there. 0 = off (8.20).
+TUNE_PARAM(LMP_CUT_PCT, 75, 0, 100);
 
 // SEE pruning: at depth <= SEE_PRUNE_DEPTH, moves that lose more than this
 // much material on their square (static exchange) are skipped. Quiet moves
@@ -1206,7 +1211,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const bool fut_per_move = FUT_HIST_DIV && fut_node && !futile && fut_value - FUT_HIST_CLAMP <= alpha;
   const bool prune_late = prune_node && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
-  const int lmp_quiets = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
+  const int lmp_quiets_imp = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
+  const int lmp_quiets = LMP_CUT_PCT && cut_node ? std::max(1, lmp_quiets_imp * int(LMP_CUT_PCT) / 100) : lmp_quiets_imp;
   const bool see_prune = prune_node && depth <= SEE_PRUNE_DEPTH;
   int quiets_tried = 0;
   std::uint16_t quiets_searched[MoveList::MAX_MOVES];  // (bucket << 13) | (bfly_row * 64 + to)
