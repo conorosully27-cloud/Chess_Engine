@@ -518,6 +518,10 @@ TUNE_PARAM(QS_FUT_MARGIN, 120, 0, 600);
 // capture, pawn move or null move), raise alpha to the draw score: the
 // repetition is ours to take. 0 = off (8.10).
 TUNE_PARAM(UPCOMING_REP, 0, 0, 1);
+// DRAW_JITTER: a repetition or fifty-move draw inside the search scores
+// +1 or -1 (from the node count) instead of 0, so lines into a draw are
+// not all tied and the search keeps looking past them. 0 = off (8.20).
+TUNE_PARAM(DRAW_JITTER, 1, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_COLLISION_MARGIN: protects deep current-generation TT entries from being
 // clobbered by much shallower writes from colliding keys (127 = always replace).
@@ -969,7 +973,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
   if (ply > 0) {
     // A repeated position, insufficient material, or the fifty-move rule (not checkmate) is a draw.
-    if (pos.is_repetition() || pos.insufficient_material() || is_fifty_move_draw(pos)) return 0;
+    if (pos.insufficient_material()) return 0;
+    if (pos.is_repetition() || is_fifty_move_draw(pos)) return DRAW_JITTER ? 1 - int(nodes_local_ & 2) : 0;
     if (ply >= MAX_PLY - 1) return evaluate(pos);
     // Mate distance pruning: no line from here beats a mate already found nearer the root.
     alpha = std::max(alpha, -MATE + ply);
