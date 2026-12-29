@@ -402,7 +402,7 @@ TUNE_PARAM(CORR_KING_LIMIT_CP, 24, 4, 127);
 // move), later quiet moves get ALPHA_RAISE_LMR more plies of reduction:
 // beating that move is less likely, and if one does the re-search
 // catches it. 0 = off.
-TUNE_PARAM(ALPHA_RAISE_LMR, 1, 0, 3);
+TUNE_PARAM(ALPHA_RAISE_LMR, 0, 0, 3);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
 // far it beat the best score so far says how much that second search
