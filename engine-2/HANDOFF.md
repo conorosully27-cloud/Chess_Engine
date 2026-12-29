@@ -589,7 +589,11 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
 - **ATTACK_ORDER** (vs 8.19): in quiet move ordering, a pawn, knight,
   bishop or rook move that lands attacking an enemy piece worth more than
   itself, on a square SEE calls safe, gains 4000. Bench 934595. At 8s:
-  running (`~/attack-8s.log`).
+  590 games, -9.4 +/- 13.3, +63 -79 =448, H0 (LLR -3.06). Reverted.
+- **HIT_ESCAPE** (vs 8.19): in quiet move ordering, moves of our pieces
+  that the opponent's last-moved piece now attacks, and that are worth
+  more than it, gain 3000 (a narrower ESCAPE_ORDER: only the threat just
+  made). Bench 885431. At 8s: running (`~/hitescape-8s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
