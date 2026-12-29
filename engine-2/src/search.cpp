@@ -592,6 +592,13 @@ std::string score_to_uci(int score) {
 
 bool SearchWorker::corr_minmaj_on() { return CORR_MINMAJ_RATE > 0; }
 bool SearchWorker::corr_threat_on() { return CORR_THREAT_RATE > 0; }
+#ifdef ENGINE_TUNE
+bool SearchWorker::cont_capt_split_alloc() { return true; }
+bool SearchWorker::pawn_hist_alloc() { return true; }
+#else
+bool SearchWorker::cont_capt_split_alloc() { return CONT_CAPT_SPLIT != 0; }
+bool SearchWorker::pawn_hist_alloc() { return PAWN_HIST != 0; }
+#endif
 
 void SearchWorker::set_threat_key(const Position& pos, int ply) {
   if (!corr_threat_on()) return;
@@ -672,16 +679,17 @@ std::int64_t SearchWorker::elapsed_ms() const {
 }
 
 void SearchWorker::check_limits() {
+  nodes_.store(nodes_local_, std::memory_order_relaxed);
   if (!can_stop_) return;
   if ((stop_flag_ && stop_flag_->load(std::memory_order_relaxed)) ||
-      (hard_ms_ >= 0 && elapsed_ms() >= hard_ms_) || (max_nodes_ && nodes() >= max_nodes_))
+      (hard_ms_ >= 0 && elapsed_ms() >= hard_ms_) || (max_nodes_ && nodes_local_ >= max_nodes_))
     stopped_ = true;
 }
 
 std::string SearchWorker::info_line(int depth, int score, bool lowerbound, const std::vector<Move>& pv,
                                     std::int64_t elapsed, int multipv) const {
   if (elapsed < 0) elapsed = elapsed_ms();
-  const std::uint64_t nodes = total_nodes ? total_nodes() : this->nodes();
+  const std::uint64_t nodes = total_nodes ? total_nodes() : nodes_local_;
   std::string line = "info depth " + std::to_string(depth) +
                      (multipv ? " multipv " + std::to_string(multipv) : "") + " score " + score_to_uci(score) +
                      (lowerbound ? " lowerbound" : "") + " nodes " + std::to_string(nodes) + " nps " +
@@ -723,6 +731,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
                                   const std::atomic<bool>* stop,
                                   const std::function<void(const std::string&)>& on_info) {
   pos_ = &pos;
+  nodes_local_ = 0;
   nodes_.store(0, std::memory_order_relaxed);
   tbhits_ = 0;
   root_move_nodes_.fill(0);
@@ -735,14 +744,16 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
   start_ = budget.start;
   for (auto& k : killers_) k[0] = k[1] = Move();
   std::fill(&low_ply_history_[0][0], &low_ply_history_[0][0] + LOW_PLY_N * CONT_INDEX, std::int16_t(0));
-  for (auto& table : history_)
-    for (auto& row : table)
-      for (std::int16_t& h : row) h = std::int16_t(h >> HIST_DECAY_SHIFT);  // as Engine 1.6: an arithmetic shift, rounding down
-  for (std::int16_t& h : cont_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
-  for (std::int16_t& h : pawn_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
-  for (auto& by_piece : capt_history_)
-    for (auto& by_to : by_piece)
-      for (std::int16_t& h : by_to) h = std::int16_t(h >> HIST_DECAY_SHIFT);
+  if (HIST_DECAY_SHIFT > 0) {
+    for (auto& table : history_)
+      for (auto& row : table)
+        for (std::int16_t& h : row) h = std::int16_t(h >> HIST_DECAY_SHIFT);  // as Engine 1.6: an arithmetic shift, rounding down
+    for (std::int16_t& h : cont_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
+    for (std::int16_t& h : pawn_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
+    for (auto& by_piece : capt_history_)
+      for (auto& by_to : by_piece)
+        for (std::int16_t& h : by_to) h = std::int16_t(h >> HIST_DECAY_SHIFT);
+  }
 
   SearchResult result;
   MoveList legal;
@@ -784,6 +795,7 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     root_prev_best_ = result.best;
     root_prev_searched_ = false;
     const int score = search_root(depth, previous, before_previous);
+    nodes_.store(nodes_local_, std::memory_order_relaxed);
     if (stopped_) {
       // An unfinished depth can't be trusted, except for a move that beat
       // the previous depth's best move after that one was searched.
@@ -841,8 +853,8 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
                               : std::abs(score) <= TM_DRAWISH_CP && pos.game_ply() >= TM_DRAWISH_PLY ? int(TM_DRAWISH_PCT)
                               : int(TM_OPEN_PCT);
         soft = soft * state_pct / 100;
-        if (depth >= TM_NODE_DEPTH && nodes() > 0) {
-          const int best_share = int(root_move_nodes_[result.best.from() * 64 + result.best.to()] * 100 / nodes());
+        if (depth >= TM_NODE_DEPTH && nodes_local_ > 0) {
+          const int best_share = int(root_move_nodes_[result.best.from() * 64 + result.best.to()] * 100 / nodes_local_);
           soft = soft * std::max(TM_NODE_BASE - best_share * TM_NODE_MUL / 100, 10) / 100;
         }
       }
@@ -850,7 +862,8 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
     }
     if (stop && stop->load(std::memory_order_relaxed)) break;
   }
-  result.nodes = nodes();
+  nodes_.store(nodes_local_, std::memory_order_relaxed);
+  result.nodes = nodes_local_;
   // For the next move's clock: our final score here, if it was a timed search.
   last_search_ply_ = budget.adaptive && result.depth > 0 && !is_mate_score(result.score) ? pos.game_ply() : -1;
   last_search_score_ = result.score;
@@ -882,6 +895,7 @@ SearchResult SearchWorker::search_multipv(const SearchLimits& limits, const Time
       root_skip_.push_back(line.pv[0]);
       found.push_back(std::move(line));
     }
+    nodes_.store(nodes_local_, std::memory_order_relaxed);
     root_skip_.clear();
     root_hint_ = Move();
     if (stopped_) break;  // an unfinished depth: keep the last one
@@ -904,7 +918,8 @@ SearchResult SearchWorker::search_multipv(const SearchLimits& limits, const Time
     if (budget.soft_ms >= 0 && elapsed >= budget.soft_ms) break;
     if (stop_flag_ && stop_flag_->load(std::memory_order_relaxed)) break;
   }
-  result.nodes = nodes();
+  nodes_.store(nodes_local_, std::memory_order_relaxed);
+  result.nodes = nodes_local_;
   last_search_ply_ = -1;  // not a game move: no score for the next move's clock
   return result;
 }
@@ -1224,7 +1239,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     ply_bfly_[ply] = bfly * 64 + move.to();
     move_number_[ply] = legal;
     const bool see_loses = SEE_LMR && quiet && depth >= 3 && legal > 2 && ply > 0 && !pos.see_ge(move, 0);
-    const std::uint64_t nodes_before = nodes();
+    const std::uint64_t nodes_before = nodes_local_;
     pos.make_move(move);
     if (new_depth > 0 || QS_TT) tt_.prefetch(pos.key());  // the child probes the table (quiescence only with QS_TT)
 
@@ -1302,7 +1317,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (score > alpha && score < beta) score = -negamax(new_depth, -beta, -alpha, ply + 1, false, false);
     }
     pos.unmake_move();
-    if (ply == 0) root_move_nodes_[move.from() * 64 + move.to()] += nodes() - nodes_before;
+    if (ply == 0) root_move_nodes_[move.from() * 64 + move.to()] += nodes_local_ - nodes_before;
     if (stopped_) return 0;
     if (ply == 0 && move == root_prev_best_) {
       root_prev_searched_ = true;
@@ -1519,11 +1534,9 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       // Delta pruning: even winning this piece outright wouldn't reach alpha.
       const PieceType victim = captured_type(pos, move);
       if (best_score + ORDER_VALUE[victim] + 200 < alpha) continue;
-      // Bad captures: skip any that lose material once the recaptures on
-      // the square are played out.
-      if (!pos.see_ge(move, 0)) continue;
-      // Even trades when well short of alpha: they can't close the gap.
-      if (QS_FUT_MARGIN && best_score + int(QS_FUT_MARGIN) <= alpha && !pos.see_ge(move, 1)) continue;
+      // Bad captures (SEE < 0) and even trades when well short of alpha (SEE < 1) in one SEE pass.
+      const int see_min = QS_FUT_MARGIN && best_score + int(QS_FUT_MARGIN) <= alpha ? 1 : 0;
+      if (!pos.see_ge(move, see_min)) continue;
       // Captures that keep failing here: once one capture has been tried,
       // skip those the capture history rates very poorly.
       if (QS_CHIST_PRUNE && legal > 0 &&
