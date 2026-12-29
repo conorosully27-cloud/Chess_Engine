@@ -11,6 +11,21 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Single-reply extension, on 8.19 (Dec 2026)
+
+SINGLE_REPLY_EXT 1 (swarm-pruning `e69ec5c`, switched off; bench 887402,
+off 871280): in check with exactly one legal reply, search one ply deeper
+at any depth, on top of the check extension (not at the root, not past
+ply MAX_PLY/2, not in singular-verification searches).
+
+- vs 8.19 at 40+0.4, SPRT [0,5], 4 cores: 1,300 games, W/L/D 96/89/1115,
+  +1.9 +/- 6.4 Elo, LOS 71.8%, LLR -0.30. Stopped when 8.20 landed; LOS
+  below the ~80% bar to carry it over.
+
+Promise beforehand: 4/10. Why it failed: the check extension already covers
+most forced lines, and single-reply positions are rare, so the effect is
+too small to measure in a reasonable number of games.
+
 ## Passed-pawn reductions, on 8.17 and 8.18 (Dec 2026)
 
 **Change** (commit `78eb7d1` on `claude/swarm-pruning`, switch `PASSED_LMR`,

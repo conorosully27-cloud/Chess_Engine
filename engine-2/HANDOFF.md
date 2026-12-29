@@ -250,6 +250,8 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 28): score-based negative extension** (SING_SCORE_NEG_EXT 1; swarm-pruning `08b4e45`, switched off): vs 8.17 at 40+0.4, H0 at 1,048 games, -4.6 +/- 6.7, LOS 8.9%, LLR -2.97 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Dec 29): single-reply extension** (SINGLE_REPLY_EXT 1; swarm-pruning `e69ec5c`, switched off): vs 8.19 at 40+0.4, 1,300 games, +1.9 +/- 6.4, LOS 71.8%, LLR -0.30, stopped when 8.20 landed (see FAILED_EXPERIMENTS.md).
+
 **Failed (Dec 28): passed-pawn reductions** (PASSED_LMR 1; swarm-pruning `78eb7d1`, switched off): vs 8.18 at 40+0.4, 1,000 games, -4.2 +/- 7.7, LOS 14.4%, LLR -2.13, stopped as negative when testing moved to 8.19 (see FAILED_EXPERIMENTS.md).
 
 **Failed (Dec 27): stronger negative extension** (TT_NEG_EXT_EXTRA 1; swarm-pruning `751a8ec`, switched off): vs 8.17 at 40+0.4, H0 at 1,558 games, -3.4 +/- 6.0, LOS 13.9%, LLR -3.03 (vs 8.16: +1.8 +/- 7.7 at 958 games and +2.3 +/- 6.4 at 1,200 games, both cut short; see FAILED_EXPERIMENTS.md).
@@ -269,10 +271,10 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 correction histories' error (`CORR_ERROR_CAP_CP` 150, `src/search.cpp`: one
 search result teaches them a difference of at most 150 cp). Bench
 **871280**. Vs 8.18 at 40+0.4, SPRT [0, 5], cloud and laptop matches
-together: released by the owner under the LOS rule at 1,186 games,
-+119 -90 =977, **+8.5 +/- 7.7**, LOS 98.5%, LLR 1.95. Both matches go on for final
-numbers (`~/matches/cap-818.log`; laptop `~\sprt-818-cap\sprt.log`). New
-experiments go on top of 8.19.
+together, final: 2,800 games, +298 -264 =2238, **+4.2 +/- 5.3**, LOS 94.2%,
+LLR 1.20 (stopped by the owner, undecided). Released under the LOS rule at
+1,186 games, when it stood at +8.5 +/- 7.7, LOS 98.5%. New experiments go
+on top of 8.19.
 
 **Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
 ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
@@ -432,7 +434,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
-| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | **Accepted: 8.19** (vs 8.18 at 40+0.4: +8.5 +/- 7.7, LOS 98.5%, 1,186 games, cloud and laptop together, LLR 1.95; released by the owner before H1, both matches still running for final numbers) |
+| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | **Accepted: 8.19** (vs 8.18 at 40+0.4: +4.2 +/- 5.3, LOS 94.2%, 2,800 games, cloud and laptop together, LLR 1.20; released by the owner at 1,186 games, LOS 98.5%) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
