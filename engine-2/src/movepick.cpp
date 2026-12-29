@@ -48,11 +48,41 @@ TUNE_PARAM(MAIN_ORDER_PCT, 100, 0, 400);
 // 40+0.4 vs 8.17 (3,360 games, LOS 98.4%).
 TUNE_PARAM(RECAPT_ORDER, 500, 0, 4000);
 
+// Attack ordering: a quiet pawn, knight, bishop or rook move that lands
+// attacking an enemy piece worth more than itself (a pawn hitting a minor,
+// a minor hitting a rook or queen, a rook hitting the queen) gains
+// ATTACK_ORDER, if SEE says the mover is safe there. Ordering only. 0 = off.
+TUNE_PARAM(ATTACK_ORDER, 4000, 0, 16000);
+
 namespace {
 // The square the opponent's last move went to, or -1 after a null move or at the start.
 int recapture_square(const Position& pos) {
   const Move prev = pos.last_move();
   return RECAPT_ORDER && prev ? int(prev.to()) : -1;
+}
+// ATTACK_ORDER's bonus for quiet move m of a pc piece, or 0.
+int attack_bonus(const Position& pos, Piece pc, Move m) {
+  const Color us = pos.side_to_move(), them = ~us;
+  const PieceType pt = type_of(pc);
+  Bitboard targets;
+  switch (pt) {
+    case PAWN: targets = pos.pieces(them) & ~pos.pieces(PAWN) & ~pos.pieces(KING); break;
+    case KNIGHT:
+    case BISHOP: targets = pos.pieces(them, ROOK) | pos.pieces(them, QUEEN); break;
+    case ROOK: targets = pos.pieces(them, QUEEN); break;
+    default: return 0;
+  }
+  if (!targets) return 0;
+  const Bitboard occ = (pos.pieces() ^ (Bitboard(1) << m.from())) | (Bitboard(1) << m.to());
+  Bitboard att;
+  switch (pt) {
+    case PAWN: att = PawnAttacks[us][m.to()]; break;
+    case KNIGHT: att = KnightAttacks[m.to()]; break;
+    case BISHOP: att = bishop_attacks(m.to(), occ); break;
+    default: att = rook_attacks(m.to(), occ); break;
+  }
+  if (!(att & targets) || !pos.see_ge(m, 0)) return 0;
+  return ATTACK_ORDER;
 }
 }  // namespace
 
@@ -121,6 +151,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
       if (ESCAPE_ORDER) score += lesser.adjust(type_of(pos.piece_on(m.from())), m);
+      if (ATTACK_ORDER) score += attack_bonus(pos, pos.piece_on(m.from()), m);
       if (CHECK_ORDER && pos.gives_check(m) && pos.see_ge(m, 0)) score += CHECK_ORDER;
     }
     scores[i] = score;
@@ -189,6 +220,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
       if (ESCAPE_ORDER) score += lesser.adjust(type_of(pc), m);
+      if (ATTACK_ORDER) score += attack_bonus(pos, pc, m);
       if (CHECK_ORDER && pos.gives_check(m) && pos.see_ge(m, 0)) score += CHECK_ORDER;
       if (counter_bonus && m == counter) score += counter_bonus;
     }
