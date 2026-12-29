@@ -500,7 +500,7 @@ TUNE_PARAM(QS_RECAP_PLY, 0, 0, 20);
 // QS_LATE_LIMIT captures have been searched at a node, the rest (ordered
 // last by victim value and capture history) are skipped; promotions are
 // still searched. 0 = off.
-TUNE_PARAM(QS_LATE_LIMIT, 3, 0, 20);
+TUNE_PARAM(QS_LATE_LIMIT, 2, 0, 20);  // 3 in 8.21; testing 2
 // IIR_STALE_GAP (new): internal iterative reduction also at cut nodes whose
 // remembered best move comes from a search more than this many plies
 // shallower; such a move is little better than none. 0 = off.
