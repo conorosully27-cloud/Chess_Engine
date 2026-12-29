@@ -435,7 +435,7 @@ TUNE_PARAM(NULL_THREAT_MARGIN, 0, 0, 3000);  // 300 lost vs 8.19 (-2.5 over 2,37
 // than QS_CHECK_DELTA short of alpha. Finds mates and forcing threats just
 // past the horizon; the reply is an evasion node and nothing below it
 // generates checks again. 0 = off.
-TUNE_PARAM(QS_CHECKS, 1, 0, 1);
+TUNE_PARAM(QS_CHECKS, 0, 0, 1);
 TUNE_PARAM(QS_CHECK_DELTA, 200, 0, 1000);
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES

@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Quiescence quiet checks, on 8.19 / 8.20 (Dec 2026)
+
+**Change** (`QS_CHECKS` 1, `QS_CHECK_DELTA` 200 in `src/search.cpp`, commit
+`274f83c`; own idea): at the first quiescence ply only (called straight
+from the main search, not in check), after the captures, also search quiet
+moves that give check and do not lose material (SEE >= 0), unless stand pat
+is 200+ cp short of alpha. Deeper quiescence plies and ProbCut's quiescence
+unchanged. Bench 871280 -> 909703 (on 8.19), 871502 -> 890020 (on 8.20).
+
+**Results**: 40+0.4 SPRT [0, 5], 4 at a time:
+- vs 8.19, stopped when 8.20 landed: 540 games, 49/35/456, +9.0 +/- 9.9,
+  LOS 96.3%, LLR 1.28, Ptnml [0, 24, 208, 38, 0];
+- vs 8.20, **H0**: 874 games, 52/68/754, -6.4 +/- 7.5, LOS 4.9%, LLR -2.97,
+  Ptnml [1, 52, 346, 38, 0].
+
+**Promise beforehand**: 4/10. **Why it failed**: the early lead vs 8.19 was
+noise; against 8.20 the extra quiescence nodes (+2% bench) cost more than
+the mates and forks they find at 40+0.4.
+
 ## Null-threat no-prune, on 8.19 (Dec 2026)
 
 **Change** (`NULL_THREAT_MARGIN` 300 in `src/search.cpp`, commit
