@@ -148,7 +148,9 @@ TUNE_PARAM(CHECK_LMR, 1, 0, 1);
 // Late quiet moves are reduced a ply more at non-PV nodes whose static eval
 // is already EVAL_GAP_LMR_CP or more below alpha: a quiet move seldom makes up
 // that much. 0 = off (8.20).
-TUNE_PARAM(EVAL_GAP_LMR_CP, 0, 0, 1000);  // 200: H0 vs 8.20 at 40+0.4, -8.3
+TUNE_PARAM(EVAL_GAP_LMR_CP, 200, 0, 1000);  // 200 with DIR +1: H0 vs 8.20 at 40+0.4, -8.3
+// Plies added (+1) or taken off (-1) at those nodes. Variant: -1, a ply less.
+TUNE_PARAM(EVAL_GAP_LMR_DIR, -1, -1, 1);
 // Late move reductions at the root: from the ROOT_LMR-th root move on, late
 // moves are reduced there too, as at any other main-line node, and searched
 // again in full if they beat alpha. 0 = off (8.17: never at the root).
@@ -1293,7 +1295,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
         if (!improving && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
-        if (EVAL_GAP_LMR_CP && !pv_node && static_eval + EVAL_GAP_LMR_CP < alpha) reduction++;  // far below alpha: quiets rarely catch up
+        if (EVAL_GAP_LMR_CP && !pv_node && static_eval + EVAL_GAP_LMR_CP < alpha) reduction += EVAL_GAP_LMR_DIR;  // far below alpha
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
         if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
