@@ -328,7 +328,7 @@ TUNE_PARAM(CHECK_EXT_DEPTH, 7, 1, 128);
 // forced, so it costs little to search it SINGLE_REPLY_EXT plies deeper (at
 // any depth, on top of the check extension; not at the root, nor past half
 // of MAX_PLY). 0 = off (8.19).
-TUNE_PARAM(SINGLE_REPLY_EXT, 1, 0, 2);
+TUNE_PARAM(SINGLE_REPLY_EXT, 0, 0, 2);
 // Late move reductions for captures: the table's value less
 // CAPT_LMR_BASE hundredths of a ply (rounded down after), a ply less per CAPT_LMR_HISTORY of capture
 // history (or more below zero), at most two either way.
