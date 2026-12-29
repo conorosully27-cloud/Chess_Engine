@@ -596,7 +596,14 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   made). Bench 885431. At 8s: stopped at 1,340 games, +1.0 +/- 8.0,
   +158 -154 =1028, LLR -2.36 (flat, so on to 40s). At 40s: paused by
   the owner at 80 games, -13.0 +/- 25.3, +3 -6 =71, LLR -0.45
-  (`~/hitescape-40s.log`; resume in a -2 log and combine).
+  (`~/hitescape-40s.log`). Abandoned by the owner; reverted.
+- **Half-tuned SPSA values on 8.20** (owner's tune at pair 4,380/7,000,
+  rounded): RFP_MARGIN 81, FUT_BASE 10, FUT_MARGIN 84, LMP_SCALE 60,
+  IMPROVING_RFP 58, SEE_QUIET_MARGIN 8, SEE_CAPTURE_MARGIN 69, LMR_BASE
+  63, LMR_HISTORY 5332, HIST_PRUNE_MARGIN 7398, SINGULAR_MARGIN 13,
+  PROBCUT_MARGIN 163 (LMR_DIV 280 and NULL_EVAL_DIV 65 round to the
+  current values). Bench 926697 (8.20: 871502). SPRT [0, 5] vs 8.20 at
+  40+0.4: running (`~/spsa820-40s.log`; diff in `~/spsa-820.diff`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
