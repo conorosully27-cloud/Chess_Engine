@@ -43,6 +43,7 @@ struct SearchLimits {
   int movetime = -1;
   int depth = 0;
   std::uint64_t nodes = 0;
+  std::uint64_t soft_nodes = 0;  // stop after finishing an iteration at or past this node count
   bool infinite = false;
   int multipv = 1;  // how many best moves to report, each with its line (analysis)
 };
@@ -128,29 +129,33 @@ class SearchWorker {
   // and two plies earlier (our own).
   // With CONT_CAPT_SPLIT (search.cpp) there are two such tables: one for
   // rows after a quiet earlier move and one for rows after a capture.
-  std::vector<std::int16_t> cont_history_ = std::vector<std::int16_t>(2 * CONT_INDEX * CONT_INDEX);
+  std::vector<std::int16_t> cont_history_ =
+      std::vector<std::int16_t>((cont_capt_split_alloc() ? 2 : 1) * CONT_INDEX * CONT_INDEX);
   // Pawn history: quiet-move history by pawn structure, [pawn key slot][piece * 64 + to].
   static constexpr int PAWN_HIST_SIZE = 1024;
-  std::vector<std::int16_t> pawn_history_ = std::vector<std::int16_t>(PAWN_HIST_SIZE * CONT_INDEX);
+  std::vector<std::int16_t> pawn_history_ =
+      std::vector<std::int16_t>(pawn_hist_alloc() ? PAWN_HIST_SIZE * CONT_INDEX : 0);
   // Low-ply history: quiet-move history for the first LOW_PLY_N plies from
   // the root, [ply][piece * 64 + to], cleared at the start of each search.
   static constexpr int LOW_PLY_N = 5;
   std::int16_t low_ply_history_[LOW_PLY_N][CONT_INDEX] = {};
   std::uint64_t tbhits_ = 0;
-  std::array<std::uint64_t, 64 * 64> root_move_nodes_{};  // nodes spent under each root move (from * 64 + to)  // tablebase probes that found the position
+  std::array<std::uint64_t, 64 * 64> root_move_nodes_{};  // nodes spent under each root move (from * 64 + to)
   int eval_stack_[MAX_PLY + 2] = {};  // each ply's static evaluation (EVAL_NONE in check), for "improving"
   int double_exts_[MAX_PLY + 2] = {};  // double extensions on the line from the root to each ply
   int move_number_[MAX_PLY + 1] = {};  // how many legal moves had been tried at each ply, this one included
   int ply_move_[MAX_PLY + 1] = {};
   int ply_capt_[MAX_PLY + 1] = {};  // 1 if the move made at each ply captured, with CONT_CAPT_SPLIT on; else 0
   int ply_bfly_[MAX_PLY + 1] = {};  // bfly_row * 64 + to of the quiet move made at each ply (main history)
-  int ply_bucket_[MAX_PLY + 1] = {};  // threat bucket of the move made at each ply (main history)  // piece * 64 + to of the move made at each ply; -1 for a null move
+  int ply_bucket_[MAX_PLY + 1] = {};  // threat bucket of the move made at each ply (main history)
+  static bool cont_capt_split_alloc();
+  static bool pawn_hist_alloc();
   // The continuation history row after the move made `back` plies before
   // ply, or nullptr if there was none (before the root, a null move).
   std::int16_t* cont_row(int ply, int back) {
-    return ply < back || ply_move_[ply - back] < 0
-               ? nullptr
-               : &cont_history_[(ply_capt_[ply - back] * CONT_INDEX + ply_move_[ply - back]) * CONT_INDEX];
+    if (ply < back || ply_move_[ply - back] < 0) return nullptr;
+    const int idx = ply_move_[ply - back];
+    return &cont_history_[(cont_capt_split_alloc() ? ply_capt_[ply - back] * CONT_INDEX + idx : idx) * CONT_INDEX];
   }
   // Correction history: how far the static evaluation tends to be from the
   // search's result, learned per side to move in 1/CORR_GRAIN centipawns
@@ -223,14 +228,11 @@ class SearchWorker {
   Move pv_table_[MAX_PLY][MAX_PLY] = {};
   int pv_length_[MAX_PLY] = {};
 
-  // Atomic only so other threads can read it; updated with relaxed loads and
-  // stores (a plain increment, no locked instruction: one thread writes it).
+  // Local node counter kept in a register; published to atomic nodes_ every
+  // 2048 nodes (and at depth/search boundaries) so other threads can sum it.
+  std::uint64_t nodes_local_ = 0;
   std::atomic<std::uint64_t> nodes_{0};
-  std::uint64_t count_node() {
-    const std::uint64_t n = nodes_.load(std::memory_order_relaxed) + 1;
-    nodes_.store(n, std::memory_order_relaxed);
-    return n;
-  }
+  std::uint64_t count_node() { return ++nodes_local_; }
   std::uint64_t max_nodes_ = 0;
   std::int64_t hard_ms_ = -1;
   int optimism_[COLOR_NB] = {};  // eval shift per side to move, from the last depth's score (OPT_*)

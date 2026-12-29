@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Alpha-raise reductions, on 8.19 (Dec 2026) (stopped, flat)
+
+**Change** (`ALPHA_RAISE_LMR` 1, own design): once a move at a node has
+raised alpha without cutting off (so a PV node already holds a good move),
+later quiet moves get one more ply of late-move reduction. Bench 751027
+with it on; 871280 (= 8.19) off.
+
+**Result:** SPRT [0, 5] against 8.19 at 40+0.4, 4 at a time, **stopped**
+at 1,300 games when the owner moved all tests to 8.20: +93 -92 =1115,
+**Elo +0.3 +/- 6.3**, LOS 53.3%, LLR -1.10. Pentanomial
+[3, 62, 516, 69, 0] (`~/matches/alpharaise-ltc.log`). It led +13 at 260
+games and faded to even.
+
+**Promise beforehand:** 5/10. **Why it failed:** it only acts at PV
+nodes, which are a small share of the tree, and there the existing PV
+reduction discount and the history terms already set the depth; one more
+ply on the late quiets saved little and missed about as much. Switched off
+(`ALPHA_RAISE_LMR` 0).
+
 ## King-placement correction history, on 8.18 (Dec 2026) (stopped, flat)
 
 **Change** (`CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24, commit on

@@ -396,12 +396,15 @@ TUNE_PARAM(MAT_SCALE_FULL, 40, 10, 78);
 TUNE_PARAM(FIFTY_SCALE_DIV, 200, 0, 1000);
 
 namespace {
-inline int scale_endgame_nnue(const Position& pos, int score) {
+inline int scale_material_nnue(const Position& pos, int score) {
   if (MAT_SCALE_BASE > 0) {
     const int material = popcount(pos.pieces(PAWN)) + 3 * popcount(pos.pieces(KNIGHT) | pos.pieces(BISHOP)) +
                          5 * popcount(pos.pieces(ROOK)) + 9 * popcount(pos.pieces(QUEEN));
     if (material < MAT_SCALE_FULL) score = score * (MAT_SCALE_BASE + material) / (MAT_SCALE_BASE + MAT_SCALE_FULL);
   }
+  return score;
+}
+inline int scale_fifty_nnue(const Position& pos, int score) {
   const int hm = pos.halfmove_clock();
   if (FIFTY_SCALE_DIV > 0 && hm > 0)
     score = score * (FIFTY_SCALE_DIV - std::min(hm, 100)) / std::max(int(FIFTY_SCALE_DIV), 1);
@@ -415,20 +418,21 @@ int evaluate(const Position& pos) {
   std::uint64_t& slot = eval_cache[key & (CACHE_SIZE - 1)];
   const std::uint64_t entry = slot;
   const bool use_nnue = nnue::loaded();
-  // The cache is by position, and the fifty-move counter isn't part of the
-  // key: the scaling is applied on the way out.
+  // The cache is by position (so piece counts / material scaling are invariant),
+  // while the fifty-move counter isn't part of the key and is applied on the way out.
   if ((entry & ~0xFFFFULL) == tag) {
     const int cached = std::int16_t(entry & 0xFFFFULL);
-    return use_nnue ? scale_endgame_nnue(pos, cached) : cached;
+    return use_nnue ? scale_fifty_nnue(pos, cached) : cached;
   }
   int raw;
   if (use_nnue)
     raw = pos.insufficient_material() ? 0 : nnue::evaluate(pos);
   else
     raw = evaluate_uncached(pos);
-  const int score = std::clamp(raw, -EVAL_LIMIT, EVAL_LIMIT);
+  int score = std::clamp(raw, -EVAL_LIMIT, EVAL_LIMIT);
+  if (use_nnue) score = scale_material_nnue(pos, score);
   slot = tag | std::uint16_t(std::int16_t(score));
-  return use_nnue ? scale_endgame_nnue(pos, score) : score;
+  return use_nnue ? scale_fifty_nnue(pos, score) : score;
 }
 
 int evaluate_material(const Position& pos) {

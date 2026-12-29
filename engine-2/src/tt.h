@@ -16,12 +16,17 @@ enum Bound : std::uint8_t { BOUND_NONE, BOUND_EXACT, BOUND_LOWER, BOUND_UPPER };
 constexpr std::int16_t EVAL_NONE = INT16_MIN;
 
 struct TTEntry {
-  std::uint32_t key;  // low half of the hash, disjoint from the high bits used by fast-range indexing
+  std::uint32_t key;      // low half of the hash, disjoint from the high bits used by fast-range indexing
   std::uint16_t move;
   std::int16_t score;
   std::int8_t depth;
-  Bound bound;
-  std::int16_t eval;  // the position's static evaluation, or EVAL_NONE
+  std::uint8_t genbound;  // bits 0-1: Bound; bits 2-7: generation (search number) of last write or hit
+  std::int16_t eval;      // the position's static evaluation, or EVAL_NONE
+
+  Bound bound() const { return Bound(genbound & 3); }
+  std::uint8_t gen() const { return std::uint8_t(genbound & 0xFC); }
+  void set_bound(Bound b, std::uint8_t g) { genbound = std::uint8_t(g | b); }
+  void refresh(std::uint8_t g) { genbound = std::uint8_t(g | (genbound & 3)); }
 };
 static_assert(sizeof(TTEntry) == 12, "the evaluation fills what was padding");
 
@@ -32,6 +37,9 @@ class TranspositionTable {
   // Sizes the table to fill mb megabytes using Lemire fast-range indexing.
   void resize(std::size_t mb);
   void clear();
+  // Called once per search: entries from older searches can be freely replaced.
+  void new_search() { gen_ = std::uint8_t(gen_ + 4); }
+  std::uint8_t gen() const { return gen_; }
 
   TTEntry& entry(Key key) { return table_[index(key)]; }
   // Starts loading a position's entry into the cache: called right after a
@@ -58,6 +66,7 @@ class TranspositionTable {
 
   std::vector<TTEntry> table_;
   std::size_t count_ = 0;
+  std::uint8_t gen_ = 0;
 };
 
 }  // namespace chess

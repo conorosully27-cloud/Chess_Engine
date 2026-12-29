@@ -5,6 +5,32 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.20: Wave-3 NPS cleanups, universal AVX2 PGO, and generation-aged 1-slot TT
+
+8.19 plus three pure 1-CPU upgrades:
+- **Wave-3 hot-path cleanups** (`src/search.h`, `src/search.cpp`,
+  `src/evaluate.cpp`): guards the 4.2 MB `HIST_DECAY_SHIFT == 0` loop per
+  search, merges the duplicate `see_ge(move, 0)` / `see_ge(move, 1)` calls in
+  `quiesce()`, uses a register-local `nodes_local_` counter synced to atomic
+  `nodes_` every 2,048 nodes, drops dead `CONT_CAPT_SPLIT` / `PAWN_HIST`
+  allocations and indexing when off, and caches material-scaled NNUE scores in
+  `eval_cache`.
+- **Universal AVX2 PGO + CMake fix** (`CMakeLists.txt`): adds `ENGINE_PGO`
+  (`OFF`/`GEN`/`USE`) for Profile-Guided Optimization (standard universal AVX2
+  binary, no extra ISA flags) and fixes `ENGINE_NET` caching so reused build
+  directories pick up new default nets cleanly.
+- **Generation-aged 1-slot 12-byte TT protection** (`src/tt.h`, `src/tt.cpp`,
+  `src/search.cpp`, `TT_COLLISION_MARGIN` 4): packs a 6-bit search generation
+  into `TTEntry::genbound` (still 12 bytes, zero cache-line splits), refreshes
+  age on hit, freely replaces entries from previous searches, and protects deep
+  current-search entries from much shallower colliding writes.
+
+Bench **871502** (8.19: 871280).
+
+**Against 8.19** (40+0.4, SPRT [0, 5], 1 thread, 64 MB, laptop 16 cores, PGO
+build): **H1 accepted** at 1,462 games, +157 -115 =1190, **+10.0 +/- 6.9**,
+LOS 99.8%, LLR 2.99, Ptnml [3, 78, 526, 122, 2].
+
 ## 8.19: capped correction-history error
 
 8.18 plus `CORR_ERROR_CAP_CP` 150 (`src/search.cpp`): when a search result
@@ -14,13 +40,15 @@ score by hundreds says little about the evaluation of similar positions.
 Bench **871280** (8.18: 912657; with `CORR_ERROR_CAP_CP` 0 it is 912657
 again).
 
-**Against 8.18** (40+0.4, SPRT [0, 5]): released by the owner under the
-LOS rule, before H1, on two matches added together: 1,186 games, +119 -90 =977, **+8.5 +/- 7.7**, LOS 98.5%, LLR 1.95, Ptnml [1, 70, 424, 95, 3].
-Testing goes on for final numbers.
-- Cloud container, 4 at a time: 880 games, +80 -61 =739, +7.5 +/- 8.4, LOS 96.0%,
-  LLR 1.37, Ptnml [0, 48, 327, 63, 2] (`~/matches/cap-818.log`).
-- Laptop (`scripts/tune/laptop-sprt-818-cap.ps1`): 306 games, +39 -29 =238,
-  +11.4 +/- 17.5, LOS 89.9%, LLR 0.55, Ptnml [1, 22, 97, 32, 1].
+**Against 8.18** (40+0.4, SPRT [0, 5]), two matches added together, final:
+2,800 games, +298 -264 =2238, **+4.2 +/- 5.3**, LOS 94.2%, LLR 1.20, Ptnml
+[6, 189, 980, 215, 10]. Both were stopped by the owner, undecided.
+Released earlier under the LOS rule, at 1,186 games (+8.5 +/- 7.7, LOS
+98.5%, LLR 1.95); the final LOS is just under the rule's 95%.
+- Cloud container, 4 at a time: 900 games, +80 -63 =757, +6.6 +/- 8.3, LOS
+  93.9%, LLR 1.14, Ptnml [0, 50, 335, 63, 2] (`~/matches/cap-818.log`).
+- Laptop (`scripts/tune/laptop-sprt-818-cap.ps1`): 1,900 games, +218 -201
+  =1481, +3.1 +/- 6.7, LOS 81.9%, LLR 0.26, Ptnml [6, 139, 645, 152, 8].
 
 The same change was one of five that were level with 8.17 when tested
 together (`FAILED_EXPERIMENTS.md`).
