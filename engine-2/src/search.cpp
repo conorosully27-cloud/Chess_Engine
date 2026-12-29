@@ -25,6 +25,11 @@ namespace {
 // evaluation beats beta by RFP_MARGIN per ply.
 TUNE_PARAM(RFP_DEPTH, 4, 1, 12);
 TUNE_PARAM(RFP_MARGIN, 72, 20, 250);
+// Correction-size RFP margin: when the correction histories move this
+// position's evaluation a long way, the static evaluation is less trusted,
+// so reverse futility needs CORR_RFP_PCT percent of that correction (in cp)
+// added to its margin. 0 = off (8.20).
+TUNE_PARAM(CORR_RFP_PCT, 50, 0, 200);
 // Reverse futility softening: return (eval + beta) / 2 instead of eval, as
 // 8.3.1 does for the quiescence stand pat (both cut on the net's guess
 // alone). 0 = off.
@@ -1079,14 +1084,15 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   // here is poor, so a full-depth search is mostly wasted; go a ply shallower.
   if (ply > 0 && depth >= 4 && !tt_move) depth--;
 
-  int raw_eval = 0, static_eval = 0;
+  int raw_eval = 0, static_eval = 0, corr_cp = 0;
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
   if (!in_check) {
     // The table keeps the static evaluation: reuse it rather than evaluate again.
     raw_eval = tt_eval != EVAL_NONE ? tt_eval : evaluate(pos);
     set_threat_key(pos, ply);
     // Corrected by what searches of this pawn structure have found.
-    static_eval = raw_eval + corr_total(pos, ply) / CORR_GRAIN + optimism(pos);
+    corr_cp = corr_total(pos, ply) / CORR_GRAIN;
+    static_eval = raw_eval + corr_cp + optimism(pos);
   }
   eval_stack_[ply] = in_check ? EVAL_NONE : static_eval;
   if (EVAL_HIST_MUL && !in_check && !excluding && ply >= 1 && eval_stack_[ply - 1] != EVAL_NONE && ply_move_[ply - 1] >= 0) {
@@ -1108,7 +1114,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         return tt_score - TT_PROBCUT_MARGIN;
       // Reverse futility: so far ahead that a shallow search won't change it
       // (a little sooner when the position is getting better).
-      const int rfp_extra = depth > RFP_DEPTH ? int(RFP_DEEP_QUAD) * (depth - RFP_DEPTH) * (depth - RFP_DEPTH) : 0;
+      const int rfp_extra = (depth > RFP_DEPTH ? int(RFP_DEEP_QUAD) * (depth - RFP_DEPTH) * (depth - RFP_DEPTH) : 0) +
+                            std::abs(corr_cp) * int(CORR_RFP_PCT) / 100;
       if ((depth <= RFP_DEPTH || depth <= RFP_DEEP_DEPTH) &&
           eval - RFP_MARGIN * NET_MARGIN_PCT / 100 * depth - rfp_extra + (improving ? int(IMPROVING_RFP) : 0) >= beta)
         return RFP_SOFT && !is_mate_score(eval) ? (eval + beta) / 2 : eval;
