@@ -46,7 +46,7 @@ TUNE_PARAM(FUT_HIST_CLAMP, 200, 0, 600);
 // When futility pruning skips quiet moves, the node's fail-low score is raised
 // to the futility value (a pruned quiet move is assumed worth about that), so
 // the upper bound stored in the table is less pessimistic. 0 = off (8.19).
-TUNE_PARAM(FUT_LIFT, 1, 0, 1);
+TUNE_PARAM(FUT_LIFT, 0, 0, 1);  // level vs 8.19 at 40+0.4 (FAILED_EXPERIMENTS.md)
 
 // Net-accuracy margin scale (percent) on RFP_MARGIN and FUT_MARGIN, which
 // were tuned on the 1,024-unit 7.3 net. Over bench the 8.3 net's static

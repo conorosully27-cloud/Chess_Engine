@@ -11,6 +11,24 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Futility value as the fail-low score (`FUT_LIFT`), on 8.19 (Dec 2026)
+
+**Change** (`FUT_LIFT` 1, commit `f2be01e`, `claude/swarm-worsen`, own
+code): when futility pruning skips the quiet moves at a node, the node's
+best score is raised to at least the futility value (static eval plus the
+futility margin, which is at most alpha), so the upper bound stored in the
+table is less pessimistic. Bench 738094 on 8.19 (871280 off).
+
+**Result:** SPRT [0, 5] against 8.19 at 40+0.4, 4 at a time. Stopped at
+1,300 games when 8.20 landed: +83 -84 =1133, **Elo -0.3 +/- 6.2**, LOS
+46.6%, LLR -1.39 (`~/matches/futlift-819-ltc.log`). It led by +5.4 (LOS
+88%) at 640 games and then went level.
+
+**Promise beforehand:** 4/10. **Why it failed:** level. The higher bound
+mostly changes which table entries cut later (15% fewer nodes), but the
+futility value is only a guess, so the cutoffs it allows are as often wrong
+as right. Off (`FUT_LIFT` 0), bench 871502 (= 8.20).
+
 ## Null move only at cut nodes, alone, on 8.18 (Dec 2026)
 
 **Change** (`NULL_CUT_ONLY` 1, commit `b38cac3`, `claude/swarm-worsen`):
