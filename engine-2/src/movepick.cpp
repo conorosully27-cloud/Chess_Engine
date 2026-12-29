@@ -48,11 +48,43 @@ TUNE_PARAM(MAIN_ORDER_PCT, 100, 0, 400);
 // 40+0.4 vs 8.17 (3,360 games, LOS 98.4%).
 TUNE_PARAM(RECAPT_ORDER, 500, 0, 4000);
 
+// Escape ordering against the last move: quiet moves of our pieces that the
+// opponent's last-moved piece now attacks, and that are worth more than it
+// (a pawn hitting a minor, a knight hitting a rook, ...), gain HIT_ESCAPE.
+// The general version (ESCAPE_ORDER, every piece attacked by anything
+// cheaper) failed; this one reacts only to the threat just made. 0 = off.
+TUNE_PARAM(HIT_ESCAPE, 3000, 0, 16000);
+
 namespace {
 // The square the opponent's last move went to, or -1 after a null move or at the start.
 int recapture_square(const Position& pos) {
   const Move prev = pos.last_move();
   return RECAPT_ORDER && prev ? int(prev.to()) : -1;
+}
+// Our pieces worth more than the opponent's last-moved piece that it attacks
+// from where it landed (0 after a null move, at the start, or with HIT_ESCAPE off).
+Bitboard hit_by_last(const Position& pos) {
+  const Move prev = pos.last_move();
+  if (!HIT_ESCAPE || !prev) return 0;
+  const Square sq = prev.to();
+  const Piece pc = pos.piece_on(sq);
+  if (pc == NO_PIECE) return 0;
+  const Color them = ~pos.side_to_move();
+  const PieceType pt = type_of(pc);
+  const Bitboard occ = pos.pieces();
+  Bitboard att;
+  switch (pt) {
+    case PAWN: att = PawnAttacks[them][sq]; break;
+    case KNIGHT: att = KnightAttacks[sq]; break;
+    case BISHOP: att = bishop_attacks(sq, occ); break;
+    case ROOK: att = rook_attacks(sq, occ); break;
+    default: return 0;
+  }
+  const Color us = pos.side_to_move();
+  Bitboard more = pos.pieces(us, QUEEN);
+  if (pt <= BISHOP) more |= pos.pieces(us, ROOK);
+  if (pt == PAWN) more |= pos.pieces(us, KNIGHT) | pos.pieces(us, BISHOP);
+  return att & more;
 }
 }  // namespace
 
@@ -99,6 +131,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
                  const HistoryTable& history, ContHistoryRow cont1, ContHistoryRow cont2, ContHistoryRow pawn,
                  ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct) {
   const LesserAttacks lesser(pos);
+  const Bitboard hit = hit_by_last(pos);
   const int recapt_sq = recapture_square(pos);
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
@@ -121,6 +154,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
       if (ESCAPE_ORDER) score += lesser.adjust(type_of(pos.piece_on(m.from())), m);
+      if ((hit >> m.from()) & 1) score += HIT_ESCAPE;
       if (CHECK_ORDER && pos.gives_check(m) && pos.see_ge(m, 0)) score += CHECK_ORDER;
     }
     scores[i] = score;
@@ -164,6 +198,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
                   ContHistoryRow pawn, ContHistoryRow cont4, Bitboard threats, ContHistoryRow low_ply, int low_ply_pct,
                   bool has_push_promos) {
   const LesserAttacks lesser(pos);
+  const Bitboard hit = hit_by_last(pos);
   int out = 0;
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
@@ -189,6 +224,7 @@ void score_quiets(const Position& pos, MoveList& list, int* scores, Move tt_move
       if (pawn) score += pawn[index];
       if (low_ply) score += low_ply[index] * low_ply_pct / 100;
       if (ESCAPE_ORDER) score += lesser.adjust(type_of(pc), m);
+      if ((hit >> m.from()) & 1) score += HIT_ESCAPE;
       if (CHECK_ORDER && pos.gives_check(m) && pos.see_ge(m, 0)) score += CHECK_ORDER;
       if (counter_bonus && m == counter) score += counter_bonus;
     }
