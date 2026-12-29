@@ -47,6 +47,21 @@ if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
   endif()
 endif()
 
+# Profile-Guided Optimization (GCC/Clang): build with -DENGINE_PGO=GEN, run
+# `engine2 bench`, then rebuild with -DENGINE_PGO=USE. Produces a standard
+# universal AVX2 binary with better branch layout and inlining.
+set(ENGINE_PGO "OFF" CACHE STRING "Profile-Guided Optimization mode: OFF, GEN, USE")
+set(ENGINE_PGO_DIR "${CMAKE_CURRENT_BINARY_DIR}/pgo-data" CACHE PATH "Directory for PGO profile data")
+if(CMAKE_CXX_COMPILER_ID MATCHES "GNU|Clang")
+  if(ENGINE_PGO STREQUAL "GEN")
+    target_compile_options(engine2_options INTERFACE "-fprofile-generate=${ENGINE_PGO_DIR}")
+    target_link_options(engine2_options INTERFACE "-fprofile-generate=${ENGINE_PGO_DIR}")
+  elseif(ENGINE_PGO STREQUAL "USE")
+    target_compile_options(engine2_options INTERFACE "-fprofile-use=${ENGINE_PGO_DIR}" -fprofile-correction)
+    target_link_options(engine2_options INTERFACE "-fprofile-use=${ENGINE_PGO_DIR}")
+  endif()
+endif()
+
 # Hidden units per side of the NNUE (src/accumulator.h); empty keeps the
 # source's default. The built-in network must have this size.
 set(ENGINE_NNUE_HIDDEN "" CACHE STRING "NNUE hidden units per side (empty: the default in src/accumulator.h)")
@@ -61,13 +76,19 @@ if(ENGINE_TUNE)
   target_compile_definitions(engine2_options INTERFACE ENGINE_TUNE)
 endif()
 
-# The NNUE network built into the engine (nets/, see src/nnue.h).
-set(ENGINE_NET ${CMAKE_CURRENT_SOURCE_DIR}/nets/engine-8.15.nnue CACHE FILEPATH "The network built into the engine")
+# The NNUE network built into the engine (nets/, see src/nnue.h). Empty uses
+# the current release default so reused build dirs pick up new nets cleanly.
+set(ENGINE_NET "" CACHE FILEPATH "Override NNUE network built into the engine (empty: current release net)")
+if(ENGINE_NET)
+  set(ENGINE_NET_EFFECTIVE "${ENGINE_NET}")
+else()
+  set(ENGINE_NET_EFFECTIVE "${CMAKE_CURRENT_SOURCE_DIR}/nets/engine-8.15.nnue")
+endif()
 set(DEFAULT_NET_CPP ${CMAKE_CURRENT_BINARY_DIR}/default_net.cpp)
 add_custom_command(
   OUTPUT ${DEFAULT_NET_CPP}
-  COMMAND ${CMAKE_COMMAND} -DNET=${ENGINE_NET} -DOUT=${DEFAULT_NET_CPP} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_net.cmake
-  DEPENDS ${ENGINE_NET} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_net.cmake
+  COMMAND ${CMAKE_COMMAND} -DNET=${ENGINE_NET_EFFECTIVE} -DOUT=${DEFAULT_NET_CPP} -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_net.cmake
+  DEPENDS ${ENGINE_NET_EFFECTIVE} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed_net.cmake
   COMMENT "Embedding the NNUE network")
 
 add_library(engine2_core STATIC
