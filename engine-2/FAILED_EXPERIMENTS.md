@@ -11,6 +11,24 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Countermove reductions (`COUNTER_LMR` 1), on 8.19 (Dec 2026)
+
+**Change:** `COUNTER_LMR` 1 (commit `2e722bb`, now off). The countermove
+(8.17) gets one ply less late move reduction, as the killers do. Bench
+964806 (871280 off).
+
+**Result:** vs 8.19 at 40+0.4, SPRT [0, 5]: **stopped at 1,300 games
+when 8.20 came out, +0.8 +/- 6.4**, +87 -84 =1129, pentanomial
+[1, 68, 510, 69, 2], LOS 59.7%, LLR -0.79
+(`~/matches/counterlmr-819-ltc.log`). Flat after an early +4.
+
+**Promise:** 5/10.
+
+**Why it failed:** 8.17's ordering bonus already moves the countermove
+near the front, where the LMR table reduces little anyway; its history
+is usually high too, so the history term already cuts its reduction.
+The extra ply adds 11% nodes for moves that rarely change the result.
+
 ## Second-move reductions (`LMR_SECOND` 1), on 8.18 (Dec 2026)
 
 **Change:** `LMR_SECOND` 1 (commit `1b79389`, now off). Off the main line,

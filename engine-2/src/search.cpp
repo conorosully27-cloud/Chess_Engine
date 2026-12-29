@@ -526,7 +526,7 @@ TUNE_PARAM(IIR_TT_GAP, 0, 0, 20);
 TUNE_PARAM(SINGULAR_LMR, 0, -2, 3);
 // Countermove reductions: the countermove (8.17) gets COUNTER_LMR plies
 // less late move reduction, as the killers get one. 0 = off.
-TUNE_PARAM(COUNTER_LMR, 1, 0, 2);
+TUNE_PARAM(COUNTER_LMR, 0, 0, 2);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
