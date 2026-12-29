@@ -593,7 +593,9 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
 - **HIT_ESCAPE** (vs 8.19): in quiet move ordering, moves of our pieces
   that the opponent's last-moved piece now attacks, and that are worth
   more than it, gain 3000 (a narrower ESCAPE_ORDER: only the threat just
-  made). Bench 885431. At 8s: running (`~/hitescape-8s.log`).
+  made). Bench 885431. At 8s: stopped at 1,340 games, +1.0 +/- 8.0,
+  +158 -154 =1028, LLR -2.36 (flat, so on to 40s). At 40s: running
+  (`~/hitescape-40s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
