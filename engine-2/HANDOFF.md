@@ -594,8 +594,9 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   that the opponent's last-moved piece now attacks, and that are worth
   more than it, gain 3000 (a narrower ESCAPE_ORDER: only the threat just
   made). Bench 885431. At 8s: stopped at 1,340 games, +1.0 +/- 8.0,
-  +158 -154 =1028, LLR -2.36 (flat, so on to 40s). At 40s: running
-  (`~/hitescape-40s.log`).
+  +158 -154 =1028, LLR -2.36 (flat, so on to 40s). At 40s: paused by
+  the owner at 80 games, -13.0 +/- 25.3, +3 -6 =71, LLR -0.45
+  (`~/hitescape-40s.log`; resume in a -2 log and combine).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
