@@ -583,7 +583,13 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
 - **QS_RECAPT_DEPTH** (vs 8.19): out of check, from 5 plies into
   quiescence on, only recaptures on the last move's square are searched.
   Bench 930103. At 8s: 242 games, +27.3 +/- 17.0, +36 -17 =189, H1
-  (LLR 2.95). At 40s: running (`~/qsrecapt-40s.log`).
+  (LLR 2.95). At 40s: 410 games, -20.4 +/- 11.5, +16 -40 =354, H0 (LLR
+  -2.95): faster but blinder, which only pays at the short time control.
+  Reverted.
+- **ATTACK_ORDER** (vs 8.19): in quiet move ordering, a pawn, knight,
+  bishop or rook move that lands attacking an enemy piece worth more than
+  itself, on a square SEE calls safe, gains 4000. Bench 934595. At 8s:
+  running (`~/attack-8s.log`).
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.

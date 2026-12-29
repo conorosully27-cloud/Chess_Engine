@@ -141,7 +141,6 @@ class SearchWorker {
   int double_exts_[MAX_PLY + 2] = {};  // double extensions on the line from the root to each ply
   int move_number_[MAX_PLY + 1] = {};  // how many legal moves had been tried at each ply, this one included
   int ply_move_[MAX_PLY + 1] = {};
-  bool in_qs_[MAX_PLY + 1] = {};  // the node at each ply is a quiescence node
   int ply_capt_[MAX_PLY + 1] = {};  // 1 if the move made at each ply captured, with CONT_CAPT_SPLIT on; else 0
   int ply_bfly_[MAX_PLY + 1] = {};  // bfly_row * 64 + to of the quiet move made at each ply (main history)
   int ply_bucket_[MAX_PLY + 1] = {};  // threat bucket of the move made at each ply (main history)  // piece * 64 + to of the move made at each ply; -1 for a null move
