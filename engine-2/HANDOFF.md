@@ -250,10 +250,10 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 correction histories' error (`CORR_ERROR_CAP_CP` 150, `src/search.cpp`: one
 search result teaches them a difference of at most 150 cp). Bench
 **871280**. Vs 8.18 at 40+0.4, SPRT [0, 5], cloud and laptop matches
-together: released by the owner under the LOS rule at 1,186 games,
-+119 -90 =977, **+8.5 +/- 7.7**, LOS 98.5%, LLR 1.95. Both matches go on for final
-numbers (`~/matches/cap-818.log`; laptop `~\sprt-818-cap\sprt.log`). New
-experiments go on top of 8.19.
+together, final: 2,800 games, +298 -264 =2238, **+4.2 +/- 5.3**, LOS 94.2%,
+LLR 1.20 (stopped by the owner, undecided). Released under the LOS rule at
+1,186 games, when it stood at +8.5 +/- 7.7, LOS 98.5%. New experiments go
+on top of 8.19.
 
 **Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
 ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
@@ -417,7 +417,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Root effort ordering (`claude/swarm-counter`, own idea) | `ROOT_NODE_ORDER` 1 | 859309 (on 8.18) | **Stopped** flat vs 8.18 at 40+0.4, 978 games, -0.7 +/- 7.8, LLR -1.00 (`FAILED_EXPERIMENTS.md`) |
 | Null-threat no-prune (`claude/swarm-counter`, own idea) | `NULL_THREAT_MARGIN` 300 | 895737 (on 8.19) | **Rejected** vs 8.19 at 40+0.4: cloud 740 games -0.5 +/- 9.0 + laptop 1,638 games -3.4 +/- 7.1 (LLR -2.26), together 2,378 games about -2.5 (`FAILED_EXPERIMENTS.md`) |
 | Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
-| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | **Accepted: 8.19** (vs 8.18 at 40+0.4: +8.5 +/- 7.7, LOS 98.5%, 1,186 games, cloud and laptop together, LLR 1.95; released by the owner before H1, both matches still running for final numbers) |
+| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | **Accepted: 8.19** (vs 8.18 at 40+0.4: +4.2 +/- 5.3, LOS 94.2%, 2,800 games, cloud and laptop together, LLR 1.20; released by the owner at 1,186 games, LOS 98.5%) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then
