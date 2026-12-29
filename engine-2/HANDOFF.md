@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Failed: quiescence capture history (Dec 29, swarm-ordering)
+
+`QS_CAPT_BONUS` 100 (commit dd20d45): vs 8.18 +6.4 +/- 7.1 at 980 games (stopped for 8.19); vs 8.19 stopped for 8.20 at 1,320 games, +97 -101 =1122, -1.1 +/- 6.6, LOS 37.7%, LLR -1.55. Switched off (0). Details in FAILED_EXPERIMENTS.md.
+
 ## Dropped untested: history-relaxed good-capture test (Dec 28, swarm-ordering)
 
 `GOOD_CAPT_HIST_DIV` 128 (commit 0a9adb9, bench 915785 on 8.18) was stopped at 0 games: it is the relax half of the failed capture-history SEE threshold on 8.12 (FAILED_EXPERIMENTS.md). Switched off (0); bench 912657. Replaced by quiescence capture history (`QS_CAPT_BONUS`).

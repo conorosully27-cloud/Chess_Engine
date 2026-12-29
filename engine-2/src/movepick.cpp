@@ -57,6 +57,13 @@ TUNE_PARAM(RECAPT_ORDER, 500, 0, 4000);
 // failed capture-history SEE threshold on 8.12 (FAILED_EXPERIMENTS.md).
 TUNE_PARAM(GOOD_CAPT_HIST_DIV, 0, 0, 1024);
 
+// Capture-history weight in capture ordering (swarm-ordering, on 8.20):
+// the capture history added to MVV-LVA is scaled by CAPT_ORDER_PCT percent
+// (history / CAPT_HIST_DIV at 100). At 200 a well-proven capture can pass
+// one of a larger victim. Ordering only (pruning and reductions read the
+// raw history). 100 = off (8.20).
+TUNE_PARAM(CAPT_ORDER_PCT, 200, 0, 800);
+
 namespace {
 // The square the opponent's last move went to, or -1 after a null move or at the start.
 int recapture_square(const Position& pos) {
@@ -145,7 +152,9 @@ void score_tactical(const Position& pos, const MoveList& list, int* scores, cons
       const Piece piece = pos.piece_on(m.from());
       const PieceType victim = captured_type(pos, m);
       mvv_lva = ORDER_VALUE[victim] * 10 - ORDER_VALUE[type_of(piece)];
-      if (capt) mvv_lva += (*capt)[piece][m.to()][victim] / CAPT_HIST_DIV;
+      if (capt)
+        mvv_lva += CAPT_ORDER_PCT == 100 ? (*capt)[piece][m.to()][victim] / CAPT_HIST_DIV
+                                         : (*capt)[piece][m.to()][victim] * int(CAPT_ORDER_PCT) / (100 * CAPT_HIST_DIV);
       if (int(m.to()) == recapt_sq) mvv_lva += RECAPT_ORDER;
     }
     if (!m.is_promotion()) scores[i] = CAPTURE_SCORE + mvv_lva;

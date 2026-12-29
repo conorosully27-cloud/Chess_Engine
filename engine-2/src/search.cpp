@@ -277,7 +277,13 @@ TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
 // capture history, with the same gravity as the main search's update, so the
 // many quiescence results also teach the capture ordering. The main search's
 // depth-1 bonus is 294. 0 = off (8.18).
-TUNE_PARAM(QS_CAPT_BONUS, 100, 0, 1000);
+// Continuation history for quiescence evasions (swarm-ordering, on 8.20):
+// in check in quiescence, the evasions are ordered by the main history plus
+// the one- and two-ply continuation histories, as in the main search,
+// instead of the main history alone. Ordering only. 0 = off (8.20). Not
+// tested: bench moved only 871502 -> 871512, too rare to measure.
+TUNE_PARAM(QS_EVASION_CONT, 0, 0, 1);
+TUNE_PARAM(QS_CAPT_BONUS, 0, 0, 1000);  // 100: -1.1 vs 8.19 at 40+0.4, FAILED_EXPERIMENTS.md
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -1538,7 +1544,8 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   int scores[MoveList::MAX_MOVES];
   // Captures: SEE only for those reached (below); evasions: the full ordering.
   if (in_check)
-    score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_, nullptr, nullptr, nullptr,
+    score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_,
+                QS_EVASION_CONT ? cont_row(ply, 1) : nullptr, QS_EVASION_CONT ? cont_row(ply, 2) : nullptr, nullptr,
                 nullptr, enemy_attacks(pos));
   else score_tactical(pos, moves, scores, &capt_history_);
   if (tt_move)

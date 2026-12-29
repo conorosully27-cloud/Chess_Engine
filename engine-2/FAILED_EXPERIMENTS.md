@@ -11,6 +11,16 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Quiescence capture history, on 8.18 / 8.19 (Dec 2026)
+
+**Change** (`QS_CAPT_BONUS` 100, commit `dd20d45`, swarm-ordering): a capture that causes a beta cutoff in quiescence (not in check) gets +100 on its capture history (main search's gravity; the main search's depth-1 bonus is 294), so quiescence results also teach the capture ordering. Bench 892068 on 8.18, 876804 on 8.19.
+
+**Result:** vs 8.18 at 40+0.4, SPRT [0, 5], stopped for 8.19 at 980 games: +71 -53 =856, +6.4 +/- 7.1, LOS 96.0%, LLR 1.47. Restarted vs 8.19 at 40+0.4: stopped for 8.20 at 1,320 games, +97 -101 =1122, **-1.1 +/- 6.6**, LOS 37.7%, LLR -1.55, Ptnml [1, 79, 505, 73, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** the early lead vs 8.18 did not hold on 8.19 (correction-history cap). Quiescence cutoffs are shallow and plentiful, so their bonus may swamp the deeper main-search signal in the shared table.
+
 ## Five search changes together, on 8.17 (Dec 2026)
 
 **Change** (commit `8c31fa2`, `claude/wizardly-bohr-rqa245`, from the
