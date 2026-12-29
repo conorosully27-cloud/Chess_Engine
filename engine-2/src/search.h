@@ -99,7 +99,7 @@ class SearchWorker {
   // cut_node: a null-window node expected to fail high (its parent expects
   // every move here to be refuted quickly), as opposed to a PV or all node.
   int negamax(int depth, int alpha, int beta, int ply, bool cut_node, bool after_null, Move excluded = Move());
-  int quiesce(int alpha, int beta, int ply);
+  int quiesce(int alpha, int beta, int ply, int qs_depth = -1);  // qs_depth 0: first quiescence ply (QS_CHECKS)
   // One depth at the root: from depth 5, in an aspiration window around the
   // last score, widened until the score fits (or the search is stopped).
   int search_root(int depth, int previous, int before_previous);

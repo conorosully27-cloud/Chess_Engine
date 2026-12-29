@@ -429,6 +429,14 @@ TUNE_PARAM(COUNTER_LMR, 0, 0, 2);  // duplicate of the LMR swarm's test; off her
 // move loop prunes nothing (late move, futility, history and SEE pruning),
 // so every defence is searched. Reductions are unchanged. 0 = off.
 TUNE_PARAM(NULL_THREAT_MARGIN, 0, 0, 3000);  // 300 lost vs 8.19 (-2.5 over 2,378 games), off
+// QS_CHECKS: at the first quiescence ply (straight from the main search)
+// and not in check, quiet moves that give check and don't lose material
+// (SEE >= 0) are tried after the captures, unless the stand pat is more
+// than QS_CHECK_DELTA short of alpha. Finds mates and forcing threats just
+// past the horizon; the reply is an evasion node and nothing below it
+// generates checks again. 0 = off.
+TUNE_PARAM(QS_CHECKS, 1, 0, 1);
+TUNE_PARAM(QS_CHECK_DELTA, 200, 0, 1000);
 
 // TM_MOVES: the share of the clock planned per move is 1 / TM_MOVES
 // (6.3: 25, +27 +/- 17 over 6.2.1's 40; 20 was no better than 25).
@@ -959,7 +967,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   double_exts_[ply + 1] = double_exts_[ply];  // for children reached outside the move loop (null move, ProbCut)
   const bool in_check = pos.in_check();
   if (in_check && depth < CHECK_EXT_DEPTH) depth++;  // look further when in check, near the leaves (Berserk 8)
-  if (depth <= 0) return quiesce(alpha, beta, ply);
+  if (depth <= 0) return quiesce(alpha, beta, ply, 0);
 
   // Transposition table: reuse an earlier result for this position if it
   // was searched deeply enough, or at least try its best move first.
@@ -1506,7 +1514,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 // Searches only captures (or every move when in check) until the position
 // is quiet, then trusts the static evaluation. "Stand pat": the side to move
 // can usually decline to capture, so the evaluation is a lower bound.
-int SearchWorker::quiesce(int alpha, int beta, int ply) {
+int SearchWorker::quiesce(int alpha, int beta, int ply, int qs_depth) {
   Position& pos = *pos_;
   pv_length_[ply] = ply;
   if ((count_node() & 2047) == 0) check_limits();
@@ -1556,6 +1564,17 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
     score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_, nullptr, nullptr, nullptr,
                 nullptr, enemy_attacks(pos));
   else score_tactical(pos, moves, scores, &capt_history_);
+  // Quiet checks (QS_CHECKS), after every capture.
+  if (QS_CHECKS && !in_check && qs_depth == 0 && best_score + int(QS_CHECK_DELTA) >= alpha) {
+    MoveList all;
+    generate_pseudo_legal(pos, all, false);
+    for (int i = 0; i < all.count && moves.count < MoveList::MAX_MOVES; i++) {
+      const Move m = all.moves[i];
+      if (m.is_capture() || m.is_promotion() || !pos.gives_check(m)) continue;
+      scores[moves.count] = -1000000;
+      moves.moves[moves.count++] = m;
+    }
+  }
   if (tt_move)
     for (int i = 0; i < moves.count; i++)
       if (moves.moves[i] == tt_move) scores[i] = TT_MOVE_SCORE;
@@ -1564,7 +1583,9 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
   int legal = 0;
   for (int i = 0; i < moves.count; i++) {
     const Move move = pick_next(moves, scores, i);
-    if (!in_check && !move.is_promotion()) {
+    if (!in_check && !move.is_capture() && !move.is_promotion()) {
+      if (!pos.see_ge(move, 0)) continue;  // a quiet check (QS_CHECKS) that loses material
+    } else if (!in_check && !move.is_promotion()) {
       // Delta pruning: even winning this piece outright wouldn't reach alpha.
       const PieceType victim = captured_type(pos, move);
       if (best_score + ORDER_VALUE[victim] + 200 < alpha) continue;
@@ -1588,7 +1609,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
     pos.make_move(move);
     if (QS_TT) tt_.prefetch(pos.key());
     legal++;
-    const int score = -quiesce(-beta, -alpha, ply + 1);
+    const int score = -quiesce(-beta, -alpha, ply + 1, qs_depth - 1);
     pos.unmake_move();
     if (stopped_) return 0;
     if (score > best_score) {
