@@ -28,8 +28,8 @@ TUNE_PARAM(RFP_MARGIN, 72, 20, 250);
 // Correction-size RFP margin: when the correction histories move this
 // position's evaluation a long way, the static evaluation is less trusted,
 // so reverse futility needs CORR_RFP_PCT percent of that correction (in cp)
-// added to its margin. 0 = off (8.20).
-TUNE_PARAM(CORR_RFP_PCT, 50, 0, 200);
+// added to its margin. 0 = off (8.20). Failed H0 at 50.
+TUNE_PARAM(CORR_RFP_PCT, 0, 0, 200);
 // Reverse futility softening: return (eval + beta) / 2 instead of eval, as
 // 8.3.1 does for the quiescence stand pat (both cut on the net's guess
 // alone). 0 = off.

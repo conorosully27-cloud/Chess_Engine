@@ -11,6 +11,22 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Correction-size RFP margin, on 8.20 (Dec 2026)
+
+CORR_RFP_PCT 50 (swarm-pruning `d312351`, switched off; bench 817151,
+off 871502): the reverse futility margin grows by 50% of the absolute
+correction-history total (in cp), so positions whose static evaluation the
+correction histories move a long way are pruned less readily.
+
+- vs 8.20 at 40+0.4, SPRT [0,5], 4 cores: H0 after 1,328 games, W/L/D
+  86/97/1145, -2.9 +/- 5.9 Elo, LOS 16.8%, LLR -2.98, pentanomial
+  [1,68,536,59,0].
+
+Promise beforehand: 5/10. Why it failed: the corrected evaluation is already
+good enough for reverse futility; a bigger margin where the correction is
+large mostly costs nodes (bench -6%) without finding anything the cheaper
+search missed.
+
 ## Single-reply extension, on 8.19 (Dec 2026)
 
 SINGLE_REPLY_EXT 1 (swarm-pruning `e69ec5c`, switched off; bench 887402,
