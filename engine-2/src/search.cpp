@@ -148,7 +148,7 @@ TUNE_PARAM(CHECK_LMR, 1, 0, 1);
 // Late quiet moves are reduced a ply more at non-PV nodes whose static eval
 // is already EVAL_GAP_LMR_CP or more below alpha: a quiet move seldom makes up
 // that much. 0 = off (8.20).
-TUNE_PARAM(EVAL_GAP_LMR_CP, 200, 0, 1000);
+TUNE_PARAM(EVAL_GAP_LMR_CP, 0, 0, 1000);  // 200: H0 vs 8.20 at 40+0.4, -8.3
 // Late move reductions at the root: from the ROOT_LMR-th root move on, late
 // moves are reduced there too, as at any other main-line node, and searched
 // again in full if they beat alpha. 0 = off (8.17: never at the root).

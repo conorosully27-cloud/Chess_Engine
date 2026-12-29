@@ -246,6 +246,8 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Dec 29): eval-gap reductions** (`EVAL_GAP_LMR_CP` 200, `claude/swarm-worsen`): H0 vs 8.20 at 40+0.4 at 838 games, +45 -65 =728, -8.3 +/- 8.0, LOS 2.1% (see FAILED_EXPERIMENTS.md). Off.
+
 **Failed (Dec 29): futility value as the fail-low score** (`FUT_LIFT` 1, `claude/swarm-worsen`): vs 8.19 at 40+0.4, stopped level at 1,300 games when 8.20 landed: +83 -84 =1133, -0.3 +/- 6.2, LOS 46.6%, LLR -1.39 (see FAILED_EXPERIMENTS.md). Off.
 
 **Failed (Dec 28): null move only at cut nodes, alone** (`NULL_CUT_ONLY` 1, `claude/swarm-worsen`): vs 8.18 at 40+0.4, stopped flat at 1,002 games when 8.19 landed: +72 -68 =862, +1.4 +/- 7.1, LOS 65.0%, LLR -0.43 (see FAILED_EXPERIMENTS.md). Off (main's default 0).
@@ -420,6 +422,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
 | Opponent worsening in RFP (`claude/swarm-worsen`, own design) | `WORSEN_RFP` 30 | 819613 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 3,554 games, +0.2 +/- 3.9 (+13.6 +/- 9.6 at 8+0.08, 1,000 games); `FAILED_EXPERIMENTS.md` |
 | Opponent worsening in quiet futility (`claude/swarm-worsen`, own design) | `WORSEN_FUT` 30 | 929712 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,674 games, -0.5 +/- 4.4 (vs 8.16: +5.5 +/- 4.6, LOS 99.0%, 2,480 games, stopped for 8.17); `FAILED_EXPERIMENTS.md` |
+| Eval-gap reductions (`claude/swarm-worsen`, own code) | `EVAL_GAP_LMR_CP` 200 | 883021 (on 8.20) | **Rejected**: H0 vs 8.20 at 40+0.4, 838 games, -8.3 +/- 8.0; `FAILED_EXPERIMENTS.md` |
 | Futility value as the fail-low score (`claude/swarm-worsen`, own code) | `FUT_LIFT` 1 | 738094 (on 8.19) | **Rejected**: vs 8.19 at 40+0.4, stopped level at 1,300 games when 8.20 landed, -0.3 +/- 6.2, LOS 46.6%; `FAILED_EXPERIMENTS.md` |
 | Null move only at cut nodes, alone (`claude/swarm-worsen`) | `NULL_CUT_ONLY` 1 | 942344 (on 8.18) | **Rejected**: vs 8.18 at 40+0.4, stopped flat at 1,002 games when 8.19 landed, +1.4 +/- 7.1, LOS 65.0%; `FAILED_EXPERIMENTS.md` |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |

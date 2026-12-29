@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Eval-gap reductions (`EVAL_GAP_LMR_CP` 200), on 8.20 (Dec 2026)
+
+**Change** (commit `e060e4e`, `claude/swarm-worsen`, own code): at non-PV
+nodes whose static eval is 200 cp or more below alpha, late quiet moves get
+one more ply of reduction (a quiet move seldom makes up that much). Bench
+883021 on 8.20 (871502 off).
+
+**Result:** SPRT [0, 5] against 8.20 at 40+0.4, 4 at a time: **H0** at 838
+games, +45 -65 =728, **Elo -8.3 +/- 8.0**, LOS 2.1%, LLR -3.01.
+Pentanomial [1, 54, 330, 32, 2] (`~/matches/evalgap-820-ltc.log`).
+
+**Promise beforehand:** 4/10. **Why it failed:** clearly negative. The
+nodes far below alpha are where a quiet move must find the resource (a
+quiet threat, a defensive move) that the static eval can't see; reducing
+them more hides exactly those. Late move pruning, futility and the
+improving term already cut these nodes hard, so an extra ply is too much.
+If anything, the opposite (reduce less there) might be worth a look. Off
+(`EVAL_GAP_LMR_CP` 0), bench 871502 (= 8.20).
+
 ## Futility value as the fail-low score (`FUT_LIFT`), on 8.19 (Dec 2026)
 
 **Change** (`FUT_LIFT` 1, commit `f2be01e`, `claude/swarm-worsen`, own
