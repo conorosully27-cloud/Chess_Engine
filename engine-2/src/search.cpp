@@ -551,7 +551,12 @@ TUNE_PARAM(UPCOMING_REP, 0, 0, 1);
 // DRAW_JITTER: a repetition or fifty-move draw inside the search scores
 // +1 or -1 (from the node count) instead of 0, so lines into a draw are
 // not all tied and the search keeps looking past them. 0 = off (8.20).
-TUNE_PARAM(DRAW_JITTER, 0, 0, 1);
+TUNE_PARAM(DRAW_JITTER, 0, 0, 1);  // flat vs 8.20 (+0.4 over 1,940 games), off
+// CAPT_HIST_PRUNE: near the leaves (depth <= CAPT_HIST_PRUNE_DEPTH), once a
+// move has been searched, skip a capture whose capture history is below
+// -CAPT_HIST_PRUNE x depth: captures like it have kept failing here. 0 = off (8.21).
+TUNE_PARAM(CAPT_HIST_PRUNE, 3000, 0, 20000);
+TUNE_PARAM(CAPT_HIST_PRUNE_DEPTH, 4, 1, 8);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_COLLISION_MARGIN: protects deep current-generation TT entries from being
 // clobbered by much shallower writes from colliding keys (127 = always replace).
@@ -1302,6 +1307,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
                   : -SEE_CAPTURE_MARGIN * depth;
         if (!pos.see_ge(move, see_margin) && !gives_check()) continue;
       }
+      // Capture-history pruning (CAPT_HIST_PRUNE): captures that keep failing here.
+      if (CAPT_HIST_PRUNE && prune_node && depth <= CAPT_HIST_PRUNE_DEPTH && capt_entry && !move.is_promotion() &&
+          *capt_entry < -int(CAPT_HIST_PRUNE) * depth && !gives_check())
+        continue;
       // Capture futility: even winning this piece with room to spare can't reach alpha.
       if (prune_node && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
           static_eval + CAP_FUT_BASE + CAP_FUT_MARGIN * depth + SEE_VALUE[captured_type(pos, move)] + *capt_entry / 64 <= alpha &&
