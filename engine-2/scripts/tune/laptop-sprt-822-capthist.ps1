@@ -43,7 +43,10 @@ function Compile($on, $bench, $exe) {
   $text = Get-Content -Raw $search
   $pattern = "TUNE_PARAM\(CAPT_HIST_PRUNE, \d+,"
   if ($text -notmatch $pattern) { throw "CAPT_HIST_PRUNE not found: wrong branch?" }
-  Set-Content -NoNewline -Encoding ascii $search ($text -replace $pattern, "TUNE_PARAM(CAPT_HIST_PRUNE, $on,")
+  $text = $text -replace $pattern, "TUNE_PARAM(CAPT_HIST_PRUNE, $on,"
+  # Later tests on this branch: keep them off, so both engines are 8.22 apart from this switch.
+  $text = $text -replace "TUNE_PARAM\(FUT_IMPROVING, \d+,", "TUNE_PARAM(FUT_IMPROVING, 0,"
+  Set-Content -NoNewline -Encoding ascii $search $text
   $build = Join-Path $src "build"
   cmake -S $src -B $build -G Ninja -DCMAKE_BUILD_TYPE=Release | Out-Null
   if ($LASTEXITCODE) { throw "cmake configure failed in $src" }
