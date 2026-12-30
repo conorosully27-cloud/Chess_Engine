@@ -441,6 +441,7 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Countermove reductions (`claude/swarm-lmr`) | `COUNTER_LMR` 1 | 964806 (on 8.19) | **Stopped**: +0.8 +/- 6.4 vs 8.19 at 40+0.4 after 1,300 games, LLR -0.79 (`FAILED_EXPERIMENTS.md`) |
 | Losing-capture reductions (`claude/swarm-lmr`) | `CAPT_SEE_LMR` 1 | 951145 (on 8.20) | **Stopped**: +0.7 +/- 4.6 vs 8.20 at 40+0.4 after 2,878 games, LOS 62.1%, LLR -1.59 (`FAILED_EXPERIMENTS.md`) |
 | Advanced-pawn reductions (`claude/swarm-lmr`) | `PUSH_LMR` 1 | 908632 (on 8.21) | **H0**: -4.5 +/- 6.7 vs 8.21 at 40+0.4 after 1,150 games, LLR -3.02 (`FAILED_EXPERIMENTS.md`) |
+| Checking-capture reductions (`claude/swarm-lmr`) | `CHECK_CAPT_LMR` 1 | 801612 (on 8.22) | **H0**: -3.4 +/- 6.1 vs 8.22 at 40+0.4 after 1,434 games, LLR -3.00 (`FAILED_EXPERIMENTS.md`) |
 | Even-trade pruning in quiescence (`claude/swarm-tm-corr`) | `QS_FUT_MARGIN` 120 | 890519 (on 8.15) | **Accepted: 8.16** (vs 8.15 at 40+0.4: +4.7 +/- 4.0, LOS 98.9%, 3,400 games, LLR 2.59; released by the owner before H1) |
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |

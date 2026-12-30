@@ -628,7 +628,7 @@ TUNE_PARAM(CAPT_SEE_LMR, 0, 0, 2);
 TUNE_PARAM(PUSH_LMR, 0, 0, 2);
 // Checking-capture reductions: late captures that give check also get the
 // capture late move reduction, a ply less (as quiet checks). 0 = off.
-TUNE_PARAM(CHECK_CAPT_LMR, 1, 0, 1);
+TUNE_PARAM(CHECK_CAPT_LMR, 0, 0, 1);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {

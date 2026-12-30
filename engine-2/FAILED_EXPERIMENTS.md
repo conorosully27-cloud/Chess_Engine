@@ -11,6 +11,23 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Checking-capture reductions (`CHECK_CAPT_LMR` 1), on 8.21 and 8.22 (Dec 2026)
+
+**Change:** `CHECK_CAPT_LMR` 1 (commit `83af95c`, now off). Late captures
+that give check, which were never reduced, go through the capture late move
+reduction with a ply less (as quiet checks). Bench 801612 on 8.22; 798629
+(= 8.22) off.
+
+**Result:** 40+0.4, SPRT [0,5]: vs 8.21, +4.0 +/- 14.1 after 260 games
+(stopped when 8.22 landed); vs 8.22, **H0 after 1,434 games**, +96 -110
+=1228, -3.4 +/- 6.1, LOS 13.7%, LLR -3.00.
+
+**Promise:** 4/10.
+
+**Why it failed:** a capture with check is forcing and often decisive; even
+a late one is worth its full depth, and reducing it misses tactics that the
+node savings do not pay for.
+
 ## Advanced-pawn reductions (`PUSH_LMR` 1), on 8.21 (Dec 2026)
 
 **Change:** `PUSH_LMR` 1 (commit `84a186c`, now off). A late quiet pawn
