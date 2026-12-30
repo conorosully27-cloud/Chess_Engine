@@ -569,6 +569,9 @@ TUNE_PARAM(COUNTER_LMR, 0, 0, 2);
 // Losing-capture reductions: a late capture that loses material by SEE
 // gets CAPT_SEE_LMR plies more reduction. 0 = off.
 TUNE_PARAM(CAPT_SEE_LMR, 0, 0, 2);
+// Advanced-pawn reductions: a late quiet pawn move to its sixth or seventh
+// rank gets PUSH_LMR plies less late move reduction. 0 = off.
+TUNE_PARAM(PUSH_LMR, 1, 0, 2);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -1336,6 +1339,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         else if (COUNTER_LMR && move == counter_move) reduction -= COUNTER_LMR;  // the reply that refuted this move before
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
+        if (PUSH_LMR && type_of(piece) == PAWN && rank_of(relative_square(pos.side_to_move() == WHITE ? BLACK : WHITE, move.to())) >= 5)
+          reduction -= PUSH_LMR;  // an advanced pawn push: a passer on its way
         if (!improving && !in_check && !pv_node && legal >= IMPROVING_LMR_MOVE) reduction += IMPROVING_LMR;  // getting worse: late quiets matter less
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
