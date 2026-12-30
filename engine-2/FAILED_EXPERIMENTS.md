@@ -11,6 +11,21 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Advanced-pawn reductions (`PUSH_LMR` 1), on 8.21 (Dec 2026)
+
+**Change:** `PUSH_LMR` 1 (commit `84a186c`, now off). A late quiet pawn
+move to its sixth or seventh rank gets one ply less late move reduction.
+Bench 908632 on; 908474 (= 8.21) off.
+
+**Result:** 40+0.4 vs 8.21, SPRT [0,5]: **H0 after 1,150 games**, +67 -82
+=1001, -4.5 +/- 6.7, LOS 9.1%, LLR -3.02.
+
+**Promise:** 4/10.
+
+**Why it failed:** advanced pushes are rare and already searched early by
+history when they matter; searching the rest deeper costs time, and the
+net already sees passer strength, so the extra ply rarely changes the move.
+
 ## Losing-capture reductions (`CAPT_SEE_LMR` 1), on 8.20 (Dec 2026)
 
 **Change:** `CAPT_SEE_LMR` 1 (commit `6181cf5`, now off). Late captures that
