@@ -5,6 +5,18 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.21: late-capture limit in quiescence
+
+8.20 plus one search change (`src/search.cpp`, `QS_LATE_LIMIT` 3, own
+design, `claude/swarm-tm-corr`): out of check, once three captures have
+been searched at a quiescence node, the rest (ordered last by victim value
+and capture history) are skipped; promotions are still searched. Bench
+**908474** (8.20: 871502).
+
+Vs 8.20 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 2,052 games,
++164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01, pentanomial
+[0, 99, 790, 136, 1].
+
 ## 8.20: Wave-3 NPS cleanups, universal AVX2 PGO, and generation-aged 1-slot TT
 
 8.19 plus three pure 1-CPU upgrades:
@@ -112,6 +124,9 @@ released by the owner at 3,400 games under the LOS rule, before H1:
 +269 -223 =2908, **+4.7 +/- 4.0**, LOS 98.9%, LLR 2.59, Ptnml
 [2, 170, 1313, 210, 5] (`~/matches/qsfut-ltc.log`). Above 95% LOS since
 about game 1,100.
+The match was then stopped by the owner at 3,420 games (3,000+ games
+counted as enough): +271 -225 =2924, +4.7 +/- 4.0, LOS 98.8%, LLR 2.57,
+Ptnml [2, 172, 1319, 212, 5].
 
 Also `tests/search_test.cpp`: the MultiPV test's searches now start with
 `new_game()`, which clears the global eval cache; otherwise the second of
