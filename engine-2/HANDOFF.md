@@ -246,14 +246,12 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.19** (Dec 28) = 8.18 plus a cap on the
-correction histories' error (`CORR_ERROR_CAP_CP` 150, `src/search.cpp`: one
-search result teaches them a difference of at most 150 cp). Bench
-**871280**. Vs 8.18 at 40+0.4, SPRT [0, 5], cloud and laptop matches
-together, final: 2,800 games, +298 -264 =2238, **+4.2 +/- 5.3**, LOS 94.2%,
-LLR 1.20 (stopped by the owner, undecided). Released under the LOS rule at
-1,186 games, when it stood at +8.5 +/- 7.7, LOS 98.5%. New experiments go
-on top of 8.19.
+**Current best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
+late-capture limit in quiescence (`QS_LATE_LIMIT` 3, `src/search.cpp`: out
+of check, at most three captures per quiescence node; promotions still
+searched). Bench **908474**. Vs 8.20 at 40+0.4, SPRT [0, 5]: **H1** at
+2,052 games, +164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01. New
+experiments go on top of 8.21.
 
 **Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
 ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
@@ -413,12 +411,20 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Evasion reductions (`claude/swarm-lmr`) | `EVASION_LMR` 1 | 987435 (on 8.17) | **Stopped**: -6.0 +/- 10.9 vs 8.17 at 40+0.4 after 460 games, LLR -1.37 (`FAILED_EXPERIMENTS.md`) |
 | Second-move reductions (`claude/swarm-lmr`) | `LMR_SECOND` 1 | 832066 (on 8.18) | **Rejected**: -6.4 +/- 7.8 vs 8.18 at 40+0.4 after 980 games, LLR -2.77 (`FAILED_EXPERIMENTS.md`) |
 | Countermove reductions (`claude/swarm-lmr`) | `COUNTER_LMR` 1 | 964806 (on 8.19) | **Stopped**: +0.8 +/- 6.4 vs 8.19 at 40+0.4 after 1,300 games, LLR -0.79 (`FAILED_EXPERIMENTS.md`) |
+| Losing-capture reductions (`claude/swarm-lmr`) | `CAPT_SEE_LMR` 1 | 951145 (on 8.20) | **Stopped**: +0.7 +/- 4.6 vs 8.20 at 40+0.4 after 2,878 games, LOS 62.1%, LLR -1.59 (`FAILED_EXPERIMENTS.md`) |
 | Even-trade pruning in quiescence (`claude/swarm-tm-corr`) | `QS_FUT_MARGIN` 120 | 890519 (on 8.15) | **Accepted: 8.16** (vs 8.15 at 40+0.4: +4.7 +/- 4.0, LOS 98.9%, 3,400 games, LLR 2.59; released by the owner before H1) |
 | Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
 | Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
 | Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
+| Deep-quiescence recaptures only (`claude/swarm-tm-corr`, own design) | `QS_RECAP_PLY` 5 | 842484 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 3,810 games, -0.1 +/- 4.1 (8+0.08 screen: +6.6 +/- 10.3 at 1,000 games); `FAILED_EXPERIMENTS.md` |
+| Pawn-ending extension (`claude/swarm-tm-corr`, own design) | `PAWN_END_EXT` 1 | 904744 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,322 games, -3.4 +/- 6.2; `FAILED_EXPERIMENTS.md` |
+| Stale-hash IIR (`claude/swarm-tm-corr`) | `IIR_STALE_GAP` 4 | 953070 (on 8.16) | **Stopped**: duplicates `IIR_TT_GAP` (H0 on `claude/swarm-lmr`) |
+| Grandchild killer reset (`claude/swarm-tm-corr`, own design) | `KILLER_RESET` 1 | 897491 (on 8.17) | **Stopped** near H0 vs 8.17 at 40+0.4, 3,360 games, +1.1 +/- 4.1, LOS 70.6%, LLR -1.54; `FAILED_EXPERIMENTS.md` |
+| King-placement correction history (`claude/swarm-tm-corr`, own design) | `CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24 | 822381 (on 8.18) | **Stopped** flat vs 8.18 at 40+0.4, 1,020 games, +0.3 +/- 8.0, LOS 53.3%, LLR -0.64; `FAILED_EXPERIMENTS.md` |
+| Alpha-raise reductions (`claude/swarm-tm-corr`, own design) | `ALPHA_RAISE_LMR` 1 | 751027 (on 8.19) | **Stopped** flat vs 8.19 at 40+0.4, 1,300 games, +0.3 +/- 6.3, LOS 53.3%, LLR -1.10; `FAILED_EXPERIMENTS.md` |
+| Late-capture limit in quiescence (`claude/swarm-tm-corr`, own design) | `QS_LATE_LIMIT` 3 | 908474 (on 8.20) | **Accepted as 8.21**: H1 vs 8.20 at 40+0.4: 2,052 games, +164 -125 =1763, +6.6 +/- 5.1, LOS 99.4%, LLR 3.01, Ptnml [0, 99, 790, 136, 1] |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
