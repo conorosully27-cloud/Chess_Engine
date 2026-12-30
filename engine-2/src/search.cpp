@@ -609,8 +609,12 @@ TUNE_PARAM(DRAW_JITTER, 0, 0, 1);  // flat vs 8.20 (+0.4 over 1,940 games), off
 // CAPT_HIST_PRUNE: near the leaves (depth <= CAPT_HIST_PRUNE_DEPTH), once a
 // move has been searched, skip a capture whose capture history is below
 // -CAPT_HIST_PRUNE x depth: captures like it have kept failing here. 0 = off (8.21).
-TUNE_PARAM(CAPT_HIST_PRUNE, 3000, 0, 20000);
+TUNE_PARAM(CAPT_HIST_PRUNE, 0, 0, 20000);
 TUNE_PARAM(CAPT_HIST_PRUNE_DEPTH, 4, 1, 8);
+// FUT_IMPROVING: the quiet futility margin is FUT_IMPROVING cp wider when
+// the static evaluation is improving (better than two plies ago): a rising
+// position prunes fewer quiet moves. 0 = off (8.22).
+TUNE_PARAM(FUT_IMPROVING, 20, 0, 200);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_COLLISION_MARGIN: protects deep current-generation TT entries from being
 // clobbered by much shallower writes from colliding keys (127 = always replace).
@@ -1288,7 +1292,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const bool prune_node = (!pv_node || (PV_PRUNE && ply > 0)) && !in_check;
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
   const bool fut_node = prune_node && depth <= FUT_DEPTH;
-  const int fut_value = static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth);
+  const int fut_value = static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth) + (improving ? int(FUT_IMPROVING) : 0);
   // With FUT_HIST_DIV, `futile` means even the best history can't save a
   // quiet move here; fut_per_move means each quiet move is tested on its own.
   const bool futile = fut_node && fut_value + (FUT_HIST_DIV ? FUT_HIST_CLAMP : 0) <= alpha;
