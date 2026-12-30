@@ -101,6 +101,10 @@ TUNE_PARAM(SEE_CAPTURE_MARGIN, 67, 20, 300);
 // check that loses more than CHECK_SEE_MARGIN cp per ply of depth (SEE) near
 // the leaves is almost always a spite check; prune it too. 0 = off (8.21).
 TUNE_PARAM(CHECK_SEE_MARGIN, 120, 0, 500);
+// Futile bad checks: where futility or late move pruning would drop a quiet
+// move, a quiet check that also loses material (SEE < 0) is dropped as well;
+// checks are otherwise spared by both rules. 0 = off (8.22).
+TUNE_PARAM(FUT_BAD_CHECK, 1, 0, 1);
 // History-modulated quiet SEE pruning: shifts the quiet SEE threshold by
 // quiet_history / SEE_QUIET_HIST_DIV (clamped to <= 0 so SEE == 0 moves are
 // never pruned). 0 = off (8.12 behavior).
@@ -1316,6 +1320,11 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         picker.skip_quiets();
         continue;
       }
+      // Futile bad checks (FUT_BAD_CHECK): a quiet check past either rule
+      // above that also loses material.
+      if (FUT_BAD_CHECK && quiet && (futile || (prune_late && quiets_tried > lmp_quiets)) && gives_check() &&
+          !pos.see_ge(move, 0))
+        continue;
       int quiet_history = 0;
       const bool need_quiet_hist =
           prune_node && quiet &&
