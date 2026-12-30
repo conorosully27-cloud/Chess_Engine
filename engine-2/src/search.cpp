@@ -348,6 +348,10 @@ TUNE_PARAM(SINGLE_REPLY_EXT, 0, 0, 2);
 // history (or more below zero), at most two either way.
 TUNE_PARAM(CAPT_LMR_BASE, 128, 0, 300);
 TUNE_PARAM(CAPT_LMR_HISTORY, 3825, 500, 16000);
+// Late-capture reductions (new, own design; the main-search side of 8.21's
+// quiescence limit): a capture searched after LATE_CAPT_LMR others at the
+// node gets a ply more reduction. 0 = off.
+TUNE_PARAM(LATE_CAPT_LMR, 3, 0, 20);
 
 // ProbCut: from PROBCUT_DEPTH at a non-PV node, a capture that wins enough
 // material (SEE) and still beats beta + PROBCUT_MARGIN in a search
@@ -1449,6 +1453,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (cut_node) reduction += CUT_NODE_LMR;
         reduction -= std::clamp(*capt_entry / CAPT_LMR_HISTORY, -2, 2);
         if (move.from() == threat_sq) reduction -= THREAT_LMR;
+        if (LATE_CAPT_LMR && captures_count >= int(LATE_CAPT_LMR)) reduction++;  // several captures already tried
         reduction = std::clamp(reduction, 0, depth - 2);
       }
       if (lmr_surprised && reduction > 0) reduction--;  // the ordering here already missed one
