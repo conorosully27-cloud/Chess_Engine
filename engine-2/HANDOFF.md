@@ -603,7 +603,8 @@ seven were tested against 8.3 and the last against 8.3.1. Logs are
   63, LMR_HISTORY 5332, HIST_PRUNE_MARGIN 7398, SINGULAR_MARGIN 13,
   PROBCUT_MARGIN 163 (LMR_DIV 280 and NULL_EVAL_DIV 65 round to the
   current values). Bench 926697 (8.20: 871502). SPRT [0, 5] vs 8.20 at
-  40+0.4: running (`~/spsa820-40s.log`; diff in `~/spsa-820.diff`).
+  40+0.4: stopped by the owner at 2,320 games, +2.7 ± 5.0, LLR 0.15
+  (diff in `~/spsa-820.diff`). Worth retrying with the finished tune.
 
 None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
 the owner logs failures there only on request.
