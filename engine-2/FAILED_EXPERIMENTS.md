@@ -11,6 +11,23 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Eval-gap reductions reversed (`EVAL_GAP_LMR_DIR` -1), on 8.20 (Dec 2026)
+
+**Change** (commit `1fb57ff`, `claude/swarm-worsen`): the opposite of the
+failed eval-gap reduction below. At non-PV nodes whose static eval is 200 cp
+or more below alpha, late quiet moves get one ply *less* reduction (they are
+where a quiet resource the eval can't see must be found). Bench 815452 on
+8.20 (871502 off).
+
+**Result:** SPRT [0, 5] against 8.20 at 40+0.4, 4 at a time. Stopped at
+2,060 games when 8.21 landed: +141 -133 =1786, **Elo +1.4 +/- 4.9**, LOS
+70.7%, LLR -0.93 (`~/matches/evalgapless-820-ltc.log`).
+
+**Promise beforehand:** 4/10. **Why it failed:** level, though the +1
+version lost 8 Elo, so reductions at these nodes matter in one direction
+only: more is harmful, less buys nothing measurable. Below the ~80% LOS bar
+to retest on 8.21. Off (`EVAL_GAP_LMR_CP` 0), bench 871502 (= 8.20).
+
 ## Eval-gap reductions (`EVAL_GAP_LMR_CP` 200), on 8.20 (Dec 2026)
 
 **Change** (commit `e060e4e`, `claude/swarm-worsen`, own code): at non-PV
