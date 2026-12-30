@@ -104,7 +104,7 @@ TUNE_PARAM(CHECK_SEE_MARGIN, 120, 0, 500);
 // Futile bad checks: where futility or late move pruning would drop a quiet
 // move, a quiet check that also loses material (SEE < 0) is dropped as well;
 // checks are otherwise spared by both rules. 0 = off (8.22).
-TUNE_PARAM(FUT_BAD_CHECK, 1, 0, 1);
+TUNE_PARAM(FUT_BAD_CHECK, 0, 0, 1);
 // History-modulated quiet SEE pruning: shifts the quiet SEE threshold by
 // quiet_history / SEE_QUIET_HIST_DIV (clamped to <= 0 so SEE == 0 moves are
 // never pruned). 0 = off (8.12 behavior).

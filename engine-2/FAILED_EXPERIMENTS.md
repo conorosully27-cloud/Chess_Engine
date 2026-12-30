@@ -11,6 +11,23 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Futile bad checks, on 8.22 (Dec 2026)
+
+FUT_BAD_CHECK 1 (swarm-pruning `7443252`, switched off; bench 781672, off
+798629): a quiet check that futility or late move pruning would already
+skip if it were not a check, and that also loses material (SEE < 0), is
+pruned too.
+
+- vs 8.22 at 40+0.4, SPRT [0,5], 4 cores: H0 at 1,534 games, W/L/D
+  95/107/1332, -2.7 +/- 5.8 Elo, LOS 17.9%, LLR -2.95, pentanomial
+  [0,90,600,76,1]. Led +20 after 300 games, then fell back (nothing
+  changed mid-run: same processes, binaries and settings throughout).
+
+Promise beforehand: 5/10. Why it failed: 8.22's check SEE pruning
+(CHECK_SEE_MARGIN) already drops the checks that lose a lot near the
+leaves; the ones left are cheap and occasionally the only way to keep the
+initiative, so pruning them saves little and loses the odd tactic.
+
 ## Cut-node LMP, on 8.20 (Dec 2026)
 
 LMP_CUT_PCT 75 (swarm-pruning `b91c0e4`, switched off; bench 1019864, off
