@@ -97,6 +97,10 @@ TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
 TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
 TUNE_PARAM(SEE_CAPTURE_MARGIN, 67, 20, 300);
+// Check SEE pruning: checking moves are spared by every pruning rule, but a
+// check that loses more than CHECK_SEE_MARGIN cp per ply of depth (SEE) near
+// the leaves is almost always a spite check; prune it too. 0 = off (8.21).
+TUNE_PARAM(CHECK_SEE_MARGIN, 120, 0, 500);
 // History-modulated quiet SEE pruning: shifts the quiet SEE threshold by
 // quiet_history / SEE_QUIET_HIST_DIV (clamped to <= 0 so SEE == 0 moves are
 // never pruned). 0 = off (8.12 behavior).
@@ -1336,7 +1340,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         const int see_margin =
             quiet ? std::min(0, -SEE_QUIET_MARGIN * depth * depth - (SEE_QUIET_HIST_DIV > 0 ? quiet_history / SEE_QUIET_HIST_DIV : 0))
                   : -SEE_CAPTURE_MARGIN * depth;
-        if (!pos.see_ge(move, see_margin) && !gives_check()) continue;
+        if (!pos.see_ge(move, see_margin) &&
+            (!gives_check() || (CHECK_SEE_MARGIN && !pos.see_ge(move, -int(CHECK_SEE_MARGIN) * depth))))
+          continue;
       }
       // Capture futility: even winning this piece with room to spare can't reach alpha.
       if (prune_node && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
