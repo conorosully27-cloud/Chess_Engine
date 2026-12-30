@@ -500,7 +500,9 @@ TUNE_PARAM(QS_RECAP_PLY, 0, 0, 20);
 // QS_LATE_LIMIT captures have been searched at a node, the rest (ordered
 // last by victim value and capture history) are skipped; promotions are
 // still searched. 0 = off.
-TUNE_PARAM(QS_LATE_LIMIT, 2, 0, 20);  // 3 in 8.21; testing 2
+TUNE_PARAM(QS_LATE_LIMIT, 3, 0, 20);  // 2: negative vs 8.21 (FAILED_EXPERIMENTS.md)
+// Checking captures are exempt from the limit (new, own design). 0 = off.
+TUNE_PARAM(QS_LATE_CHECK_EXEMPT, 1, 0, 1);
 // IIR_STALE_GAP (new): internal iterative reduction also at cut nodes whose
 // remembered best move comes from a search more than this many plies
 // shallower; such a move is little better than none. 0 = off.
@@ -1598,7 +1600,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
       // Deep in quiescence: only recaptures on the last move's square.
       if (recapture_sq != NO_SQUARE && move.to() != recapture_sq) continue;
       // Enough captures tried here already: the later ones rarely matter.
-      if (QS_LATE_LIMIT && legal >= int(QS_LATE_LIMIT)) continue;
+      if (QS_LATE_LIMIT && legal >= int(QS_LATE_LIMIT) && !(QS_LATE_CHECK_EXEMPT && pos.gives_check(move))) continue;
       // Delta pruning: even winning this piece outright wouldn't reach alpha.
       const PieceType victim = captured_type(pos, move);
       if (best_score + ORDER_VALUE[victim] + 200 < alpha) continue;

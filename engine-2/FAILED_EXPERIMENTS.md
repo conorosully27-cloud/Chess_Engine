@@ -11,6 +11,21 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Late-capture limit 2 in quiescence, on 8.21 (Dec 2026) (stopped, negative)
+
+**Change** (`QS_LATE_LIMIT` 2 instead of 8.21's 3, own design): quiescence
+stops after two captures per node instead of three. Bench 696772; 908474
+(= 8.21) at 3.
+
+**Result:** SPRT [0, 5] against 8.21 at 40+0.4, 4 at a time, **stopped**
+by the coordinator at 822 games: +60 -63 =699, **Elo -1.3 +/- 8.0**, LOS
+37.8%, LLR -1.11. Pentanomial [0, 46, 324, 39, 2]
+(`~/matches/qslate2-ltc.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** too tight. The third
+capture is often the one that matters (a second attacker on the same
+target, or the recapture after an exchange), and two cuts it. Back to 3.
+
 ## Alpha-raise reductions, on 8.19 (Dec 2026) (stopped, flat)
 
 **Change** (`ALPHA_RAISE_LMR` 1, own design): once a move at a node has
