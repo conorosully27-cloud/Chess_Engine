@@ -252,14 +252,42 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 19): quiet check-escape pruning in quiescence** (`QS_EVASION_PRUNE`, now 0): stopped by the owner near H0 vs 8.11 at 1,738 games, -1.4 +/- 5.3 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Dec 20): table ProbCut** (`TT_PROBCUT_MARGIN`, now 0; swarm-pruning `108de63`): stopped by the owner near H0 vs 8.12 at 400 games, -15.7 +/- 10.6, LLR -2.83 (see FAILED_EXPERIMENTS.md).
+
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
+**Failed (Dec 28): score-based negative extension** (SING_SCORE_NEG_EXT 1; swarm-pruning `08b4e45`, switched off): vs 8.17 at 40+0.4, H0 at 1,048 games, -4.6 +/- 6.7, LOS 8.9%, LLR -2.97 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 30): cut-node LMP** (LMP_CUT_PCT 75; swarm-pruning `b91c0e4`, switched off): vs 8.20 at 40+0.4, 1,598 games, -2.0 +/- 5.9, LOS 25.7%, LLR -2.43, stopped when 8.21 landed (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 29): correction-size RFP margin** (CORR_RFP_PCT 50; swarm-pruning `d312351`, switched off): H0 vs 8.20 at 40+0.4, 1,328 games, -2.9 +/- 5.9, LOS 16.8% (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 29): single-reply extension** (SINGLE_REPLY_EXT 1; swarm-pruning `e69ec5c`, switched off): vs 8.19 at 40+0.4, 1,300 games, +1.9 +/- 6.4, LOS 71.8%, LLR -0.30, stopped when 8.20 landed (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 28): passed-pawn reductions** (PASSED_LMR 1; swarm-pruning `78eb7d1`, switched off): vs 8.18 at 40+0.4, 1,000 games, -4.2 +/- 7.7, LOS 14.4%, LLR -2.13, stopped as negative when testing moved to 8.19 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 27): stronger negative extension** (TT_NEG_EXT_EXTRA 1; swarm-pruning `751a8ec`, switched off): vs 8.17 at 40+0.4, H0 at 1,558 games, -3.4 +/- 6.0, LOS 13.9%, LLR -3.03 (vs 8.16: +1.8 +/- 7.7 at 958 games and +2.3 +/- 6.4 at 1,200 games, both cut short; see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 26): null-move verification** (NULL_VERIFY_DEPTH 10; swarm-pruning `250c2a3`, switched off): vs 8.16 at 40+0.4, H0 at 4,644 games, +0.6 +/- 3.5, LOS 63.3%, LLR -3.06 (vs 8.15: +1.4 +/- 11.8 at 482 games before testing moved to 8.16; see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 25): ProbCut margin cut when improving** (PROBCUT_IMPROVING 60; swarm-pruning `d5187de`, switched off): vs 8.15, -3.1 +/- 8.7 at 1,340 games at 8+0.08 (stopped by the owner), H0 at 40+0.4 at 1,488 games, -3.5 +/- 6.2, LLR -2.95 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 24): deeper RFP with quadratic margin** (RFP_DEEP_DEPTH 7, RFP_DEEP_QUAD 30; swarm-pruning `3e10f13`, switched off): vs 8.15, +3.1 +/- 9.0 at 1,120 games at 8+0.08 (stopped by the owner), H0 at 40+0.4 at 854 games, -8.1 +/- 8.2, LLR -2.95 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 24): SPSA of 14 pruning/extension values** (30+0.3, 6,000 pairs on 8.12; swarm-pruning `6c73bf3`, reverted): stopped by the owner vs 8.14, -7.6 +/- 10.9 at 780 games at 8+0.08, and +0.3 +/- 4.7 at 2,618 games at 40+0.4, LLR -1.92 (see FAILED_EXPERIMENTS.md).
+
+**Current best: ChessMcEngineFace 8.22** (Dec 30) = 8.21 plus check SEE
+pruning (`CHECK_SEE_MARGIN` 120, `src/search.cpp`: within SEE-pruning depth,
+a checking move whose SEE loses more than 120 cp per ply of depth is pruned;
+checks were exempt before). Bench **798629**. Vs 8.21 at 40+0.4, SPRT
+[0, 5]: **H1** at 1,328 games, +101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%,
+LLR 3.05. New experiments go on top of 8.22.
+
+**Previous best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
 late-capture limit in quiescence (`QS_LATE_LIMIT` 3, `src/search.cpp`: out
 of check, at most three captures per quiescence node; promotions still
 searched). Bench **908474**. Vs 8.20 at 40+0.4, SPRT [0, 5]: **H1** at
-2,052 games, +164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01. New
-experiments go on top of 8.21.
+2,052 games, +164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01.
 
 **Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
 ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
