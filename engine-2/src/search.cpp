@@ -183,6 +183,12 @@ TUNE_PARAM(NULL_VERIFY_DEPTH, 0, 0, 40);
 // Null move only at cut nodes (null-window nodes expected to fail high).
 // 0 = off (8.17: at every null-window node).
 TUNE_PARAM(NULL_CUT_ONLY, 0, 0, 1);
+// Shallow null-move margin: near the leaves a null move also needs the
+// static evaluation at least NULL_SE_BASE - NULL_SE_SLOPE * depth above
+// beta, so a pass just barely above beta at low depth (where it rarely
+// holds and costs a search) is skipped. 0 = off (8.22).
+TUNE_PARAM(NULL_SE_BASE, 120, 0, 400);
+TUNE_PARAM(NULL_SE_SLOPE, 15, 0, 60);
 // Threat-aware reductions: when the null move fails, the reply that refuted
 // it is the opponent's threat. If it captures one of our pieces, moves of
 // that piece (getting it out of the way) are reduced THREAT_LMR plies less.
@@ -1177,7 +1183,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // Null move: if passing still leaves us at or above beta, a real move
       // would too. Not without pieces, where passing could be best (zugzwang).
       if (!after_null && depth >= 3 && eval >= beta && (!NULL_CUT_ONLY || cut_node) && has_pieces(pos) &&
-          ply >= null_min_ply_ &&
+          ply >= null_min_ply_ && (!NULL_SE_BASE || static_eval >= beta + int(NULL_SE_BASE) - int(NULL_SE_SLOPE) * depth) &&
           !(NULL_TT_GUARD && tt_bound == BOUND_UPPER && tt_score < beta)) {
         const int reduction = (depth >= 7 ? 3 : 2) + (depth >= NULL_DEEP_START ? 1 + (depth - NULL_DEEP_START) / NULL_DEEP_DIV : 0) +
                               (NULL_EVAL_DIV > 0 ? std::min((eval - beta) / std::max(int(NULL_EVAL_DIV), 1), int(NULL_EVAL_MAX)) : 0);
