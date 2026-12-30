@@ -188,6 +188,223 @@ run, finishing at exactly 50% with a symmetric pentanomial. The newer
 net probably already gives the side that is better enough confidence,
 so the bias adds nothing. It also made the combined candidate no better
 (entry below).
+## Cut-node LMP, on 8.20 (Dec 2026)
+
+LMP_CUT_PCT 75 (swarm-pruning `b91c0e4`, switched off; bench 1019864, off
+871502): at expected cut nodes, late move pruning keeps only 75% of its
+usual quiet-move count, on the view that a cut node whose early quiets have
+all failed is really an all node.
+
+- vs 8.20 at 40+0.4, SPRT [0,5], 4 cores: 1,598 games, W/L/D 122/131/1345,
+  -2.0 +/- 5.9 Elo, LOS 25.7%, LLR -2.43, pentanomial [0,98,614,85,2].
+  Stopped when 8.21 landed.
+
+Promise beforehand: 4/10. Why it failed: cut nodes already get extra LMR
+(CUT_NODE_LMR), so the late quiets there are searched shallowly anyway;
+pruning them outright saves little and loses the odd refutation.
+
+## Correction-size RFP margin, on 8.20 (Dec 2026)
+
+CORR_RFP_PCT 50 (swarm-pruning `d312351`, switched off; bench 817151,
+off 871502): the reverse futility margin grows by 50% of the absolute
+correction-history total (in cp), so positions whose static evaluation the
+correction histories move a long way are pruned less readily.
+
+- vs 8.20 at 40+0.4, SPRT [0,5], 4 cores: H0 after 1,328 games, W/L/D
+  86/97/1145, -2.9 +/- 5.9 Elo, LOS 16.8%, LLR -2.98, pentanomial
+  [1,68,536,59,0].
+
+Promise beforehand: 5/10. Why it failed: the corrected evaluation is already
+good enough for reverse futility; a bigger margin where the correction is
+large mostly costs nodes (bench -6%) without finding anything the cheaper
+search missed.
+
+## Single-reply extension, on 8.19 (Dec 2026)
+
+SINGLE_REPLY_EXT 1 (swarm-pruning `e69ec5c`, switched off; bench 887402,
+off 871280): in check with exactly one legal reply, search one ply deeper
+at any depth, on top of the check extension (not at the root, not past
+ply MAX_PLY/2, not in singular-verification searches).
+
+- vs 8.19 at 40+0.4, SPRT [0,5], 4 cores: 1,300 games, W/L/D 96/89/1115,
+  +1.9 +/- 6.4 Elo, LOS 71.8%, LLR -0.30. Stopped when 8.20 landed; LOS
+  below the ~80% bar to carry it over.
+
+Promise beforehand: 4/10. Why it failed: the check extension already covers
+most forced lines, and single-reply positions are rare, so the effect is
+too small to measure in a reasonable number of games.
+
+## Passed-pawn reductions, on 8.17 and 8.18 (Dec 2026)
+
+**Change** (commit `78eb7d1` on `claude/swarm-pruning`, switch `PASSED_LMR`,
+now 0 = off): a quiet push of a passed pawn to the fifth rank or beyond (from
+the mover's side) gets one ply less late move reduction. Bench on 8.18 903346
+(off: 912657).
+
+**Results** (SPRT [0,5], 40+0.4): vs 8.17, 740 games, +0.9 +/- 9.9, LLR -0.31,
+stopped when testing moved to 8.18. Vs 8.18, 1,000 games, -4.2 +/- 7.7 Elo,
+LOS 14.4%, LLR -2.13, W/L/D 69/81/850, pentanomial [3, 59, 387, 49, 2];
+stopped as clearly negative when testing moved to 8.19.
+
+**Prior:** 4/10.
+
+**Why it failed:** the history and the network already keep good passed-pawn
+pushes from being reduced much; a fixed extra ply for every advanced passer
+mostly spends time on pushes that don't matter.
+
+## Score-based negative extension, on 8.17 (Dec 2026)
+
+**Change** (commit `08b4e45` on `claude/swarm-pruning`, switch
+`SING_SCORE_NEG_EXT`, now 0 = off): in the singular block, at nodes that are
+not cut nodes and where tt_score < beta, when the singular test's score reaches
+tt_score (the alternatives are as good as the hash move), the hash move gets
+extension -1. Bench 863546 (off: 964119).
+
+**Results** (SPRT [0,5] vs 8.17, 40+0.4): **H0** at 1,048 games, -4.6 +/- 6.7
+Elo, LOS 8.9%, LLR -2.97, W/L/D 64/78/906, pentanomial [0, 61, 416, 47, 0].
+
+**Prior:** 4/10.
+
+**Why it failed:** at PV and all-nodes the hash move is still usually the best
+move even when the alternatives match its score at half depth; searching it
+shallower loses accuracy where it matters most. This and the stronger negative
+extension (also H0 on 8.17) suggest the existing negative extensions are
+already at the right strength; leave this block alone.
+
+## Stronger negative extension off the main line, on 8.17 (Dec 2026)
+
+**Change** (commit `751a8ec` on `claude/swarm-pruning`, merged onto 8.17 at
+`03b6705`; switch `TT_NEG_EXT_EXTRA`, now 0 = off): in the singular block, when
+the singular test fails (the alternatives reach singular_beta) and tt_score >=
+beta, non-PV nodes search the hash move 2 plies shallower instead of 1. PV
+nodes keep -1. Bench 890525 on 8.17 (off: 964119); 835799 on 8.16 (off:
+890519).
+
+**Results** (SPRT [0,5], 40+0.4):
+- vs 8.16: 958 games, +1.8 +/- 7.7, LLR -0.22 (lost to a container restart);
+  a fresh run stopped at 1,200 games when testing moved to 8.17, +2.3 +/- 6.4,
+  LLR -0.09.
+- vs 8.17: **H0** at 1,558 games, -3.4 +/- 6.0 Elo, LOS 13.9%, LLR -3.03,
+  W/L/D 121/136/1301, pentanomial [1, 98, 597, 81, 2].
+
+**Prior:** 4/10.
+
+**Why it failed:** about zero on 8.16 and slightly negative on 8.17. A hash
+move that beats beta while the alternatives also hold is often still the best
+move; cutting its depth by two saves little and sometimes misses the refutation.
+The -1 already in place seems to be the right amount.
+
+## Null-move verification, on 8.16 (Dec 2026)
+
+**Change** (commit `250c2a3` on `claude/swarm-pruning`, switch
+`NULL_VERIFY_DEPTH`, now 0 = off): from depth 10, a null move that fails high
+is checked by a normal search at the reduced depth with null moves banned for
+the next 3/4 of that depth in plies (`null_min_ply_`); the cut is taken only if
+the check also fails high. Guards against zugzwang. Bench 891050 on 8.16 (off:
+890519).
+
+**Results** (SPRT [0,5]):
+- vs 8.15: 8+0.08, 102 games, +23.9 +/- 30.1 (stopped); 40+0.4 stopped at
+  482 games when testing moved to 8.16, +1.4 +/- 11.8, LLR -0.15.
+- vs 8.16 at 40+0.4: a first run lost 70 games to a container restart (60
+  logged, -11.6 +/- 42.5); the fresh run reached **H0** at 4,644 games,
+  +0.6 +/- 3.5 Elo, LOS 63.3%, LLR -3.06, W/L/D 348/340/3956, pentanomial
+  [4, 258, 1789, 268, 3].
+
+**Prior:** 4/10.
+
+**Why it failed:** about zero Elo. At depth >= 10 a verified null-move cut
+seldom differs from the plain one, and NNUE plus the existing non-pawn-material
+guard already keep the null move out of most zugzwang positions; the extra
+verify searches cost about as much as the rare save gains.
+
+## ProbCut margin cut when improving, on 8.15 (Dec 2026)
+
+**Change** (commit `d5187de` on `claude/swarm-pruning`, switch
+`PROBCUT_IMPROVING`, now 0 = off): when the static eval is improving, ProbCut
+uses beta + PROBCUT_MARGIN - 60 instead of beta + PROBCUT_MARGIN (190), so
+ProbCut is tried and passes more readily. Bench 784187 (off: 907235).
+
+**Results** (SPRT [0,5] vs 8.15):
+- 8+0.08: stopped by the owner at 1,340 games, -3.1 +/- 8.7, LLR -1.43,
+  pentanomial [8, 122, 420, 114, 6].
+- 40+0.4: **H0** at 1,488 games, -3.5 +/- 6.2 Elo, LOS 13.5%, LLR -2.95,
+  pentanomial [5, 82, 583, 71, 3].
+
+**Prior:** 4/10.
+
+**Why it failed:** a lower margin only makes ProbCut cut more often on weaker
+evidence; with the null move, RFP and the improving terms already acting on
+these nodes, the extra cuts were slightly wrong more often than they saved
+time. A higher margin when not improving (the other direction) is untried.
+
+## Deeper reverse futility with a quadratic margin, on 8.15 (Dec 2026)
+
+**Change** (commit `3e10f13` on `claude/swarm-pruning`, switch
+`RFP_DEEP_DEPTH`, now 0 = off): reverse futility also cuts at depths 5-7
+(RFP_DEPTH 4 < depth <= RFP_DEEP_DEPTH 7), with RFP_DEEP_QUAD 30 cp times
+(depth - 4)^2 added to the usual linear margin, so deeper cuts need a clearly
+bigger lead. This was the RFP half alone of an earlier bundled test (deeper RFP
+at depth 7, linear margin, plus an LMR change: H0). Bench 826540 (off: 907235).
+
+**Results** (SPRT [0,5] vs 8.15):
+- 8+0.08: stopped by the owner at 1,120 games, +3.1 +/- 9.0, LLR 0.14.
+- 40+0.4: **H0** at 854 games, -8.1 +/- 8.2 Elo, LOS 2.6%, LLR -2.95,
+  pentanomial [1, 59, 327, 39, 1].
+
+**Prior:** 4/10.
+
+**Why it failed:** even with an extra 30/120/270 cp on top of the margin at
+depths 5/6/7, static eval is not reliable enough to skip a 5-7 ply search at
+long time control; it lost more clearly at 40s than at 8s. Two tries at deeper
+RFP (linear and quadratic margins) have now failed, so drop it.
+
+## SPSA of 14 pruning/extension values, applied on 8.14 (Dec 2026)
+
+**Change** (commit `6c73bf3` on `claude/swarm-pruning`, tune script
+`scripts/tune/cloud-spsa-812-30s.sh`): a 6,000-pair SPSA at 30+0.3 on 8.12, with
+these rounded values set as defaults on 8.14: RFP_MARGIN 72->83, IMPROVING_RFP
+53->59, FUT_BASE -3->14, FUT_MARGIN 94 (unchanged), LMP_SCALE 69->55,
+SEE_QUIET_MARGIN 10->9, SEE_CAPTURE_MARGIN 67->84, CAP_FUT_BASE 150->157,
+CAP_FUT_MARGIN 110->99, NULL_EVAL_DIV 65->66, SINGULAR_MARGIN 12->11,
+DOUBLE_EXT_MARGIN 20->15, TRIPLE_EXT_MARGIN 100->96, PROBCUT_MARGIN 190->186.
+Bench 867311 -> 909492.
+
+**Result:**
+- 8+0.08 vs 8.14 (SPRT [0, 5]): stopped by the owner at 780 games, +86 -103
+  =591, **-7.6 +/- 10.9**, LLR -1.63 (`~/matches/spsa814-stc.log`).
+- 40+0.4 vs 8.14 (SPRT [0, 5]): stopped by the owner at 2,618 games, +206 -204
+  =2208, **+0.3 +/- 4.7**, LOS 54%, LLR -1.92, pentanomial [2, 153, 999, 151, 4]
+  (`~/matches/spsa814-ltc.log`). It peaked near LOS 93% at 1,260 games, then
+  settled back to zero.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. The values had already been tuned a few times and sit
+near a local optimum. The SPSA moved them, mostly trading margins against
+each other (safer RFP, futility and SEE-capture; more aggressive LMP and
+capture futility), with no net gain. The tune also ran on 8.12, and 8.13/8.14
+changed LMR, which shifts what these values should be. Reverted; bench back
+to 8.14's 867311 (now merged with 8.15).
+
+## Table ProbCut, on 8.12 (Dec 2026)
+
+**Change** (`TT_PROBCUT_MARGIN` 400, `TT_PROBCUT_SLACK` 4, commit `108de63` on
+`claude/swarm-pruning`): at non-PV nodes, a stored lower bound from a search up
+to 4 plies shallower that beats beta by 400 cp returns a cutoff (score - 400)
+without searching, before reverse futility. Bench 882458 -> 981775 (+11%).
+
+**Result:** SPRT [0, 5] against 8.12 at 40+0.4, 4 at a time, stopped by the
+owner at 400 games just short of H0: +15 -33 =352, **Elo -15.7 +/- 10.6**, LOS
+0.2%, LLR -2.83, pentanomial [0, 29, 160, 11, 0] (`~/matches/ttprobcut-812.log`).
+
+**Prior:** 4/10.
+
+**Commentary:** clearly negative. Shallow lower bounds are not reliable enough
+to cut on even with a 400 cp margin: the cut skips the real search (and its
+table store and history updates) in positions where the shallow result was
+wrong, and the bench grew 11%, so the lost information cost more search
+elsewhere. Off (`TT_PROBCUT_MARGIN` 0, bench 882458 = 8.12).
 ## Alpha-raise reductions, on 8.19 (Dec 2026) (stopped, flat)
 
 **Change** (`ALPHA_RAISE_LMR` 1, own design): once a move at a node has
