@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Failed: capture history weighted 200% in capture ordering (Dec 30, swarm-ordering)
+
+`CAPT_ORDER_PCT` 200 (commit 4547746): vs 8.20 stopped for 8.21 at 2,880 games, +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64; vs 8.21 stopped for 8.22 at 1,380 games, +101 -101 =1178, 0.0 +/- 6.4, LOS 50.0%, LLR -1.16. Switched off (100). Details in FAILED_EXPERIMENTS.md.
+
 ## Failed: quiescence capture history (Dec 29, swarm-ordering)
 
 `QS_CAPT_BONUS` 100 (commit dd20d45): vs 8.18 +6.4 +/- 7.1 at 980 games (stopped for 8.19); vs 8.19 stopped for 8.20 at 1,320 games, +97 -101 =1122, -1.1 +/- 6.6, LOS 37.7%, LLR -1.55. Switched off (0). Details in FAILED_EXPERIMENTS.md.

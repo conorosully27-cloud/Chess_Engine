@@ -61,8 +61,8 @@ TUNE_PARAM(GOOD_CAPT_HIST_DIV, 0, 0, 1024);
 // the capture history added to MVV-LVA is scaled by CAPT_ORDER_PCT percent
 // (history / CAPT_HIST_DIV at 100). At 200 a well-proven capture can pass
 // one of a larger victim. Ordering only (pruning and reductions read the
-// raw history). 100 = off (8.20).
-TUNE_PARAM(CAPT_ORDER_PCT, 200, 0, 800);
+// raw history). 100 = off. 200: +3.1 vs 8.20 but 0.0 vs 8.21 at 40+0.4, FAILED_EXPERIMENTS.md.
+TUNE_PARAM(CAPT_ORDER_PCT, 100, 0, 800);
 
 namespace {
 // The square the opponent's last move went to, or -1 after a null move or at the start.
