@@ -21,6 +21,112 @@ code can be recovered), the results, how promising it looked beforehand
 
 **Commentary:** the early lead vs 8.18 did not hold on 8.19 (correction-history cap). Quiescence cutoffs are shallow and plentiful, so their bonus may swamp the deeper main-search signal in the shared table.
 
+## Alpha-raise reductions, on 8.19 (Dec 2026) (stopped, flat)
+
+**Change** (`ALPHA_RAISE_LMR` 1, own design): once a move at a node has
+raised alpha without cutting off (so a PV node already holds a good move),
+later quiet moves get one more ply of late-move reduction. Bench 751027
+with it on; 871280 (= 8.19) off.
+
+**Result:** SPRT [0, 5] against 8.19 at 40+0.4, 4 at a time, **stopped**
+at 1,300 games when the owner moved all tests to 8.20: +93 -92 =1115,
+**Elo +0.3 +/- 6.3**, LOS 53.3%, LLR -1.10. Pentanomial
+[3, 62, 516, 69, 0] (`~/matches/alpharaise-ltc.log`). It led +13 at 260
+games and faded to even.
+
+**Promise beforehand:** 5/10. **Why it failed:** it only acts at PV
+nodes, which are a small share of the tree, and there the existing PV
+reduction discount and the history terms already set the depth; one more
+ply on the late quiets saved little and missed about as much. Switched off
+(`ALPHA_RAISE_LMR` 0).
+
+## King-placement correction history, on 8.18 (Dec 2026) (stopped, flat)
+
+**Change** (`CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24, commit on
+`claude/swarm-tm-corr` after `7af9d75`, own design): an eighth correction
+table keyed only by the two king squares, per side to move (2 x 4,096
+entries), learning at 10% speed and held within +/-24 cp. Bench 822381
+with it on; 912657 (= 8.18) off.
+
+**Result:** SPRT [0, 5] against 8.18 at 40+0.4, 4 at a time, **stopped**
+at 1,020 games when the owner moved all tests to 8.19: +89 -88 =843,
+**Elo +0.3 +/- 8.0**, LOS 53.3%, LLR -0.64. Pentanomial
+[2, 63, 380, 62, 3] (`~/matches/kingcorr-ltc.log`). It was -9.9 at 280
+games and climbed back to even.
+
+**Promise beforehand:** 4/10. **Why it failed:** nothing to learn. The
+king squares are already in every network input (king buckets) and in
+the pawn and non-pawn correction keys' positions, so a table on them
+alone finds no consistent error. Not retried on 8.19, whose own change is
+to correction history. Switched off (`CORR_KING_RATE` 0).
+
+## Grandchild killer reset, on 8.17 (Dec 2026) (stopped near H0)
+
+**Change** (`KILLER_RESET` 1, commit `9b36d99`, own design): on entering a
+node, the two killer slots two plies down are cleared, so each grandchild
+subtree starts its killers fresh instead of inheriting ones from an
+unrelated sibling subtree. Bench 897491 with it on; 964119 (= 8.17) off.
+
+**Result:** SPRT [0, 5] against 8.17 at 40+0.4, 4 at a time, **stopped**
+at 3,360 games when the owner moved all tests to 8.18: +262 -251 =2847,
+**Elo +1.1 +/- 4.1**, LOS 70.6%, LLR -1.54 (it had drifted down from
++3 early on). Pentanomial [3, 188, 1287, 199, 3]
+(`~/matches/killreset817-ltc.log`). An earlier start against 8.16 was
+stopped at 520 games (+42 -31 =447) to retest on 8.17.
+
+**Promise beforehand:** 5/10. **Why it failed:** too small to measure.
+Stale killers from a sibling subtree are mostly still plausible quiet
+moves, and the history tables already rank them, so clearing them barely
+changes the move order. Switched off (`KILLER_RESET` 0).
+
+## Pawn-ending extension, on 8.16 (Dec 2026)
+
+**Change** (`PAWN_END_EXT` 1, commit `8f36079`, own design): a capture
+that takes the last piece other than kings and pawns (so the position
+becomes a pure pawn ending) is searched one ply deeper, unless it is
+already extended. Bench 904744 with it on; 890519 (= 8.16) with it off.
+
+**Result:** SPRT [0, 5] against 8.16 at 40+0.4 (no 8+0.08 screen, per the
+owner's rule), 4 at a time, **H0** at 1,322 games: +92 -105 =1125,
+**Elo -3.4 +/- 6.2**, LOS 13.8%, LLR -2.98. Pentanomial
+[1, 75, 521, 64, 0] (`~/matches/pawnend-ltc.log`). Resumed once from its
+save after a container restart.
+
+**Promise beforehand:** 5/10. **Why it failed:** too rare to gain and
+slightly costly. Trades into pawn endings happen in few games, and where
+they do the search at 40+0.4 already reaches deep enough; the extra ply
+mostly spends time on lines that do not change the move. Switched off
+(`PAWN_END_EXT` 0), bench back to 890519, ctest 7/7.
+
+## Stale-hash IIR, on 8.16 (Dec 2026) (stopped as a duplicate)
+
+**Change** (`IIR_STALE_GAP` 4, commit `68d0fac`): internal iterative
+reduction also at non-PV cut nodes whose hash move came from a search more
+than 4 plies shallower. Stopped after 2 games: it duplicates `IIR_TT_GAP`
+on `claude/swarm-lmr`, which already ended H0 vs 8.16 at 40+0.4 (2,336
+games, -0.9 +/- 4.7). Off since `8f36079`.
+
+## Deep-quiescence recaptures only, on 8.16 (Dec 2026)
+
+**Change** (`QS_RECAP_PLY` 5, commit `771f188`, own design): out of check,
+from 5 quiescence plies deep on, only captures on the last move's square
+(recaptures) and promotions are searched; other captures that deep are
+skipped. Bench 842484 with it on (about 5% fewer nodes); 890519 (= 8.16)
+with it off.
+
+**Result:** 8+0.08 screen vs 8.16 stopped at the 1,000-game cap:
++139 -120 =741, +6.6 +/- 10.3, LOS 89.6%, LLR 0.74. Then SPRT [0, 5]
+against 8.16 at 40+0.4, 4 at a time, **H0** at 3,810 games: +303 -304
+=3203, **Elo -0.1 +/- 4.1**, LOS 48.3%, LLR -2.99. Pentanomial
+[3, 244, 1415, 237, 6] (`~/matches/qsrecap-ltc.log`). It led early (+8.0
+at 520 games) and drifted to zero. Resumed twice from its save (watcher
+stop, container restart).
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. Deep
+quiescence chains are already short after 8.16's even-trade pruning, so
+the extra cut saves few nodes at long time controls and the positions it
+misjudges cancel what it saves. Switched off (`QS_RECAP_PLY` 0), bench
+back to 890519, ctest 7/7.
 ## Five search changes together, on 8.17 (Dec 2026)
 
 **Change** (commit `8c31fa2`, `claude/wizardly-bohr-rqa245`, from the
