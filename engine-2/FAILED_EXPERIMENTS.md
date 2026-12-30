@@ -11,6 +11,21 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Cut-node LMP, on 8.20 (Dec 2026)
+
+LMP_CUT_PCT 75 (swarm-pruning `b91c0e4`, switched off; bench 1019864, off
+871502): at expected cut nodes, late move pruning keeps only 75% of its
+usual quiet-move count, on the view that a cut node whose early quiets have
+all failed is really an all node.
+
+- vs 8.20 at 40+0.4, SPRT [0,5], 4 cores: 1,598 games, W/L/D 122/131/1345,
+  -2.0 +/- 5.9 Elo, LOS 25.7%, LLR -2.43, pentanomial [0,98,614,85,2].
+  Stopped when 8.21 landed.
+
+Promise beforehand: 4/10. Why it failed: cut nodes already get extra LMR
+(CUT_NODE_LMR), so the late quiets there are searched shallowly anyway;
+pruning them outright saves little and loses the odd refutation.
+
 ## Correction-size RFP margin, on 8.20 (Dec 2026)
 
 CORR_RFP_PCT 50 (swarm-pruning `d312351`, switched off; bench 817151,

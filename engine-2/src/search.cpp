@@ -79,7 +79,7 @@ TUNE_PARAM(LMP_IMPROVING_PCT, 100, 100, 300);  // 150 tested on 7.5: -1, off
 // comes early (TT move, killers, good history); once several have failed,
 // the node is probably an all node in disguise, so late move pruning keeps
 // only LMP_CUT_PCT percent of its usual quiet-move count there. 0 = off (8.20).
-TUNE_PARAM(LMP_CUT_PCT, 75, 0, 100);
+TUNE_PARAM(LMP_CUT_PCT, 0, 0, 100);
 
 // SEE pruning: at depth <= SEE_PRUNE_DEPTH, moves that lose more than this
 // much material on their square (static exchange) are skipped. Quiet moves
