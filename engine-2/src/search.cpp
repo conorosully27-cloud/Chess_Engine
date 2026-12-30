@@ -407,6 +407,21 @@ TUNE_PARAM(CORR_MINMAJ_LIMIT_CP, 32, 8, 127);
 // 20 on 8.14 lost (-13 Elo at 8+0.08; FAILED_EXPERIMENTS.md).
 TUNE_PARAM(CORR_THREAT_RATE, 0, 0, 100);
 TUNE_PARAM(CORR_THREAT_LIMIT_CP, 32, 8, 127);
+// King-placement correction history (new, own design): an eighth table
+// keyed only by where the two kings stand, per side to move (2 x 4,096
+// entries, so it fills fast and every position uses it). Learns what the
+// network gets wrong systematically for a given king placement: castled
+// versus uncastled, kings facing each other, kings on the same wing.
+// Learns at CORR_KING_RATE percent, held within +/-CORR_KING_LIMIT_CP.
+// 0 = off.
+TUNE_PARAM(CORR_KING_RATE, 0, 0, 100);
+TUNE_PARAM(CORR_KING_LIMIT_CP, 24, 4, 127);
+// Alpha-raise reductions (new, own design): once a move at this node has
+// raised alpha without cutting off (so a PV node already holds a good
+// move), later quiet moves get ALPHA_RAISE_LMR more plies of reduction:
+// beating that move is less likely, and if one does the re-search
+// catches it. 0 = off.
+TUNE_PARAM(ALPHA_RAISE_LMR, 0, 0, 3);
 // Re-search depth from the reduced search's own result. A late move that
 // beat alpha in its reduced search is searched again at full depth; how
 // far it beat the best score so far says how much that second search
@@ -496,6 +511,27 @@ TUNE_PARAM(QS_CHIST_PRUNE, 0, 0, 20000);
 // below 1) are skipped: an even trade leaves the side still short of alpha.
 // 0 = off.
 TUNE_PARAM(QS_FUT_MARGIN, 120, 0, 600);
+// QS_RECAP_PLY (new): out of check, from this many quiescence plies deep
+// on, only recaptures on the last move's square are searched; longer
+// chains of unrelated captures that deep are mostly noise. 0 = off.
+TUNE_PARAM(QS_RECAP_PLY, 0, 0, 20);
+// Late-capture limit in quiescence (new, own design): out of check, once
+// QS_LATE_LIMIT captures have been searched at a node, the rest (ordered
+// last by victim value and capture history) are skipped; promotions are
+// still searched. 0 = off.
+TUNE_PARAM(QS_LATE_LIMIT, 3, 0, 20);
+// IIR_STALE_GAP (new): internal iterative reduction also at cut nodes whose
+// remembered best move comes from a search more than this many plies
+// shallower; such a move is little better than none. 0 = off.
+TUNE_PARAM(IIR_STALE_GAP, 0, 0, 20);  // stopped: duplicates IIR_TT_GAP (H0 on claude/swarm-lmr)
+// PAWN_END_EXT (new): a capture that takes the last piece other than kings
+// and pawns gets this many plies more. Pawn endings turn on exact counting
+// (opposition, races) that the evaluation gets wrong. 0 = off.
+TUNE_PARAM(PAWN_END_EXT, 0, 0, 2);  // H0 vs 8.16 at 40+0.4
+// KILLER_RESET (new): on entering a node, clear the killers two plies down,
+// so this node's grandchildren start from killers found under this node
+// and not from an unrelated branch searched earlier. 0 = off.
+TUNE_PARAM(KILLER_RESET, 0, 0, 1);  // stopped near-H0 vs 8.17
 // TT_FRESH_MARGIN: a result for a position already in the table replaces
 // it when its depth is at least the stored depth minus this (Stockfish
 // uses 4), so newer, nearly as deep results win. 0 = the old rule (only
@@ -614,6 +650,7 @@ std::string score_to_uci(int score) {
 
 bool SearchWorker::corr_minmaj_on() { return CORR_MINMAJ_RATE > 0; }
 bool SearchWorker::corr_threat_on() { return CORR_THREAT_RATE > 0; }
+bool SearchWorker::corr_king_on() { return CORR_KING_RATE > 0; }
 #ifdef ENGINE_TUNE
 bool SearchWorker::cont_capt_split_alloc() { return true; }
 bool SearchWorker::pawn_hist_alloc() { return true; }
@@ -684,6 +721,7 @@ void SearchWorker::new_game() {
   std::fill(&corr_minor_[0][0], &corr_minor_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(&corr_major_[0][0], &corr_major_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
   std::fill(&corr_threat_[0][0], &corr_threat_[0][0] + COLOR_NB * CORR_SIZE, std::int16_t(0));
+  std::fill(&corr_king_[0][0], &corr_king_[0][0] + COLOR_NB * 64 * 64, std::int16_t(0));
   clear_eval_cache();
   last_search_ply_ = -1;
 }
@@ -1039,7 +1077,11 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 
   // Internal iterative reduction: with no remembered best move the ordering
   // here is poor, so a full-depth search is mostly wasted; go a ply shallower.
-  if (ply > 0 && depth >= 4 && !tt_move) depth--;
+  if (ply > 0 && depth >= 4 &&
+      (!tt_move || (IIR_STALE_GAP && cut_node && !pv_node && !excluding && tt_depth + int(IIR_STALE_GAP) < depth)))
+    depth--;
+
+  if (KILLER_RESET && ply + 2 < MAX_PLY) killers_[ply + 2][0] = killers_[ply + 2][1] = Move();
 
   int raw_eval = 0, static_eval = 0;
   Square threat_sq = NO_SQUARE;  // our piece the null move's refutation captures
@@ -1174,6 +1216,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   Move best_move;
   int legal = 0;
   bool lmr_surprised = false;  // a reduced move here beat alpha at full depth
+  int alpha_raises = 0;        // moves here that raised alpha without cutting off
 
   while (const Move move = picker.next()) {
     if (move == excluded || !pos.legal(move)) continue;
@@ -1263,6 +1306,11 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         extension = -CUT_NEG_EXT;  // not singular, and a refutation is expected here anyway
       }
     }
+    // Into a pure pawn ending: the captured piece is the last one besides
+    // kings and pawns (so the capturer is a king or pawn).
+    if (PAWN_END_EXT && extension <= 0 && ply < 2 * root_depth_ && move.is_capture() && !move.is_promotion() &&
+        (pos.pieces() & ~(pos.pieces(PAWN) | pos.pieces(KING))) == square_bb(move.to()))
+      extension = int(PAWN_END_EXT);
     const int new_depth = depth - 1 + extension;
     double_exts_[ply + 1] = double_exts_[ply] + (extension >= 2);
 
@@ -1299,6 +1347,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (TT_ALL_LMR && !pv_node && tt_bound == BOUND_UPPER && tt_score <= alpha_at_start && tt_depth >= depth - TT_ALL_LMR_DEPTH)
           reduction += TT_ALL_LMR;  // everything failed low here before
         if (see_loses) reduction += SEE_LMR;  // the moved piece can be won
+        if (ALPHA_RAISE_LMR && alpha_raises) reduction += ALPHA_RAISE_LMR;  // a good move is already in hand
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
@@ -1365,6 +1414,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       best_quiet_slot = quiet ? quiets_count : -1;
       if (score > alpha) {
         alpha = score;
+        if (score < beta) alpha_raises++;
         update_pv(ply, move);
         if (ply == 0) {
           root_pv_score_ = score;
@@ -1485,9 +1535,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     for (int i = 0; i < CORR_TABLES; i++) {
       if (!corr.entry[i]) continue;
       std::int16_t& c = *corr.entry[i];
-      const std::int64_t rate = i == 0 ? 100 : i < 3 ? CORR_NON_PAWN_RATE : i == 3 ? CORR_CONT_RATE : i < 6 ? CORR_MINMAJ_RATE : CORR_THREAT_RATE;  // percent
+      const std::int64_t rate = i == 0 ? 100 : i < 3 ? CORR_NON_PAWN_RATE : i == 3 ? CORR_CONT_RATE : i < 6 ? CORR_MINMAJ_RATE : i == 6 ? CORR_THREAT_RATE : CORR_KING_RATE;  // percent
       const std::int64_t scale = std::int64_t(CORR_WEIGHT_SCALE) * 100;
-      const int limit = (i < 3 ? CORR_LIMIT_CP : i == 3 ? CORR_CONT_LIMIT_CP : i < 6 ? CORR_MINMAJ_LIMIT_CP : CORR_THREAT_LIMIT_CP) * CORR_GRAIN;
+      const int limit = (i < 3 ? CORR_LIMIT_CP : i == 3 ? CORR_CONT_LIMIT_CP : i < 6 ? CORR_MINMAJ_LIMIT_CP : i == 6 ? CORR_THREAT_LIMIT_CP : CORR_KING_LIMIT_CP) * CORR_GRAIN;
       c = std::int16_t(std::clamp<std::int64_t>((c * scale + std::int64_t(error) * weight * rate) / scale, -limit, limit));
     }
   }
@@ -1513,7 +1563,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
 // Searches only captures (or every move when in check) until the position
 // is quiet, then trusts the static evaluation. "Stand pat": the side to move
 // can usually decline to capture, so the evaluation is a lower bound.
-int SearchWorker::quiesce(int alpha, int beta, int ply) {
+int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
   Position& pos = *pos_;
   pv_length_[ply] = ply;
   if ((count_node() & 2047) == 0) check_limits();
@@ -1568,10 +1618,15 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
       if (moves.moves[i] == tt_move) scores[i] = TT_MOVE_SCORE;
   Move best_move;
 
+  const Square recapture_sq = QS_RECAP_PLY && qply >= QS_RECAP_PLY && pos.last_move() ? pos.last_move().to() : NO_SQUARE;
   int legal = 0;
   for (int i = 0; i < moves.count; i++) {
     const Move move = pick_next(moves, scores, i);
     if (!in_check && !move.is_promotion()) {
+      // Deep in quiescence: only recaptures on the last move's square.
+      if (recapture_sq != NO_SQUARE && move.to() != recapture_sq) continue;
+      // Enough captures tried here already: the later ones rarely matter.
+      if (QS_LATE_LIMIT && legal >= int(QS_LATE_LIMIT)) continue;
       // Delta pruning: even winning this piece outright wouldn't reach alpha.
       const PieceType victim = captured_type(pos, move);
       if (best_score + ORDER_VALUE[victim] + 200 < alpha) continue;
@@ -1593,7 +1648,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply) {
     pos.make_move(move);
     if (QS_TT) tt_.prefetch(pos.key());
     legal++;
-    const int score = -quiesce(-beta, -alpha, ply + 1);
+    const int score = -quiesce(-beta, -alpha, ply + 1, qply + 1);
     pos.unmake_move();
     if (stopped_) return 0;
     if (score > best_score) {

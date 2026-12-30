@@ -100,7 +100,8 @@ class SearchWorker {
   // cut_node: a null-window node expected to fail high (its parent expects
   // every move here to be refuted quickly), as opposed to a PV or all node.
   int negamax(int depth, int alpha, int beta, int ply, bool cut_node, bool after_null, Move excluded = Move());
-  int quiesce(int alpha, int beta, int ply);
+  // qply: how many quiescence plies deep this node is (0 at the first).
+  int quiesce(int alpha, int beta, int ply, int qply = 0);
   // One depth at the root: from depth 5, in an aspiration window around the
   // last score, widened until the score fits (or the search is stopped).
   int search_root(int depth, int previous, int before_previous);
@@ -175,9 +176,17 @@ class SearchWorker {
   std::int16_t corr_threat_[COLOR_NB][CORR_SIZE] = {};
   std::uint32_t threat_key_[MAX_PLY + 1] = {};
   void set_threat_key(const Position& pos, int ply);
-  static constexpr int CORR_TABLES = 7;
+  // Keyed by where the two kings stand (entry 7; null when off):
+  // [side to move][own king square * 64 + other king square].
+  std::int16_t corr_king_[COLOR_NB][64 * 64] = {};
+  static int king_pair(const Position& pos) {
+    const Color us = pos.side_to_move();
+    return int(pos.king_square(us)) * 64 + int(pos.king_square(~us));
+  }
+  static constexpr int CORR_TABLES = 8;
   static bool corr_minmaj_on();  // search.cpp: CORR_MINMAJ_RATE > 0
   static bool corr_threat_on();  // search.cpp: CORR_THREAT_RATE > 0
+  static bool corr_king_on();    // search.cpp: CORR_KING_RATE > 0
   struct CorrEntries {
     std::int16_t* entry[CORR_TABLES];
     int total() const {
@@ -200,6 +209,7 @@ class SearchWorker {
            corr_major_[us][pos.major_key() & (CORR_SIZE - 1)];
     }
     if (corr_threat_on()) t += corr_threat_[us][threat_key_[ply]];
+    if (corr_king_on()) t += corr_king_[us][king_pair(pos)];
     return t;
   }
   CorrEntries corr_entries(const Position& pos, int ply) {
@@ -212,7 +222,8 @@ class SearchWorker {
              &corr_non_pawn_[us][BLACK][pos.non_pawn_key(BLACK) & (CORR_SIZE - 1)], cont,
              corr_minmaj_on() ? &corr_minor_[us][pos.minor_key() & (CORR_SIZE - 1)] : nullptr,
              corr_minmaj_on() ? &corr_major_[us][pos.major_key() & (CORR_SIZE - 1)] : nullptr,
-             corr_threat_on() ? &corr_threat_[us][threat_key_[ply]] : nullptr}};
+             corr_threat_on() ? &corr_threat_[us][threat_key_[ply]] : nullptr,
+             corr_king_on() ? &corr_king_[us][king_pair(pos)] : nullptr}};
   }
   Move pv_table_[MAX_PLY][MAX_PLY] = {};
   int pv_length_[MAX_PLY] = {};

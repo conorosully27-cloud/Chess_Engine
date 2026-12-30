@@ -258,14 +258,12 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 26): opponent worsening in reverse futility** (`WORSEN_RFP`, now 0; `claude/swarm-worsen`): H0 vs 8.16 at 40+0.4 at 3,554 games, +0.2 +/- 3.9, despite +13.6 +/- 9.6 at 8+0.08 over 1,000 games (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.19** (Dec 28) = 8.18 plus a cap on the
-correction histories' error (`CORR_ERROR_CAP_CP` 150, `src/search.cpp`: one
-search result teaches them a difference of at most 150 cp). Bench
-**871280**. Vs 8.18 at 40+0.4, SPRT [0, 5], cloud and laptop matches
-together, final: 2,800 games, +298 -264 =2238, **+4.2 +/- 5.3**, LOS 94.2%,
-LLR 1.20 (stopped by the owner, undecided). Released under the LOS rule at
-1,186 games, when it stood at +8.5 +/- 7.7, LOS 98.5%. New experiments go
-on top of 8.19.
+**Current best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
+late-capture limit in quiescence (`QS_LATE_LIMIT` 3, `src/search.cpp`: out
+of check, at most three captures per quiescence node; promotions still
+searched). Bench **908474**. Vs 8.20 at 40+0.4, SPRT [0, 5]: **H1** at
+2,052 games, +164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01. New
+experiments go on top of 8.21.
 
 **Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
 ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
@@ -428,6 +426,13 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Eval-gap reductions (`claude/swarm-worsen`, own code) | `EVAL_GAP_LMR_CP` 200 | 883021 (on 8.20) | **Rejected**: H0 vs 8.20 at 40+0.4, 838 games, -8.3 +/- 8.0; `FAILED_EXPERIMENTS.md` |
 | Futility value as the fail-low score (`claude/swarm-worsen`, own code) | `FUT_LIFT` 1 | 738094 (on 8.19) | **Rejected**: vs 8.19 at 40+0.4, stopped level at 1,300 games when 8.20 landed, -0.3 +/- 6.2, LOS 46.6%; `FAILED_EXPERIMENTS.md` |
 | Null move only at cut nodes, alone (`claude/swarm-worsen`) | `NULL_CUT_ONLY` 1 | 942344 (on 8.18) | **Rejected**: vs 8.18 at 40+0.4, stopped flat at 1,002 games when 8.19 landed, +1.4 +/- 7.1, LOS 65.0%; `FAILED_EXPERIMENTS.md` |
+| Deep-quiescence recaptures only (`claude/swarm-tm-corr`, own design) | `QS_RECAP_PLY` 5 | 842484 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 3,810 games, -0.1 +/- 4.1 (8+0.08 screen: +6.6 +/- 10.3 at 1,000 games); `FAILED_EXPERIMENTS.md` |
+| Pawn-ending extension (`claude/swarm-tm-corr`, own design) | `PAWN_END_EXT` 1 | 904744 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,322 games, -3.4 +/- 6.2; `FAILED_EXPERIMENTS.md` |
+| Stale-hash IIR (`claude/swarm-tm-corr`) | `IIR_STALE_GAP` 4 | 953070 (on 8.16) | **Stopped**: duplicates `IIR_TT_GAP` (H0 on `claude/swarm-lmr`) |
+| Grandchild killer reset (`claude/swarm-tm-corr`, own design) | `KILLER_RESET` 1 | 897491 (on 8.17) | **Stopped** near H0 vs 8.17 at 40+0.4, 3,360 games, +1.1 +/- 4.1, LOS 70.6%, LLR -1.54; `FAILED_EXPERIMENTS.md` |
+| King-placement correction history (`claude/swarm-tm-corr`, own design) | `CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24 | 822381 (on 8.18) | **Stopped** flat vs 8.18 at 40+0.4, 1,020 games, +0.3 +/- 8.0, LOS 53.3%, LLR -0.64; `FAILED_EXPERIMENTS.md` |
+| Alpha-raise reductions (`claude/swarm-tm-corr`, own design) | `ALPHA_RAISE_LMR` 1 | 751027 (on 8.19) | **Stopped** flat vs 8.19 at 40+0.4, 1,300 games, +0.3 +/- 6.3, LOS 53.3%, LLR -1.10; `FAILED_EXPERIMENTS.md` |
+| Late-capture limit in quiescence (`claude/swarm-tm-corr`, own design) | `QS_LATE_LIMIT` 3 | 908474 (on 8.20) | **Accepted as 8.21**: H1 vs 8.20 at 40+0.4: 2,052 games, +164 -125 =1763, +6.6 +/- 5.1, LOS 99.4%, LLR 3.01, Ptnml [0, 99, 790, 136, 1] |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
