@@ -24,7 +24,7 @@ namespace {
 // Reverse futility: at depth <= RFP_DEPTH, return when the static
 // evaluation beats beta by RFP_MARGIN per ply.
 TUNE_PARAM(RFP_DEPTH, 4, 1, 12);
-TUNE_PARAM(RFP_MARGIN, 72, 20, 250);
+TUNE_PARAM(RFP_MARGIN, 82, 20, 250);
 // Reverse futility softening: return (eval + beta) / 2 instead of eval, as
 // 8.3.1 does for the quiescence stand pat (both cut on the net's guess
 // alone). 0 = off.
@@ -33,8 +33,8 @@ TUNE_PARAM(RFP_SOFT, 0, 0, 1);  // H0 on 8.3.1
 // Futility: at depth <= FUT_DEPTH, skip quiet moves when the static
 // evaluation plus FUT_BASE + FUT_MARGIN per ply can't reach alpha.
 TUNE_PARAM(FUT_DEPTH, 6, 1, 8);
-TUNE_PARAM(FUT_BASE, -3, -100, 300);
-TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
+TUNE_PARAM(FUT_BASE, 11, -100, 300);
+TUNE_PARAM(FUT_MARGIN, 88, 40, 300);
 // History-aware quiet futility: when > 0, futility is decided per quiet
 // move, the margin raised by the move's quiet history (main + continuation,
 // as in history pruning) / FUT_HIST_DIV, clamped to +/-FUT_HIST_CLAMP cp, so
@@ -57,7 +57,7 @@ TUNE_PARAM(NET_MARGIN_PCT, 100, 50, 150);
 // skipped (4, 7, 12 at depths 1-3).
 TUNE_PARAM(LMP_DEPTH, 5, 1, 10);
 TUNE_PARAM(LMP_BASE, 3, 0, 12);
-TUNE_PARAM(LMP_SCALE, 69, 25, 300);
+TUNE_PARAM(LMP_SCALE, 65, 25, 300);
 // Improving nodes (see IMPROVING_RFP) keep LMP_IMPROVING_PCT percent of
 // the late move pruning count before pruning: the position is getting
 // better, so late quiet moves are likelier to matter. 100 = off. (2.10's
@@ -74,13 +74,13 @@ TUNE_PARAM(LMP_IMPROVING_PCT, 100, 100, 300);  // 150 tested on 7.5: -1, off
 // (from the IMPROVING_LMR_MOVE-th) at non-PV nodes that are not improving
 // get IMPROVING_LMR plies more reduction. Earlier versions (2.10) halved
 // late move pruning and cut nodes by 35%: too much.
-TUNE_PARAM(IMPROVING_RFP, 53, 0, 150);
+TUNE_PARAM(IMPROVING_RFP, 56, 0, 150);
 TUNE_PARAM(IMPROVING_LMR, 1, 0, 2);
 TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
 
 TUNE_PARAM(SEE_PRUNE_DEPTH, 6, 1, 12);
-TUNE_PARAM(SEE_QUIET_MARGIN, 10, 5, 120);
-TUNE_PARAM(SEE_CAPTURE_MARGIN, 67, 20, 300);
+TUNE_PARAM(SEE_QUIET_MARGIN, 8, 5, 120);
+TUNE_PARAM(SEE_CAPTURE_MARGIN, 69, 20, 300);
 // History-modulated quiet SEE pruning: shifts the quiet SEE threshold by
 // quiet_history / SEE_QUIET_HIST_DIV (clamped to <= 0 so SEE == 0 moves are
 // never pruned). 0 = off (8.12 behavior).
@@ -95,12 +95,12 @@ TUNE_PARAM(CAP_FUT_MARGIN, 110, 30, 300);
 
 // Late move reductions by depth and move number, in hundredths of a ply:
 // LMR_BASE + ln(depth) ln(move) * 100 / LMR_DIV (before tuning: 1 + ... / 2).
-TUNE_PARAM(LMR_BASE, 64, -50, 250);
-TUNE_PARAM(LMR_DIV, 280, 100, 500);
+TUNE_PARAM(LMR_BASE, 63, -50, 250);
+TUNE_PARAM(LMR_DIV, 274, 100, 500);
 // A quiet move's history (its own plus both continuation histories) takes
 // a ply off the reduction per LMR_HISTORY of score, or adds one per
 // LMR_HISTORY below zero, at most two either way.
-TUNE_PARAM(LMR_HISTORY, 5319, 500, 12000);
+TUNE_PARAM(LMR_HISTORY, 5450, 500, 12000);
 // Fractional quiet reductions: the table value (in hundredths) and the
 // history term (a continuous LMR_HISTORY per ply, still at most two) are
 // added before rounding down once, instead of each rounded on its own.
@@ -145,7 +145,7 @@ TUNE_PARAM(ROOT_LMR, 0, 0, 40);
 // null search fell into quiescence or was clamped to 1 ply).
 TUNE_PARAM(NULL_DEEP_START, 7, 6, 30);
 TUNE_PARAM(NULL_DEEP_DIV, 3, 1, 12);
-TUNE_PARAM(NULL_EVAL_DIV, 65, 0, 1000);
+TUNE_PARAM(NULL_EVAL_DIV, 63, 0, 1000);
 TUNE_PARAM(NULL_EVAL_MAX, 3, 0, 6);
 // Null-move table guard: no null move when the table holds an upper bound
 // below beta for this position (a search already found nothing reaching
@@ -163,7 +163,7 @@ TUNE_PARAM(THREAT_LMR, 1, 0, 3);
 // move whose history (its own plus both continuation histories) is below
 // -HIST_PRUNE_MARGIN per ply is skipped. 0 = off (flat on 5.2).
 TUNE_PARAM(HIST_PRUNE_DEPTH, 3, 0, 8);
-TUNE_PARAM(HIST_PRUNE_MARGIN, 6431, 500, 16000);
+TUNE_PARAM(HIST_PRUNE_MARGIN, 7471, 500, 16000);
 // Pruning on the main line: the rules that skip moves near the leaves
 // (futility, late moves, history, SEE, capture futility) also apply at PV
 // nodes, with the same margins, except at the root. 0 = off (8.17: only off
@@ -278,7 +278,7 @@ TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
 // searches the other moves to half depth against the table's score less
 // SINGULAR_MARGIN / 10 per ply (before tuning: 2 x depth).
 TUNE_PARAM(SINGULAR_DEPTH, 8, 4, 14);
-TUNE_PARAM(SINGULAR_MARGIN, 12, 5, 80);
+TUNE_PARAM(SINGULAR_MARGIN, 13, 5, 80);
 // Double extension: off the main line, a hash move whose alternatives fall
 // short by more than DOUBLE_EXT_MARGIN gets two plies, at most
 // DOUBLE_EXT_MAX times on one line. Negative extension: when the
@@ -309,7 +309,7 @@ TUNE_PARAM(CAPT_LMR_HISTORY, 3825, 500, 16000);
 // material (SEE) and still beats beta + PROBCUT_MARGIN in a search
 // PROBCUT_REDUCTION plies shallower is taken as proof of a cutoff.
 TUNE_PARAM(PROBCUT_DEPTH, 4, 3, 10);
-TUNE_PARAM(PROBCUT_MARGIN, 190, 50, 500);
+TUNE_PARAM(PROBCUT_MARGIN, 166, 50, 500);
 TUNE_PARAM(PROBCUT_REDUCTION, 4, 2, 6);
 
 // Time use, in percent of the planned time: after a depth, the search stops
