@@ -5,6 +5,17 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.22: check SEE pruning
+
+8.21 plus one search change (`src/search.cpp`, `CHECK_SEE_MARGIN` 120, own
+design, `claude/swarm-pruning`): checking moves were exempt from every
+pruning rule; now, within SEE-pruning depth, a check whose SEE loses more
+than 120 cp per ply of depth is pruned too. Bench **798629** (8.21: 908474).
+
+Vs 8.21 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,328 games,
++101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%, LLR 3.05, pentanomial
+[0, 51, 533, 78, 2].
+
 ## 8.21: late-capture limit in quiescence
 
 8.20 plus one search change (`src/search.cpp`, `QS_LATE_LIMIT` 3, own
