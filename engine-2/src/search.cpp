@@ -105,6 +105,12 @@ TUNE_PARAM(SEE_QUIET_HIST_DIV, 128, 0, 512);
 TUNE_PARAM(CAP_FUT_DEPTH, 5, 0, 10);
 TUNE_PARAM(CAP_FUT_BASE, 150, 0, 500);
 TUNE_PARAM(CAP_FUT_MARGIN, 110, 30, 300);
+// Late capture limit in the main search (8.21 has one in quiescence): at
+// non-PV nodes up to CAP_LMP_DEPTH, once CAP_LMP_BASE + depth captures have
+// been searched, later non-promoting captures are skipped (checks kept).
+// 0 = off (8.21).
+TUNE_PARAM(CAP_LMP_BASE, 2, 0, 12);
+TUNE_PARAM(CAP_LMP_DEPTH, 3, 1, 8);
 
 // Late move reductions by depth and move number, in hundredths of a ply:
 // LMR_BASE + ln(depth) ln(move) * 100 / LMR_DIV (before tuning: 1 + ... / 2).
@@ -1278,6 +1284,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (prune_node && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
           static_eval + CAP_FUT_BASE + CAP_FUT_MARGIN * depth + SEE_VALUE[captured_type(pos, move)] + *capt_entry / 64 <= alpha &&
           !gives_check())
+        continue;
+      // Late capture limit: enough captures searched here already.
+      if (CAP_LMP_BASE && prune_node && depth <= CAP_LMP_DEPTH && move.is_capture() && !move.is_promotion() &&
+          captures_count >= int(CAP_LMP_BASE) + depth && !gives_check())
         continue;
     }
 
