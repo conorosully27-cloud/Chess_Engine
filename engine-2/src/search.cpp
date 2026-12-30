@@ -572,6 +572,9 @@ TUNE_PARAM(CAPT_SEE_LMR, 0, 0, 2);
 // Advanced-pawn reductions: a late quiet pawn move to its sixth or seventh
 // rank gets PUSH_LMR plies less late move reduction. 0 = off.
 TUNE_PARAM(PUSH_LMR, 0, 0, 2);
+// Checking-capture reductions: late captures that give check also get the
+// capture late move reduction, a ply less (as quiet checks). 0 = off.
+TUNE_PARAM(CHECK_CAPT_LMR, 1, 0, 1);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -1361,7 +1364,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           reduction -= std::clamp(history / LMR_HISTORY, -2, 2);  // less for moves that did well elsewhere
         }
         reduction = std::clamp(reduction, 0, depth - 2);
-      } else if (reducible && capt_entry && !pos.in_check()) {
+      } else if (reducible && capt_entry && (CHECK_CAPT_LMR || !pos.in_check())) {
         // Captures ordered late (losing ones, or ones that did badly before)
         // get a milder reduction, steered by capture history.
         // Rounded down after the offset (adding 10000 keeps the division a floor).
@@ -1370,6 +1373,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (cut_node) reduction += CUT_NODE_LMR;
         reduction -= std::clamp(*capt_entry / CAPT_LMR_HISTORY, -2, 2);
         if (capt_loses) reduction += CAPT_SEE_LMR;  // the capture gives back more than it takes
+        if (pos.in_check()) reduction--;  // a checking capture: a ply less
         if (move.from() == threat_sq) reduction -= THREAT_LMR;
         reduction = std::clamp(reduction, 0, depth - 2);
       }
