@@ -268,23 +268,18 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 24): SPSA of 14 pruning/extension values** (30+0.3, 6,000 pairs on 8.12; swarm-pruning `6c73bf3`, reverted): stopped by the owner vs 8.14, -7.6 +/- 10.9 at 780 games at 8+0.08, and +0.3 +/- 4.7 at 2,618 games at 40+0.4, LLR -1.92 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
-**Current best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
-**Current best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
-**Current best: ChessMcEngineFace 8.19** (Dec 28) = 8.18 plus a cap on the
-correction histories' error (`CORR_ERROR_CAP_CP` 150, `src/search.cpp`: one
-search result teaches them a difference of at most 150 cp). Bench
-**871280**. Vs 8.18 at 40+0.4, SPRT [0, 5], cloud and laptop matches
-together, final: 2,800 games, +298 -264 =2238, **+4.2 +/- 5.3**, LOS 94.2%,
-LLR 1.20 (stopped by the owner, undecided). Released under the LOS rule at
-1,186 games, when it stood at +8.5 +/- 7.7, LOS 98.5%. New experiments go
-on top of 8.19.
-**Current best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
+**Current best: ChessMcEngineFace 8.22** (Dec 30) = 8.21 plus check SEE
+pruning (`CHECK_SEE_MARGIN` 120, `src/search.cpp`: within SEE-pruning depth,
+a checking move whose SEE loses more than 120 cp per ply of depth is pruned;
+checks were exempt before). Bench **798629**. Vs 8.21 at 40+0.4, SPRT
+[0, 5]: **H1** at 1,328 games, +101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%,
+LLR 3.05. New experiments go on top of 8.22.
+
+**Previous best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
 late-capture limit in quiescence (`QS_LATE_LIMIT` 3, `src/search.cpp`: out
 of check, at most three captures per quiescence node; promotions still
 searched). Bench **908474**. Vs 8.20 at 40+0.4, SPRT [0, 5]: **H1** at
-2,052 games, +164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01. New
-experiments go on top of 8.21.
+2,052 games, +164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01.
 
 **Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
 ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
