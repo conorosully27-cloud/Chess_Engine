@@ -109,7 +109,7 @@ TUNE_PARAM(CAP_FUT_MARGIN, 110, 30, 300);
 // non-PV nodes up to CAP_LMP_DEPTH, once CAP_LMP_BASE + depth captures have
 // been searched, later non-promoting captures are skipped (checks kept).
 // 0 = off (8.21).
-TUNE_PARAM(CAP_LMP_BASE, 2, 0, 12);
+TUNE_PARAM(CAP_LMP_BASE, 0, 0, 12);  // 2: queued after the eval-gap retest
 TUNE_PARAM(CAP_LMP_DEPTH, 3, 1, 8);
 
 // Late move reductions by depth and move number, in hundredths of a ply:
@@ -154,7 +154,7 @@ TUNE_PARAM(CHECK_LMR, 1, 0, 1);
 // Late quiet moves are reduced a ply more at non-PV nodes whose static eval
 // is already EVAL_GAP_LMR_CP or more below alpha: a quiet move seldom makes up
 // that much. 0 = off (8.20).
-TUNE_PARAM(EVAL_GAP_LMR_CP, 0, 0, 1000);  // 200: DIR +1 H0 (-8.3), DIR -1 level (+1.4) vs 8.20
+TUNE_PARAM(EVAL_GAP_LMR_CP, 200, 0, 1000);  // DIR +1 H0 (-8.3) vs 8.20; DIR -1 +1.4 vs 8.20, retest on 8.21
 // Plies added (+1) or taken off (-1) at those nodes. Variant: -1, a ply less.
 TUNE_PARAM(EVAL_GAP_LMR_DIR, -1, -1, 1);
 // Late move reductions at the root: from the ROOT_LMR-th root move on, late

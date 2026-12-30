@@ -28,6 +28,8 @@ version lost 8 Elo, so reductions at these nodes matter in one direction
 only: more is harmful, less buys nothing measurable. Below the ~80% LOS bar
 to retest on 8.21. Off (`EVAL_GAP_LMR_CP` 0), bench 871502 (= 8.20).
 
+**Retest on 8.21** (owner's rule: tests that edged positive are retested): bench 908111 (908474 off), `~/matches/evalgapless-821-ltc.log`. Result to follow.
+
 ## Eval-gap reductions (`EVAL_GAP_LMR_CP` 200), on 8.20 (Dec 2026)
 
 **Change** (commit `e060e4e`, `claude/swarm-worsen`, own code): at non-PV
