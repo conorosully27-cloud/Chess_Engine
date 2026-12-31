@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Accepted: deeper quiet pruning = 9.2 (Dec 31)
+
+`LMP_DEPTH` 5 -> 7 and `FUT_DEPTH` 6 -> 7 (`deeper-pruning-91`) vs 9.1 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores, two legs combined): released under the LOS rule at **2,310 games**, +210 -174 =1926, **+5.42 +/- 5.27** Elo, LOS 97.81%, LLR +1.16, Ptnml [0, 138, 847, 166, 4]. Bench **723468** (9.1: 747093).
+
 ## Failed: capture history weighted 200% in capture ordering (Dec 30, swarm-ordering)
 
 `CAPT_ORDER_PCT` 200 (commit 4547746): vs 8.20 stopped for 8.21 at 2,880 games, +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64; vs 8.21 stopped for 8.22 (now 9.0) at 1,380 games, +101 -101 =1178, 0.0 +/- 6.4, LOS 50.0%, LLR -1.16. Switched off (100). Details in FAILED_EXPERIMENTS.md.
