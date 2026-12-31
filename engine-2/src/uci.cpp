@@ -52,6 +52,10 @@ void set_position(Position& pos, std::istringstream& in) {
   }
 }
 
+// UCI option SoftNodes: when on, "go nodes N" works like datagen's limit, finishing
+// the iteration that passes N nodes (hard stop at 8N) instead of stopping at N.
+bool soft_nodes = false;
+
 SearchLimits parse_go(std::istringstream& in) {
   SearchLimits limits;
   std::string token;
@@ -63,7 +67,13 @@ SearchLimits parse_go(std::istringstream& in) {
     else if (token == "movestogo") in >> limits.movestogo;
     else if (token == "movetime") in >> limits.movetime;
     else if (token == "depth") in >> limits.depth;
-    else if (token == "nodes") in >> limits.nodes;
+    else if (token == "nodes") {
+      in >> limits.nodes;
+      if (soft_nodes) {
+        limits.soft_nodes = limits.nodes;
+        limits.nodes *= 8;
+      }
+    }
     else if (token == "infinite") limits.infinite = true;
   }
   return limits;
@@ -98,6 +108,10 @@ void set_option(std::istringstream& in, int& move_overhead, int& multipv, Search
       uci_send(pieces ? "info string Syzygy tablebases: up to " + std::to_string(pieces) + " pieces"
                       : "info string no Syzygy tablebases found in " + path);
     searcher.new_game();  // the table may hold results found without them
+    return;
+  }
+  if (name == "SoftNodes") {
+    soft_nodes = value == "true";
     return;
   }
   int n = 0;
@@ -184,6 +198,7 @@ void uci_loop() {
       uci_send("option name EvalFile type string default <empty>");
 #ifdef ENGINE_SYZYGY
       uci_send("option name SyzygyPath type string default <empty>");
+      uci_send("option name SoftNodes type check default false");
 #endif
 #ifdef ENGINE_TUNE
       for (const tune::Param& p : tune::params())

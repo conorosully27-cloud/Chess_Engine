@@ -48,7 +48,10 @@ Rebuild (`cmake --build build`) after each `git pull`.
 Options: `Hash` (transposition table size in MB, default 64), `Move
 Overhead` (ms kept spare per move for GUI and system lag, default 50) and
 `SyzygyPath` (folder(s) of Syzygy endgame tablebases, `;`-separated on
-Windows, `:` elsewhere; empty = none). Tablebase probing uses Fathom (MIT,
+Windows, `:` elsewhere; empty = none). `SoftNodes` (default off): when on,
+`go nodes N` works like datagen's limit, finishing the iteration that passes
+N nodes (hard stop at 8N), e.g. fastchess `-each nodes=10000
+option.SoftNodes=true`. Tablebase probing uses Fathom (MIT,
 `src/fathom/`); the WebAssembly app has no tablebases.
 Besides the standard commands it understands `d` (show the board, FEN and
 hash), `eval` (static evaluation), `perft <depth>` (per-move node counts) and
