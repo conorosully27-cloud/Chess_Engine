@@ -5,6 +5,437 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.23: defended-victim capture history
+
+8.22 plus one move-ordering change (`src/movepick.cpp`, `src/search.cpp`,
+`CAPT_DEF_HIST` 1, own design, `claude/swarm-ordering`): capture history
+gets a second half for captures onto a square the opponent attacks, so
+taking a defended piece and taking a hanging one learn apart (ordering,
+capture reductions, quiescence pruning and its bonus all read the matching
+half). Bench **747093** (8.22: 798629).
+
+Vs 8.22 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,936 games,
++158 -120 =1658, **+6.8 +/- 5.3**, LOS 99.4%, LLR 3.00, pentanomial
+[0, 91, 751, 123, 3].
+
+## 8.22: check SEE pruning
+
+8.21 plus one search change (`src/search.cpp`, `CHECK_SEE_MARGIN` 120, own
+design, `claude/swarm-pruning`): checking moves were exempt from every
+pruning rule; now, within SEE-pruning depth, a check whose SEE loses more
+than 120 cp per ply of depth is pruned too. Bench **798629** (8.21: 908474).
+
+Vs 8.21 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,328 games,
++101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%, LLR 3.05, pentanomial
+[0, 51, 533, 78, 2].
+
+## 8.21: late-capture limit in quiescence
+
+8.20 plus one search change (`src/search.cpp`, `QS_LATE_LIMIT` 3, own
+design, `claude/swarm-tm-corr`): out of check, once three captures have
+been searched at a quiescence node, the rest (ordered last by victim value
+and capture history) are skipped; promotions are still searched. Bench
+**908474** (8.20: 871502).
+
+Vs 8.20 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 2,052 games,
++164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01, pentanomial
+[0, 99, 790, 136, 1].
+
+## 8.20: Wave-3 NPS cleanups, universal AVX2 PGO, and generation-aged 1-slot TT
+
+8.19 plus three pure 1-CPU upgrades:
+- **Wave-3 hot-path cleanups** (`src/search.h`, `src/search.cpp`,
+  `src/evaluate.cpp`): guards the 4.2 MB `HIST_DECAY_SHIFT == 0` loop per
+  search, merges the duplicate `see_ge(move, 0)` / `see_ge(move, 1)` calls in
+  `quiesce()`, uses a register-local `nodes_local_` counter synced to atomic
+  `nodes_` every 2,048 nodes, drops dead `CONT_CAPT_SPLIT` / `PAWN_HIST`
+  allocations and indexing when off, and caches material-scaled NNUE scores in
+  `eval_cache`.
+- **Universal AVX2 PGO + CMake fix** (`CMakeLists.txt`): adds `ENGINE_PGO`
+  (`OFF`/`GEN`/`USE`) for Profile-Guided Optimization (standard universal AVX2
+  binary, no extra ISA flags) and fixes `ENGINE_NET` caching so reused build
+  directories pick up new default nets cleanly.
+- **Generation-aged 1-slot 12-byte TT protection** (`src/tt.h`, `src/tt.cpp`,
+  `src/search.cpp`, `TT_COLLISION_MARGIN` 4): packs a 6-bit search generation
+  into `TTEntry::genbound` (still 12 bytes, zero cache-line splits), refreshes
+  age on hit, freely replaces entries from previous searches, and protects deep
+  current-search entries from much shallower colliding writes.
+
+Bench **871502** (8.19: 871280).
+
+**Against 8.19** (40+0.4, SPRT [0, 5], 1 thread, 64 MB, laptop 16 cores, PGO
+build): **H1 accepted** at 1,462 games, +157 -115 =1190, **+10.0 +/- 6.9**,
+LOS 99.8%, LLR 2.99, Ptnml [3, 78, 526, 122, 2].
+
+## 8.19: capped correction-history error
+
+8.18 plus `CORR_ERROR_CAP_CP` 150 (`src/search.cpp`): when a search result
+trains the correction histories, its difference from the corrected
+evaluation counts as at most 150 centipawns. A combination that swings the
+score by hundreds says little about the evaluation of similar positions.
+Bench **871280** (8.18: 912657; with `CORR_ERROR_CAP_CP` 0 it is 912657
+again).
+
+**Against 8.18** (40+0.4, SPRT [0, 5]), two matches added together, final:
+2,800 games, +298 -264 =2238, **+4.2 +/- 5.3**, LOS 94.2%, LLR 1.20, Ptnml
+[6, 189, 980, 215, 10]. Both were stopped by the owner, undecided.
+Released earlier under the LOS rule, at 1,186 games (+8.5 +/- 7.7, LOS
+98.5%, LLR 1.95); the final LOS is just under the rule's 95%.
+- Cloud container, 4 at a time: 900 games, +80 -63 =757, +6.6 +/- 8.3, LOS
+  93.9%, LLR 1.14, Ptnml [0, 50, 335, 63, 2] (`~/matches/cap-818.log`).
+- Laptop (`scripts/tune/laptop-sprt-818-cap.ps1`): 1,900 games, +218 -201
+  =1481, +3.1 +/- 6.7, LOS 81.9%, LLR 0.26, Ptnml [6, 139, 645, 152, 8].
+
+The same change was one of five that were level with 8.17 when tested
+together (`FAILED_EXPERIMENTS.md`).
+
+## 8.18: recapture ordering
+
+8.17 plus `RECAPT_ORDER` 500 (`src/movepick.cpp`): a capture whose target
+square is the square the opponent's last move went to gets +500 on its
+MVV-LVA ordering score (victim value x 10 - attacker, so a pawn victim is
+1000), in both the main search's capture ordering and quiescence. Taking
+back the piece that just arrived is tried before other captures of a
+similar victim. Ordering only. Bench **912657** (8.17: 964119; with
+`RECAPT_ORDER` 0 it is 964119 again).
+
+**Against 8.17** (40+0.4, SPRT [0, 5], 4 at a time, cloud container):
+passed under the LOS rule at 3,360 games, before H1: +261 -220 =2879,
+**+4.2 +/- 3.9**, LOS 98.4%, LLR 2.20, Ptnml [2, 156, 1324, 195, 3]
+(`~/matches/recapt-817-ltc.log`). Against 8.16 the same change had been
+stopped without a verdict at 5,660 games (+1.5 +/- 3.2, LOS 83.0%, LLR
+-1.86) when 8.17 was released.
+
+## MultiPV option (no version change)
+
+`MultiPV` (default 1, max 256): analysis with several best moves, each with
+its score and line, best first. Its own loop (`search_multipv`,
+`src/search.cpp`): every depth searches the root once per line, leaving out
+the moves already found, and reports the lines once all are done. The
+normal search is untouched: bench still **907235**, and 8351071 at depth 16
+before and after. For the app's analysis; not for games (it splits the time
+between the lines).
+
+## 8.17: countermove ordering bonus
+
+8.16 plus `COUNTER_BONUS` 8000 (`src/search.cpp`, `src/movepick.*`): a
+table indexed by the opponent's last move (piece * 64 + to, as the
+continuation history) holds the quiet move that last caused a beta cutoff
+in reply to it; that move gets +8000 on its quiet-ordering score (the
+history sum), so it competes with the history-ordered quiets instead of
+taking a slot of its own. Ordering only, not in pruning or reductions.
+Bench **964119** (8.16: 890519; with `COUNTER_BONUS` 0 it is 890519
+again). The version with a fixed slot after the killers (`COUNTER_MOVE` 1)
+lost at 8+0.08 and stays off.
+
+**Against 8.16** (40+0.4, SPRT [0, 5], 4 at a time, cloud container):
+passed under the LOS rule at 3,098 games, before H1: +227 -194 =2677,
+**+3.7 +/- 4.0**, LOS 96.4%, LLR 1.41, Ptnml [1, 148, 1219, 179, 2]
+(`~/matches/counter2-ltc.log`; resumed once after a container restart).
+At 8+0.08 it had been -3.8 +/- 10.1 over 1,000 games, the screen that
+first rejected it.
+
+## 8.16: even-trade pruning in quiescence
+
+8.15 plus `QS_FUT_MARGIN` 120 (`src/search.cpp`): out of check in
+quiescence, when the stand pat is at least 120 centipawns below alpha,
+captures whose SEE is below 1 (even trades) are skipped, since they leave
+the side still short of alpha. Bench **890519** (8.15: 907235; with
+`QS_FUT_MARGIN` 0 it is 907235 again).
+
+**Against 8.15** (40+0.4, SPRT [0, 5], 4 at a time, cloud container):
+released by the owner at 3,400 games under the LOS rule, before H1:
++269 -223 =2908, **+4.7 +/- 4.0**, LOS 98.9%, LLR 2.59, Ptnml
+[2, 170, 1313, 210, 5] (`~/matches/qsfut-ltc.log`). Above 95% LOS since
+about game 1,100.
+The match was then stopped by the owner at 3,420 games (3,000+ games
+counted as enough): +271 -225 =2924, +4.7 +/- 4.0, LOS 98.8%, LLR 2.57,
+Ptnml [2, 172, 1319, 212, 5].
+
+Also `tests/search_test.cpp`: the MultiPV test's searches now start with
+`new_game()`, which clears the global eval cache; otherwise the second of
+two back-to-back searches could differ by a few nodes because of the first
+one's cache.
+
+## 8.15: fine-tuned net v24, Threads option
+
+8.14 with a new built-in network, `nets/engine-8.15.nnue` (v24): 8.6's net
+(v22) fine-tuned with bullet `--init-from`, 140 superbatches on the same
+1.77B positions, learning rate 1e-5 cosine down to 1e-7, game-result weight
+sliding from 0.3 to 0.6 (`--wdl 0.3 --wdl-end 0.6`, new in
+`scripts/bullet/src/bin/train.rs`). Same shape as v22: 1536 units, 4 king
+buckets, 8 output buckets.
+
+Also a `Threads` UCI option (default 1, max 64): Lazy SMP, helper threads
+searching the same root with their own histories and sharing only the hash
+table; the main thread keeps the clock, the output and the move. One thread
+plays exactly as before (8.14's bench unchanged at 867311 with 8.6's net).
+2 threads vs 1 (8.14, 8+0.08, 600 games, 2 at a time): **+44.8 +/- 10.9**,
++103 -26 =471.
+
+Bench **907235** (8.14: 867311).
+
+**Against 8.14** (40+0.4, SPRT [0, 5], 4 at a time, cloud container): **H1
+accepted** at 2,402 games, +196 -154 =2052, **+6.1 +/- 4.8**, LOS 99.4%,
+LLR 2.97, Ptnml [4, 107, 937, 149, 4] (`matches/sprt-v24-40s.log`).
+At 8+0.08 against 8.13 it was level: -1.0 +/- 5.6 after 2,700 games
+(stopped at LLR -2.19), so the gain shows at the longer time control.
+
+## 8.14: capped surprise reductions
+
+8.13 with `LMR_SURPRISE_DEPTH` 10 (`src/search.cpp`): once a reduced late
+move at a node has beaten alpha and its full-depth re-search agreed, the move
+ordering at that node is not trusted, so every later reduced move there (quiet
+or capture) is reduced one ply less. Only nodes at depth <= 10 can be
+"surprised"; the earlier uncapped version (commit 9b60145, see
+`FAILED_EXPERIMENTS.md`) triggered far more often at deep nodes and lost.
+
+Bench **867311** (8.13: 916278).
+
+**Against 8.13** (4 cores, SPRT [0, 5], 64 MB, cloud container):
+- 8+0.08: released under the LOS rule at 1,358 games, +162 -128 =1068,
+  **+8.7 +/- 7.9**, LOS 98.5%, LLR 1.92, Ptnml [4, 88, 464, 116, 7].
+- 40+0.4: **H1 accepted** at 884 games, +74 -47 =763, **+10.6 +/- 7.3**,
+  LOS 99.8%, LLR 2.95, Ptnml [0, 31, 354, 56, 1].
+
+## 8.13: history-modulated quiet SEE pruning
+
+8.12 with `SEE_QUIET_HIST_DIV` 128 (`src/search.cpp`): shifts the quiet SEE
+pruning threshold by `quiet_history / SEE_QUIET_HIST_DIV` (main + cont1 +
+cont2 + cont4), clamped to `<= 0` so `SEE == 0` quiet moves are never pruned by
+SEE pruning while tactical sacrifices with strong positive history are spared
+and losing quiet moves with negative history are pruned earlier.
+
+Bench **916278** (8.12: 882458).
+
+**Against 8.12** (40+0.4, SPRT [0, 5], 64 MB, laptop 8 cores): released under
+the LOS rule at 3,840 games, +378 -336 =3126, **+3.8 +/- 4.3**, LOS 95.8%,
+LLR 1.34, Ptnml [8, 241, 1383, 277, 11].
+
+## 8.12: best-move churn time management
+
+8.11 with `TM_CHURN_PCT` 15 and `TM_CHURN_DECAY` 50 (`src/search.cpp`): a
+running count of best-move changes across iterations (each depth keeps 50%
+of it, a change adds 100) extends the soft time limit by 15% of the count,
+so a best move that keeps flipping gets up to about 30% more time even after
+it has held for a few depths. Time management only; nothing else changed.
+
+Bench **882458** (unchanged from 8.11; the clock is not used in bench).
+
+**Against 8.11** (40+0.4, SPRT [0, 5], cloud 4 cores): released under the
+LOS rule at 2,620 games, +220 -190 =2210, **+4.0 +/- 4.5**, LOS 95.8%,
+LLR 1.38, Ptnml [3, 126, 1021, 158, 2]. Final: the SPRT ended **H0** at
+4,498 games, +338 -330 =3830, **+0.6 +/- 3.5**, LOS 63.7%, LLR -3.03,
+Ptnml [4, 239, 1755, 247, 4]. Churn is roughly neutral; kept on by the
+owner's decision (Dec 21).
+Earlier against 8.10: 3,018 games, +255 -222 =2541, +3.8 +/- 4.1, LOS 96.4%.
+
+## 8.11: triple extension
+
+8.10 with `TRIPLE_EXT_MARGIN` 100 (`src/search.cpp`): when the singular test
+already gives the hash move a double extension, the move is quiet, and every
+alternative falls short of the singular bound by more than 100, it is
+extended three plies instead; it counts toward `DOUBLE_EXT_MAX`. Nothing else
+changed (`UPCOMING_REP` is present but off).
+
+Bench **882458** (8.10: 890946).
+
+**Against 8.10** (40+0.4, SPRT [0, 5], cloud 4 cores): released under the
+LOS rule at 1,002 games, +93 -73 =836, **+6.9 +/- 7.9**, LOS 95.7%, LLR 1.35.
+Final: **H1 accepted** at 4,292 games, +364 -307 =3621, **+4.6 +/- 3.7**,
+LOS 99.3%, LLR 2.98, Ptnml [4, 225, 1633, 278, 6].
+
+## 8.10: aspiration fail-high reduction
+
+8.9 with `ASP_FH_REDUCE` 1 (`src/search.cpp`): each fail high of the root
+aspiration window re-searches one ply shallower (down to depth - 3), as
+Stockfish does; a fail low resets the count and pulls beta to the middle of
+the old window. Nothing else changed.
+
+Bench **890946** (8.9: 1100147).
+
+**Against 8.9** (40+0.4, SPRT [0, 5], laptop 16 cores): released by the owner
+mid-test at 2,254 games, +230 -207 =1817, **+3.6 +/- 5.4**, LOS 90.0%, LLR 0.68,
+Ptnml [1, 143, 819, 160, 4]. The SPRT continues for the final figure.
+
+**Against 8.9** (8+0.08, SPRT [0, 5], cloud 4 at a time): at 2,680 games,
++326 -281 =2073, **+5.8 +/- 5.9**, LOS 97.5%, LLR 1.87; still running.
+
+**Earlier, on 8.4** (40+0.4, cloud): paused at 2,004 games, +160 -152 =1692,
++1.4 +/- 5.4, LOS 69%.
+
+## 8.9: butterfly main history
+
+8.8 with the main quiet history indexed by the mover's colour and start
+square instead of the moving piece: `HistoryTable` is now
+`int16_t[4 threat buckets][colour * 64 + from][to]` (`bfly_row()` in
+`src/movepick.h`). The continuation, pawn and low-ply histories stay indexed
+by piece and target square, so the main table now carries the one thing none
+of the others do (where the move came from). Everything else is unchanged:
+same bonus/malus, `HIST_GRAVITY`, eval-change history (`EVAL_HIST_OFFSET` 600),
+LMR history and history pruning. Storage is 16-bit (64 KiB); gravity keeps
+entries within +/-`HIST_GRAVITY`, so values are identical to `int` storage.
+`quiets_searched` packs `bucket << 13 | butterfly index`, with a parallel
+`quiets_index` (piece * 64 + to) for the continuation/pawn/low-ply maluses;
+`ply_bfly_[]` gives the eval-change and prior-countermove updates the previous
+move's butterfly slot. NPS unchanged within noise (about -1%).
+
+Bench **1100147** (8.8: 1009314).
+
+**Against 8.8** (8+0.08, SPRT [0, 5], cloud): stopped at 120 games for the
+laptop run, +13 -13 =94, 0.0 +/- 30.1, LLR -0.05 (uninformative).
+
+**Against 8.8** (40+0.4, SPRT [0, 5], laptop 16 cores): stopped by the owner at
+about 3,000 games with **LOS 93%**, released on that.
+
+## 8.8: quiet-check fix and engine speedups
+
+Fixes 8.7's `MovePicker::skip_quiets()` dropping quiet checks in futile/LMP
+nodes via a direct `generate_quiet_checks()` fast path, and adds a second wave
+of bit-exact NPS speedups (+7.0% NPS over 8.7 / +17.0% over 8.6 on interleaved
+bench):
+- **Bugfix / MovePicker:**
+  - Direct [`generate_quiet_checks()`](src/movegen.cpp) (direct, discovered,
+    and castling checks, plus push promotions) when `skip_quiets()` is active,
+    restoring 100% of quiet checks without generating/scoring non-checking
+    quiets or computing `enemy_attacks()`.
+  - Dedicated `score_quiets()` stripping TT/emitted killer moves in place, and
+    early-exit `pick_next()`.
+- **Speedups:**
+  - **Bitboards & build (`CMakeLists.txt`, `src/bitboard.*`):** enabled `-mbmi`
+    under `ENGINE_AVX2` (`tzcnt`/`blsr`/`andn`), `__builtin_ctzll` in `lsb()`,
+    and L1-resident `RookEmpty`/`BishopEmpty` empty-ray pre-filters to skip
+    ~80% of magic lookups.
+  - **Position (`src/position.*`):** flat `StateInfo` stack (eliminates
+    128-byte double-copy per move), saved `pawn_key`/`non_pawn_key` (zero
+    Zobrist work on `unmake_move()`), `acc_ply` for zero-copy null moves,
+    cached `king_sq_[2]`, dedicated fast `update_checkers()`/`is_attacked()`,
+    and inline fast paths for `is_repetition()` and `insufficient_material()`.
+  - **MoveGen (`src/movegen.cpp`):** bitboard shift pawn captures and
+    compile-time unrolled piece generation.
+  - **NNUE / Eval / Search (`src/nnue.cpp`, `src/evaluate.cpp`, `src/search.*`):**
+    8-register AVX2 `add_sub`, spill-free 2-stream 4x-unrolled
+    `output_squared_fine`, fixed Finny cache with diff/no-op fast paths,
+    compact 8-byte `eval_cache` (512 KiB), single-probe `evaluate_lazy()`,
+    direct `corr_total()`, null-move TT prefetch, and packed `uint16_t`
+    `quiets_searched`.
+
+Bench **1009314** (8.7: 1027955, 8.6: 1016816).
+
+**Against 8.7** (8+0.08, SPRT [0, 5]): **H1** at 880 games, +140 -88 =652,
+**+20.6 +/- 10.7**, LOS 99.99%, LLR 2.96, pentanomial [3, 56, 273, 102, 6].
+
+**Against 8.7** (40+0.4, SPRT [0, 5], laptop 16 cores): **H1** at 1,090 games,
++122 -81 =887, **+13.1 +/- 8.3**, LOS 99.90%, LLR 2.96, pentanomial
+[1, 61, 384, 94, 5].
+
+## 8.7: bugfixes and NPS speedups
+
+8.6's network (`nets/engine-8.6.nnue`) with search/position bugfixes and speedups (~+7% NPS on bench, +33% TT capacity at power-of-two Hash sizes):
+- **Bugfixes:**
+  - `Position::repetitions()` bounded by `plies_from_null` so it does not walk backwards across null moves (`src/position.*`).
+  - Repetition, insufficient-material and fifty-move draw checks in `quiesce()`, `insufficient_material()` at `negamax()` entry, and fifty-move draw check no longer overrides checkmate on the 100th half-move (`src/search.cpp`).
+  - Guarded LMP, SEE pruning and futility pruning with `best_score > -(TB_WIN - MAX_PLY)` so mate escapes are never pruned (`src/search.cpp`).
+  - PV full-window re-search now uses `new_depth` instead of the decremented `full_depth` when `RESEARCH_SHALLOWER_CP` fires, and `PARTIAL_ITER` updates `result.score` (`src/search.cpp`).
+- **Speedups:**
+  - Lazy enemy attack map in `MovePicker` (computed only when quiet moves are reached), skipping quiet generation/scoring when `futile` is active (while preserving push promotions), and reusing `tte->eval` in `quiesce()` (`src/movepick.*`, `src/search.cpp`).
+  - Removed incremental `psq_mg_`/`psq_eg_`/`phase_`/`minor_key_`/`major_key_` updates from `make_move`/`unmake_move` (computed on demand for the non-NNUE fallback) and made `pinned` lazy so `make_null_move()` skips check/pin work (`src/position.*`).
+  - 64-byte aligned `ft_weight` rows with unrolled aligned AVX2 `add_sub` and `output_squared_fine` (`src/nnue.cpp`).
+  - Lemire fast-range TT indexing with disjoint low-32-bit verification keys, recovering ~25% wasted Hash RAM (`src/tt.*`).
+
+Bench **1027955** (8.6: 1016816).
+
+**Against 8.6** (8+0.08, SPRT [0, 5]): **H1** at 1,884 games, +287 -223
+=1374, **+11.8 +/- 7.7**, LOS 99.86%, LLR 2.96, pentanomial [13, 145, 563, 207, 14].
+
+**Against 8.6** (40+0.4, SPRT [0, 5], laptop 16 cores): stopped by the owner
+at 2,138 games, +250 -240 =1648, **+1.6 +/- 6.7**, LOS 68.4%, LLR -0.38,
+pentanomial [12, 161, 718, 161, 17]. Released on the strong 8+0.08 H1,
+non-regression at 40+0.4, bugfixes and NPS/TT-capacity gains.
+
+## 8.6: bullet-trained net (v22)
+
+8.5's search with a new network, `nets/engine-8.6.nnue` (same shape as 8.3's:
+1536 hidden units, SCReLU, 4 mirrored king buckets, 8 output buckets, fine
+output). Trained with bullet (`scripts/bullet`, `train --king-buckets 4`),
+warm-started from 8.3 (`scripts/nnue/e2nn_to_bullet.py`, `--init-from`) on
+1.77B positions (the 1.16B used for 8.3 interleaved with 620M new positions
+from the cloud generators), 300 superbatches of 100M, cosine LR. On 8.3's
+scale (mean |eval| 147.1 vs 147.4 cp, correlation 0.988). Bench **1016816**
+(8.5: 1070445).
+
+**Against 8.4.1** (8+0.08, SPRT [0, 5]): **H1** at 2,520 games, +345 -283
+=1892, **+8.6 +/- 6.3**, LLR 2.97, pentanomial [8, 195, 804, 233, 20].
+At 40+0.4, stopped at 1,000 games: +88 -80 =832, +2.8 +/- 7.9.
+
+**Against 8.5** (40+0.4, SPRT [0, 5]): released by the owner's rule (LOS
+95% past 1,000 games) at 3,042 games, +288 -252 =2502, **+4.1 +/- 4.6**,
+LOS 96.0%, LLR 1.46, pentanomial [3, 179, 1124, 209, 6].
+
+## 8.5: capture futility + low-ply history
+
+8.4.1 plus two search changes in `src/search.cpp`:
+- **Capture futility** (`CAP_FUT_DEPTH` 5): at depth 5 or less off the main
+  line, a capture is skipped when the static evaluation plus the captured
+  piece, a margin and its capture history still can't reach alpha.
+- **Low-ply history** (`LOW_PLY_HIST` 200): a quiet-move history table for
+  each of the first 5 plies from the root, cleared each search, added to
+  quiet-move ordering at 200 / (ply + 1) percent.
+
+Bench **1070445** (8.4.1: 1030481).
+
+**Against 8.4.1** (40+0.4, SPRT [0, 5]): released by the owner's rule (LOS
+95% past 1,000 games) at 1,118 games, +90 -66 =962, **+7.5 +/- 6.8**,
+LOS 98.4%, LLR 2.06.
+
+## 8.4.1: fresher table entries
+
+8.4 plus one search change (`TT_FRESH_MARGIN` 3 in `src/search.cpp`): a
+new result for a position already in the transposition table replaces the
+stored entry unless the stored one is more than 3 plies deeper (before:
+only if not deeper). Bench **1030481** (8.4: 1096068).
+
+**Against 8.3.1** (as 8.3.2, 40+0.4, SPRT [0, 5]): H1 at 2,182 games,
++206 -161 =1815, **+7.2 +/- 5.5**, LOS 99.5%.
+
+**Against 8.4** (40+0.4, SPRT [0, 5]): released by the owner at 880 games,
++81 -62 =737, **+7.5 +/- 8.1**, LOS 96.6%, LLR 1.49.
+
+## 8.4: threat history
+
+8.3.1 plus one search change (`THREAT_HIST` 1 in `src/search.cpp`): the
+main quiet-move history is kept in four tables instead of one, chosen by
+whether the move's start square and its target square are attacked by
+the opponent (`hist_bucket` in `src/movepick.h`), as Ethereal and Berserk
+do. A move that takes an attacked piece to safety and the same move into
+an attacked square are now learned apart. Ordering, history pruning and
+late move reductions all read the bucket's entry. Same network as 8.3.
+Bench **1096068** (8.3.1: 1003661).
+
+**Against 8.3.1** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): released by
+the owner's rule (at LOS 95%) before the SPRT finished, at **4,700
+games**, +425 -382 =3893, **+3.2 +/- 3.8**, LOS 95.1%, LLR 0.92 (31%),
+pentanomial [4, 296, 1713, 327, 10]. The run was resumed once after a
+container restart. A first run at 3 at a time was abandoned after 17
+games when the owner asked for 4.
+
+## 8.3.1: quiescence stand-pat softening
+
+8.3 plus one search change (`QS_STANDPAT_SOFT` 1 in `src/search.cpp`):
+when quiescence search stands pat at or above beta (outside mate
+scores), it returns the average of the corrected static evaluation and
+beta instead of the evaluation itself, as Stockfish does. A stand pat
+far above beta is an estimate, not a proven margin. (Fail-high softening
+in the main search was flat on 7.0; quiescence was never tried.) Same
+network as 8.3. Bench **1003661** (8.3: 990463).
+
+**Against 8.3** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): **H1 after
+1,982 games**, +175 -135 =1672, **+7.0 +/- 5.4**, LOS 99.4%, LLR 2.96,
+pentanomial [1, 99, 753, 135, 3]. An earlier run of the same build, cut
+short at 3,020 games when the container was replaced, stood at +238 -214
+=2568, +2.8 +/- 4.4, LOS 89.3%; both together: 4,900 games, +403 -347
+=4150, about **+4.0 +/- 3.8**.
+
 ## 8.3: the same run, finished (epoch 10)
 
 8.2's code with run v17-1536-warm's **final net (epoch 10)** instead of
@@ -61,7 +492,10 @@ tried earlier elsewhere. Same network (`nets/engine-7.3.nnue`). Bench
 **Against 8.0** (cloud, 40+0.4, 4 at a time, SPRT [0, 5]): released by
 the owner before the SPRT finished, at **3,300 games**, +323 -286 =2691,
 **+3.9 +/- 4.7**, LOS 95.0%, LLR 1.24 (42%), pentanomial [6, 211, 1180,
-246, 7] (`~/matches/evalhist-80.log`). It led for the whole run (peak
+246, 7] (`~/matches/evalhist-80.log`). Continued after release for
+confidence and stopped by the owner at **3,618 games**: +358 -313 =2947,
+**+4.3 +/- 4.5**, LOS 97.1%, LLR 1.75 (60%), pentanomial [6, 233, 1289,
+272, 9] (peak LLR 2.06, LOS 97.9% at 3,584). It led for the whole run (peak
 +7.5, LOS 98.3%, LLR 2.02 at 1,580 games), unlike the flat changes before
 it, whose early leads faded by 1,000 games. Comparable to 7.1's release
 (+6 +/- 6, LOS 96.5%, LLR 1.60 at 40+0.4).

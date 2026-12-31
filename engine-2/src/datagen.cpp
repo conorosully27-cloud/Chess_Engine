@@ -19,7 +19,7 @@ constexpr int MIN_RANDOM_PLIES = 6;      // random moves from the start, for var
 constexpr int MAX_RANDOM_PLIES = 11;     // number in this range (odd and even, so either side moves first)
 constexpr int MIN_BOOK_RANDOM_PLIES = 2; // after a book opening, random moves in this range
 constexpr int MAX_BOOK_RANDOM_PLIES = 5;
-constexpr int MAX_OPENING_SCORE = 200;   // skip openings already this lopsided (2 pawns)
+constexpr int MAX_OPENING_SCORE = 300;   // skip openings already this lopsided (3 pawns)
 constexpr int WIN_SCORE = 2000;          // adjudicate a win at this score...
 constexpr int WIN_PLIES = 4;             // ...held for this many plies in a row
 constexpr int DRAW_FROM_PLY = 80;        // adjudicate a draw after this ply...
@@ -76,7 +76,8 @@ void run_datagen(const std::string& path, std::uint64_t positions, int nodes, st
   TranspositionTable tt(16);
   SearchWorker worker(tt);
   SearchLimits limits;
-  limits.nodes = std::uint64_t(nodes);
+  limits.soft_nodes = std::uint64_t(nodes);
+  limits.nodes = std::uint64_t(nodes) * 8;  // safety hard cap so rare tactical blowups don't stall a worker
   std::uint64_t games = 0;
   std::vector<PackedPosition> game;
 

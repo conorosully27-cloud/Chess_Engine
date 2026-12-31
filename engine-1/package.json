@@ -1,16 +1,14 @@
 {
   "name": "chess-engine",
   "version": "0.1.0",
-  "description": "A chess engine and board in plain JavaScript, built to run in a phone browser.",
+  "description": "The chess app: rules and board in plain JavaScript, with the ChessMcEngineFace engine as WebAssembly.",
   "type": "module",
   "main": "src/index.js",
   "scripts": {
     "start": "node scripts/serve.js",
     "test": "node --test",
     "perft": "node scripts/perft.js",
-    "pieces": "node scripts/build-pieces.js",
-    "match": "node scripts/match.js",
-    "tune": "node scripts/tune.js"
+    "pieces": "node scripts/build-pieces.js"
   },
   "engines": {
     "node": ">=18"

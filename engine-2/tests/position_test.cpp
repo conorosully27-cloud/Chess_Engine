@@ -183,6 +183,20 @@ void test_null_move() {
   pos.unmake_null_move();
   CHECK_EQ(pos.key(), before);
   CHECK(pos.fen() == fen);
+
+  // repetitions() must not walk backwards across a null move, but still
+  // detects repetitions occurring strictly after the null move.
+  pos.set("4k3/8/8/8/8/8/8/4K2R w - - 0 1");
+  pos.make_move(parse_uci_move(pos, "h1h2"));
+  pos.make_move(parse_uci_move(pos, "e8d8"));
+  pos.make_null_move();
+  pos.make_null_move();  // White to move, Rh2, Kd8
+  pos.make_move(parse_uci_move(pos, "h2h1"));
+  pos.make_move(parse_uci_move(pos, "d8e8"));  // matches root before nulls: must NOT count
+  CHECK(!pos.is_repetition());
+  pos.make_move(parse_uci_move(pos, "h1h2"));
+  pos.make_move(parse_uci_move(pos, "e8d8"));  // matches position right after nulls (4 real plies): MUST count
+  CHECK(pos.is_repetition());
 }
 
 // Random games: after every move the incremental hash and the bitboards must

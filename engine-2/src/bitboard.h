@@ -20,7 +20,15 @@ constexpr Bitboard file_bb(Square s) { return FILE_A << file_of(s); }
 constexpr Bitboard rank_bb(Square s) { return RANK_1 << (8 * rank_of(s)); }
 
 inline int popcount(Bitboard b) { return std::popcount(b); }
-inline Square lsb(Bitboard b) { return std::countr_zero(b); }
+// Precondition: b != 0. Using __builtin_ctzll avoids the zero-guard branch/cmov
+// that std::countr_zero emits on x86 builds without BMI1.
+inline Square lsb(Bitboard b) {
+#if defined(__GNUC__) || defined(__clang__)
+  return Square(__builtin_ctzll(b));
+#else
+  return std::countr_zero(b);
+#endif
+}
 inline Square pop_lsb(Bitboard& b) {
   Square s = lsb(b);
   b &= b - 1;
@@ -50,6 +58,8 @@ struct Magic {
 extern Bitboard PawnAttacks[COLOR_NB][64];
 extern Bitboard KnightAttacks[64];
 extern Bitboard KingAttacks[64];
+extern Bitboard RookEmpty[64];    // rook attacks on an empty board (L1-resident fast pre-filter)
+extern Bitboard BishopEmpty[64];  // bishop attacks on an empty board (L1-resident fast pre-filter)
 extern Bitboard BetweenBB[64][64];  // squares strictly between two aligned squares
 extern Bitboard LineBB[64][64];     // the whole line through two aligned squares
 extern Magic RookMagics[64];

@@ -7,6 +7,8 @@ namespace chess {
 Bitboard PawnAttacks[COLOR_NB][64];
 Bitboard KnightAttacks[64];
 Bitboard KingAttacks[64];
+Bitboard RookEmpty[64];
+Bitboard BishopEmpty[64];
 Bitboard BetweenBB[64][64];
 Bitboard LineBB[64][64];
 Magic RookMagics[64];
@@ -117,6 +119,8 @@ void init_bitboards() {
 
     KingAttacks[s] = shift<8>(b) | shift<-8>(b) | shift<9>(b) | shift<7>(b) | shift<-7>(b) |
                      shift<-9>(b) | ((b & ~FILE_H) << 1) | ((b & ~FILE_A) >> 1);
+    RookEmpty[s] = rook_attacks(s, 0);
+    BishopEmpty[s] = bishop_attacks(s, 0);
   }
 
   for (Square s1 = 0; s1 < 64; s1++) {

@@ -4,12 +4,14 @@
 // test runner as well as in the browser.
 
 import {
-  Position, START_FEN, parseSan, parseUci, WHITE, EMPTY, QUEEN, ROOK, BISHOP, KNIGHT,
+  Position, START_FEN, parseSan, parseUci, WHITE, EMPTY, QUEEN, ROOK, BISHOP, KNIGHT, PAWN,
   moveFrom, moveTo, movePromotion,
 } from '../src/index.js';
 
 // Offered in this order when a pawn promotes.
 export const PROMOTION_PIECES = [QUEEN, KNIGHT, ROOK, BISHOP];
+
+const PIECE_POINTS = { [PAWN]: 1, [KNIGHT]: 3, [BISHOP]: 3, [ROOK]: 5, [QUEEN]: 9 };
 
 const DRAW_REASONS = {
   'insufficient material': 'Insufficient material',
@@ -134,6 +136,13 @@ export class Game {
 
   get ply() {
     return this.pos.ply;
+  }
+
+  // White's pieces less Black's, in the usual points (pawn 1 ... queen 9).
+  get material() {
+    let points = 0;
+    for (const piece of this.pos.board) points += (PIECE_POINTS[piece & 7] ?? 0) * (piece & 8 ? -1 : 1);
+    return points;
   }
 
   // The last move played, or null.

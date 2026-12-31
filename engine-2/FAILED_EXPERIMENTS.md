@@ -11,6 +11,1189 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Capture history weighted 200% in capture ordering, on 8.20 / 8.21 (Dec 2026)
+
+**Change** (`CAPT_ORDER_PCT` 200, commit `4547746`, swarm-ordering): the capture history added to MVV-LVA in capture ordering counts double (history * 2 / `CAPT_HIST_DIV` instead of history / `CAPT_HIST_DIV`), so learned capture success can override more of the victim/attacker order. Bench 872685 on 8.20, 828959 on 8.21.
+
+**Result:** vs 8.20 at 40+0.4, SPRT [0, 5], stopped for 8.21 at 2,880 games: +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64, Ptnml [0, 156, 1106, 174, 4] (it was -6 at 280 games and climbed). Retested vs 8.21: stopped for 8.22 at 1,380 games, +101 -101 =1178, **0.0 +/- 6.4**, LOS 50.0%, LLR -1.16, Ptnml [1, 79, 531, 77, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** the late gain vs 8.20 did not carry to 8.21. The victim value already dominates capture order, and the capture history mostly reorders captures of equal victims, where doubling it changes little. The main-history 200%/50% and reply-history 200%/50% weightings failed the same way.
+
+## Quiescence capture history, on 8.18 / 8.19 (Dec 2026)
+
+**Change** (`QS_CAPT_BONUS` 100, commit `dd20d45`, swarm-ordering): a capture that causes a beta cutoff in quiescence (not in check) gets +100 on its capture history (main search's gravity; the main search's depth-1 bonus is 294), so quiescence results also teach the capture ordering. Bench 892068 on 8.18, 876804 on 8.19.
+
+**Result:** vs 8.18 at 40+0.4, SPRT [0, 5], stopped for 8.19 at 980 games: +71 -53 =856, +6.4 +/- 7.1, LOS 96.0%, LLR 1.47. Restarted vs 8.19 at 40+0.4: stopped for 8.20 at 1,320 games, +97 -101 =1122, **-1.1 +/- 6.6**, LOS 37.7%, LLR -1.55, Ptnml [1, 79, 505, 73, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** the early lead vs 8.18 did not hold on 8.19 (correction-history cap). Quiescence cutoffs are shallow and plentiful, so their bonus may swamp the deeper main-search signal in the shared table.
+
+## Cut-node LMP, on 8.20 (Dec 2026)
+
+LMP_CUT_PCT 75 (swarm-pruning `b91c0e4`, switched off; bench 1019864, off
+871502): at expected cut nodes, late move pruning keeps only 75% of its
+usual quiet-move count, on the view that a cut node whose early quiets have
+all failed is really an all node.
+
+- vs 8.20 at 40+0.4, SPRT [0,5], 4 cores: 1,598 games, W/L/D 122/131/1345,
+  -2.0 +/- 5.9 Elo, LOS 25.7%, LLR -2.43, pentanomial [0,98,614,85,2].
+  Stopped when 8.21 landed.
+
+Promise beforehand: 4/10. Why it failed: cut nodes already get extra LMR
+(CUT_NODE_LMR), so the late quiets there are searched shallowly anyway;
+pruning them outright saves little and loses the odd refutation.
+
+## Correction-size RFP margin, on 8.20 (Dec 2026)
+
+CORR_RFP_PCT 50 (swarm-pruning `d312351`, switched off; bench 817151,
+off 871502): the reverse futility margin grows by 50% of the absolute
+correction-history total (in cp), so positions whose static evaluation the
+correction histories move a long way are pruned less readily.
+
+- vs 8.20 at 40+0.4, SPRT [0,5], 4 cores: H0 after 1,328 games, W/L/D
+  86/97/1145, -2.9 +/- 5.9 Elo, LOS 16.8%, LLR -2.98, pentanomial
+  [1,68,536,59,0].
+
+Promise beforehand: 5/10. Why it failed: the corrected evaluation is already
+good enough for reverse futility; a bigger margin where the correction is
+large mostly costs nodes (bench -6%) without finding anything the cheaper
+search missed.
+
+## Single-reply extension, on 8.19 (Dec 2026)
+
+SINGLE_REPLY_EXT 1 (swarm-pruning `e69ec5c`, switched off; bench 887402,
+off 871280): in check with exactly one legal reply, search one ply deeper
+at any depth, on top of the check extension (not at the root, not past
+ply MAX_PLY/2, not in singular-verification searches).
+
+- vs 8.19 at 40+0.4, SPRT [0,5], 4 cores: 1,300 games, W/L/D 96/89/1115,
+  +1.9 +/- 6.4 Elo, LOS 71.8%, LLR -0.30. Stopped when 8.20 landed; LOS
+  below the ~80% bar to carry it over.
+
+Promise beforehand: 4/10. Why it failed: the check extension already covers
+most forced lines, and single-reply positions are rare, so the effect is
+too small to measure in a reasonable number of games.
+
+## Passed-pawn reductions, on 8.17 and 8.18 (Dec 2026)
+
+**Change** (commit `78eb7d1` on `claude/swarm-pruning`, switch `PASSED_LMR`,
+now 0 = off): a quiet push of a passed pawn to the fifth rank or beyond (from
+the mover's side) gets one ply less late move reduction. Bench on 8.18 903346
+(off: 912657).
+
+**Results** (SPRT [0,5], 40+0.4): vs 8.17, 740 games, +0.9 +/- 9.9, LLR -0.31,
+stopped when testing moved to 8.18. Vs 8.18, 1,000 games, -4.2 +/- 7.7 Elo,
+LOS 14.4%, LLR -2.13, W/L/D 69/81/850, pentanomial [3, 59, 387, 49, 2];
+stopped as clearly negative when testing moved to 8.19.
+
+**Prior:** 4/10.
+
+**Why it failed:** the history and the network already keep good passed-pawn
+pushes from being reduced much; a fixed extra ply for every advanced passer
+mostly spends time on pushes that don't matter.
+
+## Score-based negative extension, on 8.17 (Dec 2026)
+
+**Change** (commit `08b4e45` on `claude/swarm-pruning`, switch
+`SING_SCORE_NEG_EXT`, now 0 = off): in the singular block, at nodes that are
+not cut nodes and where tt_score < beta, when the singular test's score reaches
+tt_score (the alternatives are as good as the hash move), the hash move gets
+extension -1. Bench 863546 (off: 964119).
+
+**Results** (SPRT [0,5] vs 8.17, 40+0.4): **H0** at 1,048 games, -4.6 +/- 6.7
+Elo, LOS 8.9%, LLR -2.97, W/L/D 64/78/906, pentanomial [0, 61, 416, 47, 0].
+
+**Prior:** 4/10.
+
+**Why it failed:** at PV and all-nodes the hash move is still usually the best
+move even when the alternatives match its score at half depth; searching it
+shallower loses accuracy where it matters most. This and the stronger negative
+extension (also H0 on 8.17) suggest the existing negative extensions are
+already at the right strength; leave this block alone.
+
+## Stronger negative extension off the main line, on 8.17 (Dec 2026)
+
+**Change** (commit `751a8ec` on `claude/swarm-pruning`, merged onto 8.17 at
+`03b6705`; switch `TT_NEG_EXT_EXTRA`, now 0 = off): in the singular block, when
+the singular test fails (the alternatives reach singular_beta) and tt_score >=
+beta, non-PV nodes search the hash move 2 plies shallower instead of 1. PV
+nodes keep -1. Bench 890525 on 8.17 (off: 964119); 835799 on 8.16 (off:
+890519).
+
+**Results** (SPRT [0,5], 40+0.4):
+- vs 8.16: 958 games, +1.8 +/- 7.7, LLR -0.22 (lost to a container restart);
+  a fresh run stopped at 1,200 games when testing moved to 8.17, +2.3 +/- 6.4,
+  LLR -0.09.
+- vs 8.17: **H0** at 1,558 games, -3.4 +/- 6.0 Elo, LOS 13.9%, LLR -3.03,
+  W/L/D 121/136/1301, pentanomial [1, 98, 597, 81, 2].
+
+**Prior:** 4/10.
+
+**Why it failed:** about zero on 8.16 and slightly negative on 8.17. A hash
+move that beats beta while the alternatives also hold is often still the best
+move; cutting its depth by two saves little and sometimes misses the refutation.
+The -1 already in place seems to be the right amount.
+
+## Null-move verification, on 8.16 (Dec 2026)
+
+**Change** (commit `250c2a3` on `claude/swarm-pruning`, switch
+`NULL_VERIFY_DEPTH`, now 0 = off): from depth 10, a null move that fails high
+is checked by a normal search at the reduced depth with null moves banned for
+the next 3/4 of that depth in plies (`null_min_ply_`); the cut is taken only if
+the check also fails high. Guards against zugzwang. Bench 891050 on 8.16 (off:
+890519).
+
+**Results** (SPRT [0,5]):
+- vs 8.15: 8+0.08, 102 games, +23.9 +/- 30.1 (stopped); 40+0.4 stopped at
+  482 games when testing moved to 8.16, +1.4 +/- 11.8, LLR -0.15.
+- vs 8.16 at 40+0.4: a first run lost 70 games to a container restart (60
+  logged, -11.6 +/- 42.5); the fresh run reached **H0** at 4,644 games,
+  +0.6 +/- 3.5 Elo, LOS 63.3%, LLR -3.06, W/L/D 348/340/3956, pentanomial
+  [4, 258, 1789, 268, 3].
+
+**Prior:** 4/10.
+
+**Why it failed:** about zero Elo. At depth >= 10 a verified null-move cut
+seldom differs from the plain one, and NNUE plus the existing non-pawn-material
+guard already keep the null move out of most zugzwang positions; the extra
+verify searches cost about as much as the rare save gains.
+
+## ProbCut margin cut when improving, on 8.15 (Dec 2026)
+
+**Change** (commit `d5187de` on `claude/swarm-pruning`, switch
+`PROBCUT_IMPROVING`, now 0 = off): when the static eval is improving, ProbCut
+uses beta + PROBCUT_MARGIN - 60 instead of beta + PROBCUT_MARGIN (190), so
+ProbCut is tried and passes more readily. Bench 784187 (off: 907235).
+
+**Results** (SPRT [0,5] vs 8.15):
+- 8+0.08: stopped by the owner at 1,340 games, -3.1 +/- 8.7, LLR -1.43,
+  pentanomial [8, 122, 420, 114, 6].
+- 40+0.4: **H0** at 1,488 games, -3.5 +/- 6.2 Elo, LOS 13.5%, LLR -2.95,
+  pentanomial [5, 82, 583, 71, 3].
+
+**Prior:** 4/10.
+
+**Why it failed:** a lower margin only makes ProbCut cut more often on weaker
+evidence; with the null move, RFP and the improving terms already acting on
+these nodes, the extra cuts were slightly wrong more often than they saved
+time. A higher margin when not improving (the other direction) is untried.
+
+## Deeper reverse futility with a quadratic margin, on 8.15 (Dec 2026)
+
+**Change** (commit `3e10f13` on `claude/swarm-pruning`, switch
+`RFP_DEEP_DEPTH`, now 0 = off): reverse futility also cuts at depths 5-7
+(RFP_DEPTH 4 < depth <= RFP_DEEP_DEPTH 7), with RFP_DEEP_QUAD 30 cp times
+(depth - 4)^2 added to the usual linear margin, so deeper cuts need a clearly
+bigger lead. This was the RFP half alone of an earlier bundled test (deeper RFP
+at depth 7, linear margin, plus an LMR change: H0). Bench 826540 (off: 907235).
+
+**Results** (SPRT [0,5] vs 8.15):
+- 8+0.08: stopped by the owner at 1,120 games, +3.1 +/- 9.0, LLR 0.14.
+- 40+0.4: **H0** at 854 games, -8.1 +/- 8.2 Elo, LOS 2.6%, LLR -2.95,
+  pentanomial [1, 59, 327, 39, 1].
+
+**Prior:** 4/10.
+
+**Why it failed:** even with an extra 30/120/270 cp on top of the margin at
+depths 5/6/7, static eval is not reliable enough to skip a 5-7 ply search at
+long time control; it lost more clearly at 40s than at 8s. Two tries at deeper
+RFP (linear and quadratic margins) have now failed, so drop it.
+
+## SPSA of 14 pruning/extension values, applied on 8.14 (Dec 2026)
+
+**Change** (commit `6c73bf3` on `claude/swarm-pruning`, tune script
+`scripts/tune/cloud-spsa-812-30s.sh`): a 6,000-pair SPSA at 30+0.3 on 8.12, with
+these rounded values set as defaults on 8.14: RFP_MARGIN 72->83, IMPROVING_RFP
+53->59, FUT_BASE -3->14, FUT_MARGIN 94 (unchanged), LMP_SCALE 69->55,
+SEE_QUIET_MARGIN 10->9, SEE_CAPTURE_MARGIN 67->84, CAP_FUT_BASE 150->157,
+CAP_FUT_MARGIN 110->99, NULL_EVAL_DIV 65->66, SINGULAR_MARGIN 12->11,
+DOUBLE_EXT_MARGIN 20->15, TRIPLE_EXT_MARGIN 100->96, PROBCUT_MARGIN 190->186.
+Bench 867311 -> 909492.
+
+**Result:**
+- 8+0.08 vs 8.14 (SPRT [0, 5]): stopped by the owner at 780 games, +86 -103
+  =591, **-7.6 +/- 10.9**, LLR -1.63 (`~/matches/spsa814-stc.log`).
+- 40+0.4 vs 8.14 (SPRT [0, 5]): stopped by the owner at 2,618 games, +206 -204
+  =2208, **+0.3 +/- 4.7**, LOS 54%, LLR -1.92, pentanomial [2, 153, 999, 151, 4]
+  (`~/matches/spsa814-ltc.log`). It peaked near LOS 93% at 1,260 games, then
+  settled back to zero.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. The values had already been tuned a few times and sit
+near a local optimum. The SPSA moved them, mostly trading margins against
+each other (safer RFP, futility and SEE-capture; more aggressive LMP and
+capture futility), with no net gain. The tune also ran on 8.12, and 8.13/8.14
+changed LMR, which shifts what these values should be. Reverted; bench back
+to 8.14's 867311 (now merged with 8.15).
+
+## Table ProbCut, on 8.12 (Dec 2026)
+
+**Change** (`TT_PROBCUT_MARGIN` 400, `TT_PROBCUT_SLACK` 4, commit `108de63` on
+`claude/swarm-pruning`): at non-PV nodes, a stored lower bound from a search up
+to 4 plies shallower that beats beta by 400 cp returns a cutoff (score - 400)
+without searching, before reverse futility. Bench 882458 -> 981775 (+11%).
+
+**Result:** SPRT [0, 5] against 8.12 at 40+0.4, 4 at a time, stopped by the
+owner at 400 games just short of H0: +15 -33 =352, **Elo -15.7 +/- 10.6**, LOS
+0.2%, LLR -2.83, pentanomial [0, 29, 160, 11, 0] (`~/matches/ttprobcut-812.log`).
+
+**Prior:** 4/10.
+
+**Commentary:** clearly negative. Shallow lower bounds are not reliable enough
+to cut on even with a 400 cp margin: the cut skips the real search (and its
+table store and history updates) in positions where the shallow result was
+wrong, and the bench grew 11%, so the lost information cost more search
+elsewhere. Off (`TT_PROBCUT_MARGIN` 0, bench 882458 = 8.12).
+## Alpha-raise reductions, on 8.19 (Dec 2026) (stopped, flat)
+
+**Change** (`ALPHA_RAISE_LMR` 1, own design): once a move at a node has
+raised alpha without cutting off (so a PV node already holds a good move),
+later quiet moves get one more ply of late-move reduction. Bench 751027
+with it on; 871280 (= 8.19) off.
+
+**Result:** SPRT [0, 5] against 8.19 at 40+0.4, 4 at a time, **stopped**
+at 1,300 games when the owner moved all tests to 8.20: +93 -92 =1115,
+**Elo +0.3 +/- 6.3**, LOS 53.3%, LLR -1.10. Pentanomial
+[3, 62, 516, 69, 0] (`~/matches/alpharaise-ltc.log`). It led +13 at 260
+games and faded to even.
+
+**Promise beforehand:** 5/10. **Why it failed:** it only acts at PV
+nodes, which are a small share of the tree, and there the existing PV
+reduction discount and the history terms already set the depth; one more
+ply on the late quiets saved little and missed about as much. Switched off
+(`ALPHA_RAISE_LMR` 0).
+
+## King-placement correction history, on 8.18 (Dec 2026) (stopped, flat)
+
+**Change** (`CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24, commit on
+`claude/swarm-tm-corr` after `7af9d75`, own design): an eighth correction
+table keyed only by the two king squares, per side to move (2 x 4,096
+entries), learning at 10% speed and held within +/-24 cp. Bench 822381
+with it on; 912657 (= 8.18) off.
+
+**Result:** SPRT [0, 5] against 8.18 at 40+0.4, 4 at a time, **stopped**
+at 1,020 games when the owner moved all tests to 8.19: +89 -88 =843,
+**Elo +0.3 +/- 8.0**, LOS 53.3%, LLR -0.64. Pentanomial
+[2, 63, 380, 62, 3] (`~/matches/kingcorr-ltc.log`). It was -9.9 at 280
+games and climbed back to even.
+
+**Promise beforehand:** 4/10. **Why it failed:** nothing to learn. The
+king squares are already in every network input (king buckets) and in
+the pawn and non-pawn correction keys' positions, so a table on them
+alone finds no consistent error. Not retried on 8.19, whose own change is
+to correction history. Switched off (`CORR_KING_RATE` 0).
+
+## Grandchild killer reset, on 8.17 (Dec 2026) (stopped near H0)
+
+**Change** (`KILLER_RESET` 1, commit `9b36d99`, own design): on entering a
+node, the two killer slots two plies down are cleared, so each grandchild
+subtree starts its killers fresh instead of inheriting ones from an
+unrelated sibling subtree. Bench 897491 with it on; 964119 (= 8.17) off.
+
+**Result:** SPRT [0, 5] against 8.17 at 40+0.4, 4 at a time, **stopped**
+at 3,360 games when the owner moved all tests to 8.18: +262 -251 =2847,
+**Elo +1.1 +/- 4.1**, LOS 70.6%, LLR -1.54 (it had drifted down from
++3 early on). Pentanomial [3, 188, 1287, 199, 3]
+(`~/matches/killreset817-ltc.log`). An earlier start against 8.16 was
+stopped at 520 games (+42 -31 =447) to retest on 8.17.
+
+**Promise beforehand:** 5/10. **Why it failed:** too small to measure.
+Stale killers from a sibling subtree are mostly still plausible quiet
+moves, and the history tables already rank them, so clearing them barely
+changes the move order. Switched off (`KILLER_RESET` 0).
+
+## Pawn-ending extension, on 8.16 (Dec 2026)
+
+**Change** (`PAWN_END_EXT` 1, commit `8f36079`, own design): a capture
+that takes the last piece other than kings and pawns (so the position
+becomes a pure pawn ending) is searched one ply deeper, unless it is
+already extended. Bench 904744 with it on; 890519 (= 8.16) with it off.
+
+**Result:** SPRT [0, 5] against 8.16 at 40+0.4 (no 8+0.08 screen, per the
+owner's rule), 4 at a time, **H0** at 1,322 games: +92 -105 =1125,
+**Elo -3.4 +/- 6.2**, LOS 13.8%, LLR -2.98. Pentanomial
+[1, 75, 521, 64, 0] (`~/matches/pawnend-ltc.log`). Resumed once from its
+save after a container restart.
+
+**Promise beforehand:** 5/10. **Why it failed:** too rare to gain and
+slightly costly. Trades into pawn endings happen in few games, and where
+they do the search at 40+0.4 already reaches deep enough; the extra ply
+mostly spends time on lines that do not change the move. Switched off
+(`PAWN_END_EXT` 0), bench back to 890519, ctest 7/7.
+
+## Stale-hash IIR, on 8.16 (Dec 2026) (stopped as a duplicate)
+
+**Change** (`IIR_STALE_GAP` 4, commit `68d0fac`): internal iterative
+reduction also at non-PV cut nodes whose hash move came from a search more
+than 4 plies shallower. Stopped after 2 games: it duplicates `IIR_TT_GAP`
+on `claude/swarm-lmr`, which already ended H0 vs 8.16 at 40+0.4 (2,336
+games, -0.9 +/- 4.7). Off since `8f36079`.
+
+## Deep-quiescence recaptures only, on 8.16 (Dec 2026)
+
+**Change** (`QS_RECAP_PLY` 5, commit `771f188`, own design): out of check,
+from 5 quiescence plies deep on, only captures on the last move's square
+(recaptures) and promotions are searched; other captures that deep are
+skipped. Bench 842484 with it on (about 5% fewer nodes); 890519 (= 8.16)
+with it off.
+
+**Result:** 8+0.08 screen vs 8.16 stopped at the 1,000-game cap:
++139 -120 =741, +6.6 +/- 10.3, LOS 89.6%, LLR 0.74. Then SPRT [0, 5]
+against 8.16 at 40+0.4, 4 at a time, **H0** at 3,810 games: +303 -304
+=3203, **Elo -0.1 +/- 4.1**, LOS 48.3%, LLR -2.99. Pentanomial
+[3, 244, 1415, 237, 6] (`~/matches/qsrecap-ltc.log`). It led early (+8.0
+at 520 games) and drifted to zero. Resumed twice from its save (watcher
+stop, container restart).
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. Deep
+quiescence chains are already short after 8.16's even-trade pruning, so
+the extra cut saves few nodes at long time controls and the positions it
+misjudges cancel what it saves. Switched off (`QS_RECAP_PLY` 0), bench
+back to 890519, ctest 7/7.
+## Five search changes together, on 8.17 (Dec 2026)
+
+**Change** (commit `8c31fa2`, `claude/wizardly-bohr-rqa245`, from the
+engine review), each with its own switch in `src/search.cpp`:
+`PV_PRUNE` 1 (near-leaf pruning also on the main line, except at the
+root), `NULL_CUT_ONLY` 1 (null move only at cut nodes), `ROOT_LMR` 4 (late
+move reductions at the root from the 4th move), `CORR_ERROR_CAP_CP` 150
+(one result teaches the correction histories at most 150 cp) and
+`EVAL_HIST_OFFSET` 600 -> 0 (no constant bonus in the eval-change
+history). Bench 964119 -> 477960.
+
+**Result:** SPRT [0, 5] against 8.17 at 40+0.4, 4 at a time: **H0
+accepted** at 2,972 games, +207 -211 =2554, **Elo -0.5 +/- 4.4**, LOS
+41.7%, LLR -3.00. Pentanomial [4, 167, 1147, 165, 3]
+(`~/matches/five-817.log`).
+
+**Commentary:** level, despite +36.6 +/- 16.3 over 8.17 at 20,000 nodes a
+move (800 games). The gain was already smaller at 60,000 nodes (+20.9 +/-
+18.2 over 8.16), so it seems to belong to short searches: **games at a
+small fixed node count did not predict the result at 40+0.4** here, and
+aren't enough alone to pick search changes. The match can't say whether all
+five do nothing or good and bad ones cancel out; none was tested alone at
+40+0.4. All off (bench 964119 = 8.17).
+
+## Capture-split continuation history, on 8.16 (Dec 2026)
+
+**Change** (`CONT_CAPT_SPLIT` 1, commit `d766cca`): each continuation
+history row was kept twice, one copy for when the earlier move was quiet and
+one for when it captured, so replies to a capture (recaptures, in-between
+moves) and replies to a quiet move to the same square learn apart. Same
+reads and updates otherwise. Bench 911736 with it on; 890519 (= 8.16) at 0.
+
+**Result:** SPRT [0, 5] against 8.16, 4 at a time. 8+0.08 screen, stopped
+at the 1,000-game cap: +115 -113 =772, Elo +0.7 +/- 9.0, LOS 56.0%, LLR
+-0.43 (`~/matches/contcapt-816-stc.log`). 40+0.4 **H0** at 772 games: +47
+-66 =659, **Elo -8.6 +/- 8.4**, LOS 2.3%, LLR -2.96, pentanomial
+[0, 55, 295, 36, 0] (`~/matches/contcapt-816-ltc.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** splitting halves the
+updates each row gets, and continuation rows are already the sparsest of
+the histories. At the longer time control the shared row's extra data was
+worth more than keeping the two cases apart; most good replies to a move
+on a square are good whether or not it captured.
+
+## Main history weighted 50% in quiet ordering, on 8.16 (Dec 2026)
+
+**Change** (`MAIN_ORDER_PCT` 50, commit `ce9c5cd`, merged onto 8.16 at
+`9fa507b`): in quiet move ordering, the threat-bucketed butterfly history
+counts at half weight against the continuation, low-ply and pawn tables.
+Ordering only. Bench 975125 with it on; 890519 (= 8.16) at 100.
+
+**Result:** SPRT [0, 5], 4 at a time. Against 8.15 at 8+0.08 it was
+stopped at 778 games when testing moved to 8.16: +87 -92 =599, Elo -2.2
++/- 10.8, LLR -0.78 (`~/matches/mainhalf-815-stc.log`). Against 8.16 at
+8+0.08, stopped at the 1,000-game screen cap: +102 -104 =794, **Elo -0.7
++/- 9.2**, LOS 44.1%, LLR -0.72, pentanomial [4, 75, 345, 71, 5]
+(`~/matches/mainhalf-816-stc.log`). At or below 0, so no 40+0.4 run.
+
+**Promise beforehand:** 4/10. **Why it failed:** with 200% clearly losing
+(-15.3) and 50% even, the plain equal-weight sum of main and continuation
+histories looks close to the best mix; the main table's weight is not
+where ordering strength is being lost.
+
+## Main history weighted 200% in quiet ordering, on 8.15 (Dec 2026)
+
+**Change** (`MAIN_ORDER_PCT` 200, commit `501df60`): in quiet move
+ordering, the threat-bucketed butterfly history counts at 200% against
+the continuation, low-ply and pawn tables. Ordering only; history pruning
+and reductions unchanged. Bench 891000 with it on; 907235 (= 8.15) at 100.
+
+**Result:** SPRT [0, 5] against 8.15 at 8+0.08, 4 at a time, **H0** at
+796 games: +75 -110 =611, **Elo -15.3 +/- 10.7**, LOS 0.25%, LLR -2.97.
+Pentanomial [6, 78, 260, 53, 1] (`~/matches/mainx2-815-stc.log`). No
+40+0.4 run after the clear short time control fail.
+
+**Promise beforehand:** 5/10. **Why it failed:** the main table knows a
+move's record anywhere in the tree, and the continuation tables know its
+record in this exact sequence. Doubling the general record drowns out the
+context, which is what tells good replies apart. With reply history at
+200% also losing (-10.6), the plain sum looks close to balanced; 50% is
+being tried next.
+
+## PV-node quiet history, on 8.15 (Dec 2026)
+
+**Change** (`EXACT_HIST_PCT` 100, commit `3153252`): the quiet histories
+learned only at beta cutoffs. At a PV node that ends with an exact bound
+and a quiet best move, that move now also gets the usual cutoff bonus
+(main, continuation and low-ply histories) and the other quiets searched
+there the usual malus. Killers unchanged. Bench 788949 with it on; 907235
+(= 8.15) at 0.
+
+**Result:** SPRT [0, 5] against 8.15, 4 at a time. 8+0.08 stopped flat at
+1,460 games on the owner's call to go to 40+0.4: +182 -187 =1091, **Elo
+-1.2 +/- 8.4**, LLR -1.01 (`~/matches/exacthist-815-stc.log`). 40+0.4
+**H0** at 2,328 games: +168 -177 =1983, **Elo -1.3 +/- 5.0**, LOS 29.9%,
+LLR -2.95, pentanomial [2, 142, 885, 133, 2]
+(`~/matches/exacthist-815-ltc.log`). It led early (+8.7, LOS 96% at 520
+games; +6.6, LOS 96.8% at 1,100) and then faded to even.
+
+**Promise beforehand:** 5/10. **Why it failed:** PV nodes are a tiny share
+of all nodes, so the extra updates are few, and at an exact-bound node the
+best move only narrowly beat the others, so punishing those as if they had
+been refuted teaches the tables noise. The early lead was a reminder that
+LOS past 95% at 1,000 games can still be luck.
+
+## Reply history weighted 200% and 50% in quiet ordering, on 8.15 (Dec 2026)
+
+**Change** (`CONT1_ORDER_PCT` 200, commit `929dca3`): in quiet move
+ordering, the continuation history keyed by the opponent's last move
+(cont1) counts at 200% instead of 100%. Ordering only; history pruning
+and reductions unchanged. Bench 873970 with it on; 907235 (= 8.15) at 100.
+
+**Result:** SPRT [0, 5] against 8.15 at 8+0.08, 4 at a time, **H0** at
+1,014 games: +95 -126 =793, **Elo -10.6 +/- 9.2**, LOS 1.2%, LLR -2.95.
+Pentanomial [5, 93, 339, 68, 2] (`~/matches/cont1x2-815-stc.log`). No
+40+0.4 run: cut after the clear short time control fail, as the owner
+did for threat correction history.
+
+**Promise beforehand:** 5/10. **Why it failed:** cont1 is the noisiest
+history (one entry per piece-square pair per previous move, so few
+updates each), and doubling it lets a handful of recent cutoffs outrank
+the main history's long record. The clear loss says the weight matters,
+so the opposite direction (50%) was tested next. Code kept with
+`CONT1_ORDER_PCT`; 100 = off.
+
+**Follow-up at 50%** (commit `7eb9a41`, bench 911094): SPRT [0, 5]
+against 8.15 at 8+0.08, **H0** at 2,302 games: +253 -277 =1772, **Elo
+-3.6 +/- 6.3**, LOS 13.0%, LLR -2.96. Pentanomial [13, 193, 757, 181, 7]
+(`~/matches/cont1half-815-stc.log`). Both directions lose, so 100% (the
+plain sum) is about right. Switched off (`CONT1_ORDER_PCT` 100), bench
+907235.
+
+## Quiet-check ordering, on 8.14 (Dec 2026)
+
+**Change** (`CHECK_ORDER` 8000, commit `917642c`): in quiet move ordering,
+a quiet move that gives check and does not lose material by SEE gains
+8000 on its history score (about a third of a full main-history entry), so
+safe checks are tried before quiets of similar history. Hash move, killers
+and the late checks-only stage unchanged. Bench 844858 with it on; 867311
+(= 8.14) with it off.
+
+**Result:** SPRT [0, 5] against 8.14, 4 at a time.
+- 8+0.08: stopped on the owner's word at 3,422 games: +422 -410 =2590,
+  Elo +1.2 +/- 5.3, LOS 67.3%, LLR -0.87. Pentanomial
+  [16, 288, 1091, 300, 16] (`~/matches/checkorder-814-stc.log`).
+- 40+0.4: **H0** at 1,942 games: +151 -163 =1628, **Elo -2.2 +/- 5.5**,
+  LOS 22.2%, LLR -2.95. Pentanomial [2, 123, 731, 115, 0]
+  (`~/matches/checkorder-814-ltc.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** about neutral. Checks
+that are good already earn high history and continuation history, so the
+fixed bonus mostly lifts the useless ones (spite checks that are simply
+answered), and `gives_check` plus SEE on every quiet costs some speed.
+Switched off (`CHECK_ORDER` 0), bench back to 867311 before the 8.15
+merge.
+
+## Hash replacement slack for PV nodes alone, on 8.14 (Dec 2026)
+
+**Change** (`TT_PV_FRESH` 2, commit `67dd3c7`): a PV node's result may
+replace a stored entry of the same position up to `TT_FRESH_MARGIN` + 2
+plies deeper (instead of + 0). Already coded; an earlier run on 8.3.2 was
+stopped at 80 games. Bench 896598 with it on; 867311 (= 8.14) with it off.
+
+**Result:** SPRT [0, 5] against 8.14, 4 at a time.
+- 8+0.08: stopped at 2,640 games under the "+1 or less after 2,500" rule:
+  +306 -316 =2018, **Elo -1.3 +/- 6.0**, LOS 33.4%, LLR -2.02. Pentanomial
+  [4, 251, 829, 223, 13] (`~/matches/ttpvfresh-814-stc.log`).
+- 40+0.4: stopped on the owner's word (start a new idea) at 260 games:
+  +17 -22 =221, Elo -6.7 +/- 14.6, LOS 18.4%, LLR -0.82. Pentanomial
+  [0, 18, 99, 13, 0] (`~/matches/ttpvfresh-814-ltc.log`).
+
+**Promise beforehand:** 4/10. **Why it failed:** neutral. 8.4.1's
+`TT_FRESH_MARGIN` 3 already lets nearly-as-deep results replace older
+ones everywhere; two more plies for PV nodes only trades a few deeper
+entries for fresher ones and makes no measurable difference. Switched off
+(`TT_PV_FRESH` 0), bench back to 867311.
+
+## Threat correction history, on 8.14 (Dec 2026)
+
+**Change** (`CORR_THREAT_RATE` 20, commit `e698e66`): turns on the
+seventh correction-history table, already in the code but never tested.
+It is keyed by a hash of which of the side to move's pieces (not pawns or
+king) the opponent attacks, learns at 20% of the pawn table's speed (the
+non-pawn tables' rate) and is held within +/-32 cp. Bench 870260 with it
+on; 867311 (= 8.14) with it off.
+
+**Result:** SPRT [0, 5] against 8.14, 4 at a time.
+- 8+0.08: **H0** at 966 games: +98 -134 =734, **Elo -13.0 +/- 9.8**, LOS
+  0.5%, LLR -2.98. Pentanomial [4, 101, 308, 67, 3]
+  (`~/matches/corrthreat-814-stc.log`).
+- 40+0.4: stopped on the owner's word at 344 games after the short time
+  control's H0: +24 -25 =295, Elo -1.0 +/- 13.0, LOS 43.9%, LLR -0.40.
+  Pentanomial [0, 22, 129, 21, 0] (`~/matches/corrthreat-814-ltc.log`).
+
+**Promise beforehand:** 4/10. **Why it failed:** most positions have no
+piece attacked, so they all share one entry, which then acts as a global
+bias on every quiet position's evaluation and drifts with whatever was
+searched last; the attacked-piece patterns are also already seen by the
+network and the quiescence search. A key that leaves out the empty set,
+or a lower rate, might do better but was not tried. Switched off
+(`CORR_THREAT_RATE` 0), bench back to 867311.
+
+## Separate quadratic quiet-history bonus and malus, on 8.13 (Dec 2026)
+
+**Change** (`HIST_CURVE` 1, commit `300d61b`): the quiet history updates
+(main, continuation, pawn, low-ply) at a beta cutoff stop using the shared
+linear bonus and get their own curves, quadratic in depth: bonus
+`16 d^2 + 240 d - 40` capped at 2461, and for the quiets searched before
+the cutoff move a separate, slightly larger malus `18 d^2 + 264 d - 40`
+capped at 2700. Smaller than the linear bonus at depth 1-4 and steeper
+after. Capture history kept the linear bonus. Bench 934684 with it on;
+916278 (= 8.13) with it off. Written from scratch (not the SPSA-tuned
+curve on `phase2-hist-bonus-curve`).
+
+**Result:** SPRT [0, 5] against 8.13, 4 at a time.
+- 8+0.08: stopped unresolved at 2,260 games on the owner's word to move
+  to 40+0.4: +273 -258 =1729, Elo +2.3 +/- 6.4, LOS 76.0%, LLR -0.09.
+  Pentanomial [9, 183, 730, 200, 8] (`~/matches/histcurve-813-stc.log`).
+- 40+0.4: **H0** at 1,354 games: +93 -110 =1151, **Elo -4.4 +/- 6.7**,
+  LOS 9.9%, LLR -3.01. Pentanomial [4, 84, 514, 75, 0]
+  (`~/matches/histcurve-813-ltc.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** flat at the short time
+control and slightly worse at the long one. The deeper cutoffs dominate
+at 40+0.4, and there the steeper curve with a heavier malus pushes
+history values to the cap faster, so ordering reacts to the most recent
+deep cutoffs and forgets more. Together with 8.9's lighter malus (75%,
+lost) this suggests the shared linear bonus/malus is close to right as
+it is. Switched off (`HIST_CURVE` 0); after merging 8.14, bench 867311
+(= 8.14).
+## History-aware quiet futility, on 8.16 (Dec 2026)
+
+**Change** (`FUT_HIST_DIV` 128, `FUT_HIST_CLAMP` 200 in `src/search.cpp`,
+commit `9e7d8ee`; owner's idea): quiet futility decided per move instead
+of once per node: the margin is raised by the move's quiet history (main
++ continuation 1, 2 and 4, as history pruning uses) / 128, clamped to
++/-200 cp, so quiets with a good record are spared and ones with a bad
+one pruned sooner. The remaining quiets are skipped wholesale only when
+even +200 can't reach alpha. Bench 890519 -> 949353 (+6.6%).
+
+**Result:** SPRT [0, 5] against 8.16 at 40+0.4, 4 at a time (no 8+0.08
+screen, by the owner's new rule): **H0 accepted** at 1,632 games, +114
+-127 =1391, **Elo -2.8 +/- 5.8**, LOS 17.6%, LLR -2.95. Pentanomial
+[2, 96, 633, 83, 2] (`~/matches/futhist-ltc.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** flat to slightly worse. Sparing good-history quiets at
+nodes already 200+ cp short of alpha costs 6.6% more nodes for little,
+and the moves pruned sooner were mostly already late in the order (LMP
+and history pruning catch them). `FUT_MARGIN` was tuned for a uniform
+margin; a smaller divisor or one-sided clamp (spare only, never prune
+sooner) are untried. Off (`FUT_HIST_DIV` 0, bench 890519 = 8.16).
+
+## Countermove heuristic (two versions), on 8.16 (Dec 2026)
+
+**Change** (`COUNTER_MOVE` 1 in `src/search.cpp`, commit `30586c5`, own
+code): a table by the opponent's last move (piece * 64 + to, as the
+continuation history's index) holding the quiet move that last caused a
+beta cutoff in reply to it; `MovePicker` tries it right after the two
+killers (as a third killer slot; ranked just below the killers when a
+push promotion delays them). Ordering only, not in LMR. Bench 890519 ->
+873737 (-1.9%).
+
+**Result:** 8+0.08 screen, SPRT [0, 5], 4 at a time, stopped at the
+1,000-game cap: +106 -128 =766, **Elo -7.6 +/- 10.0**, LOS 6.8%, LLR
+-1.93. Pentanomial [7, 96, 312, 82, 3] (`~/matches/counter-stc.log`).
+Not run at 40+0.4 (failed the screen).
+
+**Prior:** 4/10.
+
+**Commentary:** worse. The continuation history after the opponent's
+move (cont1) already holds this information, graded instead of a single
+last-cutoff move, so a fixed slot ahead of all history-ordered quiets
+mostly displaces better-scored moves. Off (`COUNTER_MOVE` 0, bench
+890519 = 8.16).
+
+**v2** (`COUNTER_BONUS` 8000, commit `b01877e`): no early slot; the
+countermove instead gets +8000 on its quiet-ordering score (the history
+sum, each table within about +/-15000), so it competes with the
+history-ordered quiets. Bench 964119 (+8%). 8+0.08 screen, SPRT [0, 5],
+stopped at the 1,000-game cap: +110 -121 =769, **Elo -3.8 +/- 10.1**,
+LOS 22.9%, LLR -1.19. Pentanomial [8, 85, 323, 78, 6]
+(`~/matches/counter2-stc.log`). Also flat to worse: the table adds
+nothing the continuation history doesn't already know. Both off
+(`COUNTER_MOVE` 0, `COUNTER_BONUS` 0, bench 890519).
+
+**Update (Dec 27): v2 accepted as 8.17.** Re-tested straight at 40+0.4
+(the owner dropped 8+0.08 screens): +3.7 +/- 4.0 vs 8.16, LOS 96.4% at
+3,098 games (see CHANGELOG.md). Only v1 (`COUNTER_MOVE`) stays rejected.
+
+## Optimism, on 8.14 (Dec 2026)
+
+**Change** (`OPT_MAX` 30, commit `b63f753`, own design): the static
+evaluation is shifted toward the side the engine plays by
+30 * s / (|s| + 150) centipawns, s = the last finished depth's score
+(mirror shift for the opponent), faded by the material left (factor
+(40 + m) / 118). Since a uniform shift changes nothing, the effect is to
+keep pieces on and avoid draws when ahead, and welcome trades and draws
+when behind. Bench 871258 with it on; 867311 (= 8.14) with it off.
+
+**Result:** SPRT [0, 5] against 8.14 at 40+0.4, 4 at a time, **H0** at
+2,388 games: +187 -197 =2004, **Elo -1.5 +/- 5.0**, LOS 28.6%, LLR -2.98.
+Pentanomial [2, 154, 891, 146, 1] (`~/matches/optimism-ltc.log`). It led
+early (+7.9 at 220 games, +4.4 at 940) and drifted to zero.
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. In self-play
+both sides are equally strong, so playing on in won positions and
+steering toward trades in lost ones gains little; the material fade also
+leans against simplifying when ahead, which usually helps convert. A
+version scaled by game phase in the other direction, or tested against a
+weaker opponent, might behave differently. Switched off (`OPT_MAX` 0),
+bench back to 867311, ctest 7/7.
+
+## Trend-shifted aspiration window, on 8.13 (Dec 2026)
+
+**Change** (`ASP_TREND_PCT` 50, commit `bb18611`): the first aspiration
+window at each depth is centred not on the last depth's score but half the
+last change further along (at most the window's half-width), on the idea
+that a rising score keeps rising. Bench 876420 with it on; 916278 (= 8.13)
+with it off.
+
+**Result:** SPRT [0, 5] against 8.13, 4 at a time. At 8+0.08 it was
+stopped by the owner at 2,240 games: +247 -259 =1734, Elo -1.9 +/- 6.5,
+LLR -2.00. At 40+0.4, **H0** at 1,872 games: +131 -142 =1599, **Elo -2.0
++/- 5.4**, LOS 23.0%, LLR -2.95. Pentanomial [1, 111, 724, 98, 2]
+(`~/matches/asptrend-stc.log`, `~/matches/asptrend-ltc.log`).
+
+**Promise beforehand:** 4/10. **Why it failed:** neutral to slightly
+negative. The 16-centipawn window is already narrow, and the score's
+change between depths is mostly odd-even noise rather than a trend, so
+shifting the centre caused about as many extra re-searches as it saved.
+Switched off (`ASP_TREND_PCT` 0) in `b63f753`.
+
+## Pairwise net v23 (pairwise -> 16 -> 32 -> 1), on 8.13 (Dec 2026)
+
+**Change:** network only. bullet `train --arch pairwise`: 1536 units
+clipped (not squared), unit i x unit i + 768 on each side, then 16 and
+32 clipped units to the output, one set per output bucket (the engine's
+version-4 extra-layer path). First layer warm-started from 8.6's
+(`e2nn_to_bullet.py --ft-only`), extra layers from scratch; 150
+superbatches on the 1.77B positions, LR 1e-3 cosine to 1e-5, result
+weight 0.4. Final running loss 0.00610. Scale about 8.6's (slope 0.945,
+correlation 0.979 on 500 positions).
+
+**Result:** SPRT [0, 5] against 8.13 at 8+0.08, 4 at a time: **H0
+after 646 games, -20.5 +/- 12.0**, +58 -96 =492, pentanomial
+[5, 70, 207, 40, 1] (`matches/sprt-v23-8s.log`). At 40+0.4 (4 cores), stopped by hand after 182 games:
+-19.1 +/- 21.6 (+16 -26 =140, pentanomial [1, 18, 63, 8, 1], LLR -0.79,
+`matches/sprt-v23-40s.log`); the same deficit as at 8s, so more time does not help.
+
+**Speed:** about 10-15% fewer nodes/s than 8.6's net (bench, noisy VM;
+callgrind +10% instructions a node). The trained first layer is far
+denser than 8.6's: 33% of units above 0 (8.6: 8%) and 6% of pairwise
+products non-zero (1%), so the first extra layer, which skips zero
+inputs, has about 6x the work. A test net with 8.6's first layer and
+random extra layers had looked as fast as 8.6.
+
+**Commentary:** the speed costs perhaps 5-8 Elo at 8+0.08, so most of
+the -20 is the evaluation itself. As with the 256-unit `--layers` test,
+lower loss did not become better play. Untried: a longer run (300+
+superbatches) or a second warm start from v23; pairwise straight to the
+output without the extra layers; a sparsity penalty on the first layer.
+
+## Capture-history pruning in quiescence, on 8.12 (Dec 2026)
+
+**Change** (`QS_CHIST_PRUNE` 6000, commit `d80792c`): out of check in
+quiescence, once one capture has been searched, later captures whose
+capture history is below -6000 are skipped (after the SEE filter). Bench
+877149 with it on; 882458 (= 8.12) with it off.
+
+**Result:** SPRT [0, 5] against 8.12 at 40+0.4, 4 at a time, **H0** at
+2,684 games: +202 -209 =2273, **Elo -0.9 +/- 4.7**, LOS 35.3%, LLR -2.95.
+Pentanomial [2, 168, 1008, 163, 1] (`~/matches/qschist-812.log`).
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. The SEE filter
+already drops most bad captures in quiescence, so skipping the remaining
+low-history ones saved little search (bench only -0.6%) and the odd
+skipped tactic cost about as much as it saved. Switched off
+(`QS_CHIST_PRUNE` 0), bench back to 882458.
+
+## 2-entry and 3-entry TT buckets with generation aging, on 8.12 (Dec 2026)
+
+**Change:**
+- **2-entry 24-byte buckets** (`phase2-tt2-buckets`, commit `d5f30f1`): packed two 12-byte `TTEntry` slots (full 32-bit key tag, 6-bit generation + 2-bit `Bound` in `genbound`) into each 24-byte `TTBucket`, replacing empty slots or the lower `depth - 8 * age`. Bench 882458 -> 916708.
+- **3-entry 32-byte buckets** (`claude/zealous-hopper-pz6olf`, commit `75c0501`): packed three 10-byte `TTEntry` slots (16-bit key tag, 2-byte padding) into each 32-byte `TTBucket`. Bench 882458 -> 917275.
+
+**Result:**
+- **2-entry** vs 8.12 at 40+0.4 (64 MB, laptop 8 cores, SPRT [0, 5]): **H0 accepted** at 1,174 games, +106 -134 =934, **-8.3 +/- 8.3 Elo**, LOS 2.6%, LLR -2.96, pentanomial [5, 101, 400, 79, 2].
+- **3-entry** vs 8.12 at 40+0.4 (Claude session): also failed.
+
+**Prior:** 7/10.
+
+**Commentary:** single-slot Lemire fast-range indexing already achieves high slot utilization at 64 MB, and 2-slot/3-slot buckets add probing/replacement overhead (plus 24-byte cache-line straddling or 16-bit tag collisions) while enlarging the tree (+3.9% bench nodes) without a net Elo gain.
+
+## Capture-history-modulated SEE threshold in `GOOD_CAPTURES`, on 8.12 (Dec 2026)
+
+**Change** (`phase2-capt-hist-see`, commit `57798c5`; `CAPT_SEE_DIV` 128, `CAPT_SEE_OFFSET` 20): in `MovePicker::GOOD_CAPTURES`, replaced the fixed `0` SEE threshold with `see_thresh = -CAPT_SEE_OFFSET - capt_history / CAPT_SEE_DIV` so strongly negative capture history demotes equal trades (`SEE == 0`) to `BAD_CAPTURES` and strongly positive capture history promotes sacrifices ahead of quiet moves. Bench 882458 -> 923599.
+
+**Result:** SPRT [0, 5] vs 8.12 at 40+0.4 (64 MB, laptop 8 cores): **stopped by the owner** at 336 games, +27 -46 =263, **-19.7 +/- 16.6 Elo**, LOS 1.0%, LLR -1.47, pentanomial [3, 34, 111, 19, 1].
+
+**Prior:** 6/10.
+
+**Commentary:** `MovePicker::score_tactical` already orders captures using capture history (`capt_history / CAPT_HIST_DIV`), so promoting `SEE < 0` sacrifices ahead of killers and good quiets (or demoting `SEE == 0` trades behind all quiets) hurts move ordering and bloats the tree (+4.7% bench nodes).
+
+## Clock by score change since our last move, on 8.4 (Dec 2026)
+
+**Change** (`TM_MOVE_DROP_PER_CP` 1, commit `d4f2e03`, merged onto 8.4 at
+`6b9dec8`): the soft time limit grows 1% per centipawn that this depth's
+score is below our previous search's final score (two plies earlier, same
+side), at most +40% (`TM_MOVE_DROP_MAX`), and shrinks by as much when the
+score has risen, at most -20% (`TM_MOVE_RISE_MAX`), as Stockfish's
+falling-eval factor does across moves. Timed searches only, not on mate
+scores. Bench unchanged (1096068 on 8.4); clock only.
+
+**Result:** SPRT [0, 5] against 8.4 at 40+0.4, 4 at a time, **killed by
+the owner** at 602 games: +45 -49 =508, **Elo -2.3 +/- 9.7**, LOS 32.1%,
+LLR -0.95. Pentanomial [0, 37, 233, 29, 2]
+(`~/matches/movedrop-84.log`). Earlier legs on older baselines: vs
+8.3.1, 1,520 games, +121 -115 =1284, +1.4 +/- 6.3, LLR -0.54
+(`~/matches/movedrop-831.log`); vs 8.3.2 (withdrawn), 100 games,
++38 +/- 26.
+
+**Prior:** 4/10.
+
+**Commentary:** flat over about 2,100 games in all. The engine already
+adds time for a score drop within the current search (`TM_DROP_PER_CP`)
+and for an unstable best move, so a drop measured across moves is mostly
+the same signal counted twice; the saving on rising scores may also cut
+time in positions where the opponent has just blundered and precision
+still matters. Off (`TM_MOVE_DROP_PER_CP` 0, bench 1096068 = 8.4).
+
+**Phase 2 status (8.9, Dec 17):** butterfly main history (#3a) was accepted as
+8.9 (`CHANGELOG.md`), so nothing new to log here. The two Phase 2 rejections
+below were measured against 8.7/8.8, and their code predates the butterfly table.
+
+## Lesser-attacker quiet ordering, on 8.10 (Dec 2026)
+
+**Change** (branch `claude/swarm-ordering`, commit `adf1d6a`): in quiet move
+ordering (`src/movepick.cpp`, `score_quiets` and `score_moves`), a knight,
+bishop, rook or queen move gets +`ESCAPE_ORDER` (4000; times 1, 1.5, 2 for
+minor, rook, queen) when it leaves a square attacked by a cheaper enemy piece
+for one that isn't, and the same as a penalty when it steps onto such a square.
+Pawns count as cheaper than minors, pawns and minors than rooks, and pawns,
+minors and rooks than the queen. Bench 890946 -> 894336.
+
+**Result:** SPRT [0, 5] against 8.10 at 40+0.4: **H0 accepted** at 2,212
+games, +155 -163 =1894, **-1.3 +/- 4.9 Elo**, LOS 30.8%, LLR -2.96,
+pentanomial [2, 122, 867, 112, 3] (`~/matches/escape-810.log`; resumed once
+from `config.json` after a container restart at 698 games).
+
+**Prior:** 4/10.
+
+**Commentary:** flat. 8.4's threat history already buckets the main history
+by whether the from and to squares are attacked, so it learns most of this per
+position; the static bonus on top mostly re-orders moves the history already
+placed. A value-aware threat bucket (attacked by a cheaper piece, rather than
+by anything) inside the history tables would be the version to try if this is
+revisited, not a fixed bonus.
+
+## Quiet check-escape pruning in quiescence, on 8.11 (Dec 2026)
+
+**Change** (commit `cd7aed3`; code kept but off as `QS_EVASION_PRUNE` 0): in
+check in quiescence, once one evasion has been searched and the score is
+not a mate, quiet evasions that lose material by SEE are skipped. Own
+implementation. Bench 882458 -> 881970.
+
+**Result:** SPRT [0, 5] against 8.11 at 40+0.4 (cloud, 4 cores): stopped by
+the owner at 1,738 games, +104 -111 =1523, **-1.4 +/- 5.3 Elo**, LOS 30.2%,
+LLR -2.63 (near H0).
+
+**Promise beforehand:** 5/10. **Why it failed:** it only touches the rare
+in-check quiescence nodes, so the node savings (0.06% in bench) are too
+small to matter, and skipping a losing block can miss the only defence.
+
+## Upcoming repetition (cycle detection), on 8.10 (Dec 2026)
+
+**Change** (branch `claude/clever-hamilton-9d52iy`, commit `dc3ef82`; code kept
+but off as `UPCOMING_REP` 0 in 8.11): a hash table of every reversible
+non-pawn move keyed by its Zobrist change lets `Position::has_upcoming_repetition`
+spot nodes where the side to move can step straight back into a position
+from 3+ plies ago (path between the squares empty); there alpha is raised to
+the draw score. Own implementation. Bench 890946 -> 876982.
+
+**Result:** SPRT [0, 5] against 8.10 at 40+0.4 (cloud, 4 cores): **H0
+accepted** at 1,340 games, +93 -107 =1140, **-3.6 +/- 6.3 Elo**, LOS 12.8%,
+LLR -2.99.
+
+**Promise beforehand:** 6/10. **Why it failed:** the engine already scores
+repetitions exactly once they happen, and at 40+0.4 the earlier draw bound
+seems to cut lines where the side to move should play on; no node savings
+large enough to pay for it.
+
+## Hanging late quiet reductions, on 8.11 (Dec 2026)
+
+**Change** (`SEE_LMR` 1, commit `ef8c576` on `claude/swarm-lmr`): a late
+quiet move whose static exchange is below zero (checked before the move
+is made: the moved piece can be won) gets one more ply of reduction.
+Bench on 8.11: 882458 -> 883428 (most such moves are already removed by
+SEE pruning near the leaves, so it fires rarely).
+
+**Result:** SPRT [0, 5] against 8.11 at 40+0.4, 4 at a time: **H0
+accepted** at 906 games, +60 -77 =769, **Elo -6.5 +/- 7.7**, LOS 4.8%,
+LLR -2.97. Pentanomial [3, 52, 357, 41, 0] (`~/matches/seelmr-811.log`).
+
+**Prior:** 4/10.
+
+**Commentary:** a loss. The quiets that hang a piece yet survive SEE
+pruning are mostly deep-node sacrifices and moves into defended squares
+that work tactically (discovered attacks, deflections, pins the exchange
+test can't see); those are exactly the late moves that sometimes refute
+the line, and reducing them further hides them. History already demotes
+the ones that keep failing.
+
+## All-node memory reductions, on 8.10 (Dec 2026)
+
+**Change** (`TT_ALL_LMR` 1, `TT_ALL_LMR_DEPTH` 3, commit `45a5ee9` on
+`claude/swarm-lmr`, merged onto 8.10 in `bbfb002`): at a non-PV node whose
+table entry is an upper bound at or below alpha, from a search at most 3
+plies shallower (too shallow to cut off), every move failed low last
+time, so late quiet moves get one more ply of reduction. Bench on 8.10:
+890946 -> 771450 (-13% nodes).
+
+**Result:** SPRT [0, 5] against 8.10 at 40+0.4, 4 at a time: **H0
+accepted** at 1,298 games, +83 -97 =1118, **Elo -3.8 +/- 6.3**, LOS
+12.3%, LLR -2.94. Pentanomial [1, 76, 509, 62, 1]
+(`~/matches/ttall-810.log`; resumed once from `config.json` after a
+container restart at game 660).
+
+**Prior:** 5/10.
+
+**Commentary:** a small loss. The entry's bound says the node failed low
+at a shallower depth, which the existing cut-node reduction and the
+history term already capture for most of these moves; a whole extra ply
+on top over-reduces the few late quiets that do refute the deeper
+search. A fractional (half-ply) version or one limited to cut nodes
+might break even, but the 13% node saving did not turn into strength.
+
+## Deeper RFP (depth 7) + centi-ply LMR100 with fractional history, on 8.8 (Dec 2026)
+
+**Change** (branch `phase2-rfp-lmr100`, commit `915b3cb`): raised `RFP_DEPTH`
+from 4 to 7 (keeping `RFP_MARGIN` 72 and `IMPROVING_RFP` 53) and switched quiet
+and capture LMR to centi-ply `LMR100` accumulation with smooth fractional
+history scaling (`history * 100 / LMR_HISTORY`, clamped `[-200, 200]`),
+removing the redundant truncated integer `LMR` table. Bench 1009314 -> 948944
+(-6.0% nodes).
+
+**Result:** SPRT [0, 5] against 8.8 (`SpeedupsV2`) at 8+0.08: **H0 accepted**
+at 1,274 games, +148 -186 =940, **-10.4 +/- 9.0 Elo**, LOS 1.2%, LLR -2.96,
+pentanomial [6, 137, 390, 97, 7].
+
+**Prior:** 6/10.
+
+**Commentary:** clear loss when combined. Either deeper RFP at linear 72 cp/ply
+over-prunes at depths 5-7, or centi-ply fractional history shifts effective
+reductions off the SPSA-tuned integer `LMR_BASE`/`LMR_DIV`/`LMR_HISTORY`
+optimum (or both). Worth testing each half separately if revisited.
+
+## lmr_depth for quiet futility and history pruning, on 8.7 (Dec 2026)
+
+**Change** (branch `phase2-lmr-depth-pruning`, commit `125ed9c`): computed
+expected reduced depth `lmr_depth` (after base + cut-node + tt-noisy +
+non-improving LMR) before quiet futility and history pruning, using `lmr_depth`
+in place of `depth` for both depth limits and margins. Bench 1027955 ->
+1041374.
+
+**Result:**
+- **8+0.08** vs 8.7 (cloud, SPRT [0, 5]): stopped at 1,460 games, +196 -188
+  =1076, **+1.9 +/- 8.9 Elo**, LOS 66.3%, LLR -0.15.
+- **40+0.4** vs 8.7 (laptop 16 cores, SPRT [0, 5]): stopped by the owner at
+  4,962 games, +453 -435 =4074, **+1.3 +/- 3.8 Elo**, LOS 74.3%, LLR -1.66,
+  pentanomial [12, 325, 1788, 345, 11].
+
+**Prior:** 7/10.
+
+**Commentary:** flat (~+1 Elo at best over 5,000 LTC games). With `FUT_DEPTH` 6
+and `HIST_PRUNE_DEPTH` 3 already tuned on plain `depth`, pruning deeper reduced
+quiets did not add meaningful strength without retuning the margins.
+
+## Bullet net from scratch, 8 king buckets, 1536 units (Dec 2026)
+
+The first net trained on bullet (scripts/bullet, 8.x's recipe): 8 king
+buckets (train.py's KING_MAPS[8]), 1536 hidden units, 250 superbatches of
+100M positions (about 21 passes over the 1.16B positions), cosine LR 1e-3 to
+1e-5, no EMA (bullet has none), from scratch. 13.5 h on the laptop's A2000
+(about 500k positions/s, 3.4x train.py).
+
+On 8.3's scale without rescaling (mean |eval| 147 cp for both; correlation
+0.965 with 8.3's evaluations), same speed in play.
+
+SPRT against 8.3, 8+0.08, bounds 0/5, stopped at 420 games:
++52 -75 =293, **-19.1 +/- 17.0 Elo**, LLR -1.36. Worse.
+
+Not settled by this: whether bullet, 8 buckets on this much data, the
+missing EMA, or starting from scratch (8.3 is the end of a chain of warm
+starts) costs the Elo. Next: the same run with 4 buckets, and warm starts
+from 8.3 (`train --init-from`, scripts/nnue/e2nn_to_bullet.py).
+
+**4 buckets, same run otherwise** (v19-k4): on 8.3's scale (mean |eval| 145
+vs 147 cp), stopped at 740 games: +95 -114 =531, **-8.9 +/- 12.0 Elo**,
+LLR about -1.5. Bullet from scratch comes within a few Elo of train.py's
+chain (likely the missing EMA), so most of the 8-bucket net's -19 was the
+extra buckets on 1.16B positions. Bullet is fit for the bigger runs.
+
+## Null-move table guard, on 8.3.1 / 8.3.2 (Dec 2026)
+
+**Change** (`NULL_TT_GUARD` 1, commit `b88b3b9` on
+`claude/swarm-pruning`): no null move when the table entry for the
+position is an upper bound below beta. The same idea was tested
+separately against 8.4 (entry "Null-move table guard" further down,
+commit `aecf972`). Bench 1003661 -> 1145880 on 8.3.1, 968350 -> 1011959
+on 8.3.2.
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, stopped
+at 2,500 games when 8.3.2 was released: +229 -201 =2070, **Elo +3.9 +/-
+5.1**, LOS 93.3%, LLR 1.03, pentanomial [3, 147, 924, 171, 5]
+(`~/matches/nmpguard-831.log`). It peaked at +12.6 (LLR 2.75) after 880
+games and drifted down from there. Restarted against 8.3.2, stopped
+after 80 games (+8 -4 =68, LLR 0.40; `~/matches/nmpguard-832.log`) when
+8.4 turned out to be the current best. Against 8.4 (other session): H0
+after 1,050 games, -7.0 +/- 7.8, LLR -2.95.
+
+**Prior:** 5/10.
+
+**Commentary:** mildly positive on 8.3.1 but never reached H1 in 2,500
+games, and clearly negative on 8.4, whose threat history changes move
+ordering and so which positions fail low. The guard blocks null moves
+using upper bounds of any depth; with more nodes in the bench (+14% on
+8.3.1, +19% on 8.4) it gives back about what it gains. A depth-limited
+version (only bounds at least as deep as the null search) would be a
+different twist, but the evidence across two baselines is weak. Off
+(`NULL_TT_GUARD` 0).
+
+## Re-search continuation history, on 8.4 (Dec 2026)
+
+**Change** (`POST_LMR_PCT` 100, commit `58b7bdd`, merged onto 8.4 in
+`79112db`; as Stockfish): a reduced late quiet move that is searched
+again at full depth trains its continuation history entries (one, two
+and, when on, four plies back) on that second search: the usual cutoff
+bonus for its depth when it beats alpha again, the same against it when
+it doesn't. Bench on 8.4: 1096068 -> 1106787.
+
+**Result:** SPRT [0, 5] against 8.4 at 40+0.4, 4 at a time, killed by
+the owner at 460 games: +29 -44 =387, **Elo -11.3 +/- 11.3**, LOS 2.5%,
+LLR -2.03. Pentanomial [0, 37, 171, 22, 0]
+(`~/matches/postlmr-84.log`). Earlier legs, each stopped when a new
+baseline was released: 518 games against 8.3.1, +46 -47 =425, -0.7 +/-
+11.8 (`~/matches/postlmr-831.log`); 98 games against 8.3.2 (withdrawn),
++11 -5 =82 (`~/matches/postlmr-832.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** a loss on 8.4. Most re-searched moves fail low again,
+so the change is mostly an extra malus on late quiets that already got
+one at the next cutoff, which counts their failures twice. With 8.4's
+threat history now steering the same moves' ordering and reductions,
+the extra noise in the continuation tables seems to hurt more than on
+8.3.1, where it was flat. Off (`POST_LMR_PCT` 0, bench 1096068 = 8.4).
+
+## Fractional quiet late move reductions, on 8.3.1 (Dec 2026)
+
+**Change** (`LMR_FRAC` 1, commit `146d1c2`): a late quiet move's
+reduction adds the table's value in hundredths of a ply and a continuous
+history term (history x 100 / `LMR_HISTORY`, still at most two plies
+either way) before rounding down once, instead of rounding the table
+value and the history term to whole plies separately. Bench 1003661 ->
+1036836 (3% more nodes).
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, stopped
+at 2,540 games under the +1-after-2,500 rule: +215 -209 =2116, **Elo
++0.8 +/- 5.1**, LOS 62.3%, LLR -1.23. Pentanomial [9, 148, 945, 164, 4]
+(`~/matches/lmrfrac-831.log`). It sat between -0.7 and +1.5 from 560
+games on.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. Moves with good history get slightly less
+reduction and bad ones slightly more, but the old rounding toward zero
+was already absorbed by the tuned `LMR_BASE`, `LMR_DIV` and
+`LMR_HISTORY`; a finer step without retuning those mostly moves the
+same moves by fractions that rarely cross a whole ply. A fair retry
+would be inside an SPSA of the three values. Off (`LMR_FRAC` 0, bench
+1003661 = 8.3.1).
+## Hash move in quiescence, on 8.3.1 (Dec 2026)
+
+**Change** (`QS_TT_MOVE` 1, commit `4dbd393`): quiescence put the
+table's move first when it was among its moves (captures and promotions,
+or every move in check), and stored its own best move in the table
+instead of none. Bench 1003661 -> 1099075.
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, stopped by
+the owner at 1,482 games: +117 -128 =1237, **Elo -2.6 +/- 6.8**, LOS
+23.0%, LLR -2.09. Pentanomial [5, 99, 541, 94, 2]
+(`~/matches/qstt-831.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** flat to slightly negative, with 9% more nodes in the
+bench. Most-valuable-victim ordering already finds the best capture
+first nearly every time in quiescence, so the table move rarely changed
+the order; storing quiescence moves may instead have overwritten nothing
+useful while costing table probes and a sort pass. Off (`QS_TT_MOVE` 0,
+bench 1003661 = 8.3.1).
+
+## Big-cutoff history bonus, on 8.3.1 (Dec 2026)
+
+**Change** (`HIST_BIG_CUT` 1, commit `bc00fb8`; as Stockfish): when the
+move that cuts off beats beta by more than `HIST_BIG_CUT_CP` (80 cp),
+every history update at that cutoff (main, continuation, capture, and
+the maluses for the moves tried before it) uses the bonus for one ply
+deeper. Bench 1003661 -> 1015640.
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, killed by
+the owner at 400 games: +32 -45 =323, **Elo -11.3 +/- 12.8**, LOS 4.1%,
+LLR -1.52. Pentanomial [1, 31, 149, 18, 1]
+(`~/matches/bigcut-831.log`).
+
+**Prior:** 4/10.
+
+**Commentary:** a loss. The bigger bonus also made the maluses bigger,
+so quiet moves tried before a big cutoff were punished harder, though
+they had nothing to do with its size. The bonus size was SPSA-tuned on
+the current scale; a step of one ply is a 13% jump at depth 8 and more
+at low depth, where most cutoffs are. Off (`HIST_BIG_CUT` 0, bench
+1003661 = 8.3.1).
+
+## Reverse futility softening, on 8.3.1 (Dec 2026)
+
+**Change** (`RFP_SOFT` 1, commit `d297c77`; Stockfish does a version):
+reverse futility returns (eval + beta) / 2 instead of eval (no mate
+scores). The idea was that it is 8.3.1's stand pat in the main search:
+both cut on the net's guess alone. Bench 1003661 -> 957214 (5% fewer
+nodes).
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, **H0
+accepted at 1,314 games**: +95 -112 =1107, **Elo -4.5 +/- 6.8**, LOS
+9.7%, LLR -2.95. Pentanomial [4, 82, 498, 73, 0]
+(`~/matches/rfpsoft-831.log`). It sat near 0 to 840 games, then slid.
+
+**Prior:** 5/10.
+
+**Commentary:** a mild loss. Reverse futility's margin already demands
+the eval clear beta by 72 cp a ply, so the overshoot it returns is
+mostly real; halving it makes the parent see a narrower refutation and
+spend more effort near beta. In quiescence the stand pat has no margin,
+which is why softening helped there and not here. Third softening idea
+after 8.3.1 to fail (with quiescence captures, and fail-high softening
+on 7.0); the stand pat looks like the only place it pays. Off
+(`RFP_SOFT` 0, bench 1003661 = 8.3.1).
+
+## Quiescence capture fail-high softening, on 8.3.1 (Dec 2026)
+
+**Change** (`QS_FH_SOFT` 1, commit `7ea6594`; as Stockfish): the
+sister of 8.3.1's stand-pat softening. When a capture in quiescence
+ends at or above beta (no mate scores), the node returns (score + beta)
+/ 2, and that is also what the table stores. Bench 1003661 -> 915524
+(9% fewer nodes).
+
+**Result:** SPRT [0, 5] against 8.3.1 at 40+0.4, 4 at a time, killed by
+the owner at 4,420 games with LLR -2.61 (89% of the way to H0): +362
+-355 =3703, **Elo +0.5 +/- 3.8**, LOS 61.2%. Pentanomial [4, 279, 1639,
+282, 6] (`~/matches/qsfh-831.log`). It led by +4 at 258 games, was -3 at
+540 and then sat between 0 and +2 for 3,000+ games.
+
+**Prior:** 4/10.
+
+**Commentary:** flat. A capture's score is real search evidence, not
+the net's stand-pat guess, so halving its overshoot throws away
+information. Whatever overshoot problem existed in quiescence, the
+stand pat was where it lived. Like main-search fail-high softening on
+7.0, the node saving did not turn into strength. Off (`QS_FH_SOFT` 0,
+bench 1003661 = 8.3.1).
+
+## Table-cutoff history, on 8.3 (Dec 2026)
+
+**Change** (`TT_CUT_BONUS_PCT` 100, commit `54742b6`; from Stockfish):
+when the table's lower bound cuts off a non-PV node and its move is
+quiet, that move gets the usual cutoff bonus in its main history and both
+continuation entries, as if searched. Bench 990463 -> 1078479.
+
+**Result:** SPRT [0, 5] against 8.3 at 40+0.4, 4 at a time, killed by
+the owner at 1,340 games: +105 -107 =1128, **Elo -0.5 +/- 6.6**, LOS
+43.9%, LLR -1.31. Pentanomial [1, 82, 506, 80, 1]
+(`~/matches/ttcut-83.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** flat. A table cutoff mostly repeats a cutoff the move
+was already rewarded for when it was searched, so the extra bonus
+double-counts. Off (`TT_CUT_BONUS_PCT` 0, bench 990463 = 8.3).
+
+## Net-accuracy margin scale, on 8.3 (Dec 2026)
+
+**Change** (`NET_MARGIN_PCT` 83, commit `cda2fc0`): reverse futility and
+futility margins x0.83 (72 -> 59 and 94 -> 78 per ply). Measured over
+bench, 8.3's 1,536-unit net misses the search result by about 20% less
+than 7.3's 1,024-unit net (80 against 100 cp after correction at depth
+1-3; 52 against 63 at depth 4-7), so margins tuned on the older net
+looked too wide. Bench 990463 -> 1049848.
+
+**Result:** SPRT [0, 5] against 8.3 at 40+0.4, 4 at a time, killed by
+the owner at 2,400 games: +190 -189 =2021, **Elo +0.1 +/- 4.9**, LOS
+52.3%, LLR -1.84. Pentanomial [2, 142, 912, 141, 3]
+(`~/matches/netmargin-83.log`). It started at -20 over the first 278
+games, which was noise.
+
+**Prior:** 5/10.
+
+**Commentary:** exactly flat. The average error is smaller, but the
+margins guard the tail of the error distribution, not its mean, and the
+correction history already narrows it per position. Off
+(`NET_MARGIN_PCT` 100, bench 990463 = 8.3).
+
+## Prior countermove bonus, on 8.1 (Dec 2026)
+
+**Change:** when every move at a node fails low, the opponent's quiet
+move that led there gets the usual cutoff bonus for the depth in its main
+history and both continuation entries from the parent's view
+(`PRIOR_BONUS_PCT` 100, commit `6652a52`). Bench 1207041 -> 953059
+(-21%).
+
+**Result:** SPRT [0, 5] against 8.1 at 40+0.4, 4 at a time, killed by
+the owner at 2,298 games (LLR -2.75, near H0): +204 -216 =1878, Elo -1.8
++/- 5.5, LOS 25.8%. Pentanomial [2, 165, 830, 147, 5].
+
+**Prior:** 5/10.
+
+**Commentary:** flat. Most fail-low nodes follow the parent's first move
+(the hash move, which already orders first), so the full bonus mostly
+inflated scores that needed no help and made history pruning and
+reductions bite harder (-21% nodes).
+
+**v2** (`PRIOR_BONUS_PCT` 50, `PRIOR_LATE_MOVE` 6, commit `a9f04d8`): no
+bonus when the move was the parent's first, double after 6 others; bench
+1191846 (-1.3%). SPRT [0, 5] against 8.1 at 40+0.4, killed by the owner
+at 602 games: +57 -60 =485, Elo -1.7 +/- 10.8, LLR -0.68, LOS 37.7%.
+Both versions now off (`PRIOR_BONUS_PCT` 0, bench 1207041 = 8.1). With
+eval-change history in 8.1 already rewarding the opponent's good quiet
+moves, a second signal about the same moves seems to add nothing.
+
 ## Bumper build of three flat ideas, on 8.0 (Dec 2026)
 
 **Change:** `CONT_PLY4` 1 + `PAWN_HIST` 1 (ordering only) +
@@ -1477,3 +2660,22 @@ the base of steps 3 and 4 since it costs nothing.
 capture in quiescence (a piece taking something cheaper that a pawn
 defends); SEE adds the rarer cases (guarded by a minor or a rook, x-rays),
 too few to show at this time control.
+
+## Null-move table guard (Dec 2026)
+
+**Change:** skip the null move when the table entry is an upper bound
+below beta (`NULL_TT_GUARD` 1), the guard Stockfish and others use.
+Commit `aecf972` on `claude/zealous-hopper-pz6olf`, switch left off.
+Bench 1096068 -> 1304588 (19% more nodes).
+
+**Result:** SPRT against 8.4 (40+0.4, 4 at a time): H0 after 1,050 games,
++74 -95 =881, Elo -7.0 +/- 7.8, LOS 4.0%, LLR -2.95,
+Ptnml [2, 76, 389, 57, 1].
+
+**Prior:** 5/10.
+
+**Commentary:** the guard costs 19% more nodes for the null moves it
+blocks, and those null moves mostly failed low cheaply anyway. Our null
+move already needs eval >= beta, and the table's upper bounds are often
+from shallower searches, so the guard throws away more good cutoffs than
+bad ones.

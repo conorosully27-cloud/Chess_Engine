@@ -3,12 +3,12 @@
 #
 #   scripts/match.sh <engine A> <engine B> [games] [time control] [concurrency]
 #
-# Engines are executables, or "engine1" for Engine 1.6 (node ../engine-1/uci.js).
+# Engines are executables.
 # Openings: Stockfish's 8moves_v3 book (scripts/8moves_v3.epd, 34,700
 # balanced 8-move lines, the usual standard for engine testing), in random
 # order, each played twice with colors swapped. Before Nov 5, 2026 the tests
-# used engine-1/test/openings.epd (1,000 random 6-ply starts), which
-# repeated after 2,000 games; BOOK=../engine-1/test/openings.epd gives it back. Defaults: 200 games, 8+0.08, 3 games at a time. Prints fastchess's
+# used 1,000 random 6-ply starts, which repeated after 2,000 games.
+# Defaults: 200 games, 8+0.08, 3 games at a time. Prints fastchess's
 # Elo estimate; the PGN and log go to matches/ (git-ignored).
 #
 # For an SPRT instead of a fixed number of games, pass SPRT=1:
@@ -46,11 +46,7 @@ fastchess="${FASTCHESS:-$(command -v fastchess || echo "$HOME/tools/fastchess/fa
 [ -x "$fastchess" ] || { echo "fastchess not found; see engine-2/README.md" >&2; exit 1; }
 
 engine_args() {
-  if [ "$1" = "engine1" ]; then
-    echo "cmd=node args=$here/../engine-1/uci.js name=Engine1.6"
-  else
-    echo "cmd=$(realpath "$1") name=$(basename "$1")"
-  fi
+  echo "cmd=$(realpath "$1") name=$(basename "$1")"
 }
 
 mkdir -p "$here/matches"

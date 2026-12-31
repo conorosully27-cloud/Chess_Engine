@@ -31,6 +31,15 @@ test('targets are the legal destination squares', () => {
   assert.deepEqual(names(game.targets(sq('a1'))), []);
 });
 
+test('counts material from White\'s side', () => {
+  assert.equal(new Game().material, 0);
+  const game = new Game();
+  playMoves(game, 'e2-e4 d7-d5 e4-d5');
+  assert.equal(game.material, 1);
+  playMoves(game, 'd8-d5 b1-c3 d5-g2 a2-a3 g2-h1');
+  assert.equal(game.material, 1 - 1 - 1 - 5);
+});
+
 test('illegal moves are refused and change nothing', () => {
   const game = new Game();
   assert.equal(game.play(sq('e2'), sq('e5')), 'illegal');

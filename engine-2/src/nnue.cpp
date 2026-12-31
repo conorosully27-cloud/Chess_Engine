@@ -43,10 +43,15 @@ constexpr int L1_SHIFT = 4;
 constexpr int L1_Q = 256;
 constexpr float L1_UNIT = float(QA * QA) / (1 << L1_SHIFT) * L1_Q;  // 1,040,400
 
+struct alignas(64) AlignedRow {
+  std::int16_t v[HIDDEN];
+};
+static_assert(sizeof(AlignedRow) == HIDDEN * sizeof(std::int16_t), "AlignedRow must have no padding");
+
 struct Network {
   // First layer: one block of INPUTS rows per king bucket (one block without
-  // king buckets), each row HIDDEN weights.
-  std::vector<std::int16_t> ft_weight;
+  // king buckets), each row HIDDEN weights, 64-byte aligned for SIMD loads.
+  std::vector<AlignedRow> ft_weight;
   alignas(64) std::int16_t ft_bias[HIDDEN];
   // One output layer per bucket (only the first `buckets` are used); in
   // each, the side to move's units first.
@@ -115,7 +120,7 @@ constexpr FeatureTable feature_table;
 inline int king_state(Color side, Square king) { return net.king_states[side][king]; }
 
 inline const std::int16_t* weights(Piece pc, Square s, Color side, int state) {
-  return &net.ft_weight[std::size_t((state >> 1) * INPUTS + feature_table.f[side][state & 1][pc][s]) * HIDDEN];
+  return net.ft_weight[std::size_t((state >> 1) * INPUTS + feature_table.f[side][state & 1][pc][s])].v;
 }
 
 // The update loops: out = in + the added rows - the removed rows. Sums wrap
@@ -129,35 +134,34 @@ using Row = const std::int16_t* __restrict;
 template <int Adds, int Subs>
 inline void add_sub(std::int16_t* __restrict out, Row in, const std::int16_t* const (&rows)[Adds + Subs]) {
   for (int j = 0; j < HIDDEN; j += 64) {
-    __m512i v0 = _mm512_loadu_si512(in + j);
-    __m512i v1 = _mm512_loadu_si512(in + j + 32);
+    __m512i v0 = _mm512_load_si512(in + j);
+    __m512i v1 = _mm512_load_si512(in + j + 32);
     for (int k = 0; k < Adds + Subs; k++) {
-      const __m512i w0 = _mm512_loadu_si512(rows[k] + j);
-      const __m512i w1 = _mm512_loadu_si512(rows[k] + j + 32);
+      const __m512i w0 = _mm512_load_si512(rows[k] + j);
+      const __m512i w1 = _mm512_load_si512(rows[k] + j + 32);
       v0 = k < Adds ? _mm512_add_epi16(v0, w0) : _mm512_sub_epi16(v0, w0);
       v1 = k < Adds ? _mm512_add_epi16(v1, w1) : _mm512_sub_epi16(v1, w1);
     }
-    _mm512_storeu_si512(out + j, v0);
-    _mm512_storeu_si512(out + j + 32, v1);
+    _mm512_store_si512(out + j, v0);
+    _mm512_store_si512(out + j + 32, v1);
   }
 }
 #elif defined(__AVX2__)
-// Written out with AVX2, 32 units a step: the compiler's own vectorization
-// of the plain loops below steps 16 at a time, and at 512 units the loop
-// overhead was a sizeable share of the network's cost. Same results.
+// Unrolled AVX2, 128 units (8 registers / 4 cache lines) a step with aligned loads/stores.
 template <int Adds, int Subs>
 inline void add_sub(std::int16_t* __restrict out, Row in, const std::int16_t* const (&rows)[Adds + Subs]) {
-  for (int j = 0; j < HIDDEN; j += 32) {
-    __m256i v0 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(in + j));
-    __m256i v1 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(in + j + 16));
-    for (int k = 0; k < Adds + Subs; k++) {
-      const __m256i w0 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(rows[k] + j));
-      const __m256i w1 = _mm256_loadu_si256(reinterpret_cast<const __m256i*>(rows[k] + j + 16));
-      v0 = k < Adds ? _mm256_add_epi16(v0, w0) : _mm256_sub_epi16(v0, w0);
-      v1 = k < Adds ? _mm256_add_epi16(v1, w1) : _mm256_sub_epi16(v1, w1);
-    }
-    _mm256_storeu_si256(reinterpret_cast<__m256i*>(out + j), v0);
-    _mm256_storeu_si256(reinterpret_cast<__m256i*>(out + j + 16), v1);
+  constexpr int REGS = 8, BLOCK = REGS * 16;
+  static_assert(HIDDEN % BLOCK == 0, "HIDDEN must be a multiple of 128");
+  for (int j = 0; j < HIDDEN; j += BLOCK) {
+    __m256i v[REGS];
+    for (int r = 0; r < REGS; r++) v[r] = _mm256_load_si256(reinterpret_cast<const __m256i*>(in + j + 16 * r));
+    for (int k = 0; k < Adds; k++)
+      for (int r = 0; r < REGS; r++)
+        v[r] = _mm256_add_epi16(v[r], _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[k] + j + 16 * r)));
+    for (int k = Adds; k < Adds + Subs; k++)
+      for (int r = 0; r < REGS; r++)
+        v[r] = _mm256_sub_epi16(v[r], _mm256_load_si256(reinterpret_cast<const __m256i*>(rows[k] + j + 16 * r)));
+    for (int r = 0; r < REGS; r++) _mm256_store_si256(reinterpret_cast<__m256i*>(out + j + 16 * r), v[r]);
   }
 }
 #else
@@ -185,10 +189,10 @@ inline std::int32_t output(Row us, Row them, Row w) {
   const __m256i zero = _mm256_setzero_si256(), qa = _mm256_set1_epi16(QA);
   __m256i s0 = zero, s1 = zero;
   for (int j = 0; j < HIDDEN; j += 16) {
-    const __m256i u = _mm256_min_epi16(_mm256_max_epi16(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(us + j)), zero), qa);
-    const __m256i t = _mm256_min_epi16(_mm256_max_epi16(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(them + j)), zero), qa);
-    s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(u, _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + j))));
-    s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(t, _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + HIDDEN + j))));
+    const __m256i u = _mm256_min_epi16(_mm256_max_epi16(_mm256_load_si256(reinterpret_cast<const __m256i*>(us + j)), zero), qa);
+    const __m256i t = _mm256_min_epi16(_mm256_max_epi16(_mm256_load_si256(reinterpret_cast<const __m256i*>(them + j)), zero), qa);
+    s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(u, _mm256_load_si256(reinterpret_cast<const __m256i*>(w + j))));
+    s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(t, _mm256_load_si256(reinterpret_cast<const __m256i*>(w + HIDDEN + j))));
   }
   __m256i s = _mm256_add_epi32(s0, s1);
   __m128i h = _mm_add_epi32(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1));
@@ -230,10 +234,10 @@ inline std::int32_t output_squared(Row us, Row them, Row w) {
   const __m256i zero = _mm256_setzero_si256(), qa = _mm256_set1_epi16(QA);
   __m256i s0 = zero, s1 = zero;
   for (int j = 0; j < HIDDEN; j += 16) {
-    const __m256i u = _mm256_min_epi16(_mm256_max_epi16(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(us + j)), zero), qa);
-    const __m256i t = _mm256_min_epi16(_mm256_max_epi16(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(them + j)), zero), qa);
-    const __m256i uw = _mm256_mullo_epi16(u, _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + j)));
-    const __m256i tw = _mm256_mullo_epi16(t, _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + HIDDEN + j)));
+    const __m256i u = _mm256_min_epi16(_mm256_max_epi16(_mm256_load_si256(reinterpret_cast<const __m256i*>(us + j)), zero), qa);
+    const __m256i t = _mm256_min_epi16(_mm256_max_epi16(_mm256_load_si256(reinterpret_cast<const __m256i*>(them + j)), zero), qa);
+    const __m256i uw = _mm256_mullo_epi16(u, _mm256_load_si256(reinterpret_cast<const __m256i*>(w + j)));
+    const __m256i tw = _mm256_mullo_epi16(t, _mm256_load_si256(reinterpret_cast<const __m256i*>(w + HIDDEN + j)));
     s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(uw, u));
     s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(tw, t));
   }
@@ -268,29 +272,41 @@ inline std::int32_t output_squared_fine(Row us, Row them, Row w) {
   const __m512i zero = _mm512_setzero_si512(), qa = _mm512_set1_epi16(QA);
   __m512i s0 = zero, s1 = zero;
   for (int j = 0; j < HIDDEN; j += 32) {
-    const __m512i u = _mm512_min_epi16(_mm512_max_epi16(_mm512_loadu_si512(us + j), zero), qa);
-    const __m512i t = _mm512_min_epi16(_mm512_max_epi16(_mm512_loadu_si512(them + j), zero), qa);
-    const __m512i uw = _mm512_mulhrs_epi16(_mm512_slli_epi16(u, FINE_SHIFT), _mm512_loadu_si512(w + j));
-    const __m512i tw = _mm512_mulhrs_epi16(_mm512_slli_epi16(t, FINE_SHIFT), _mm512_loadu_si512(w + HIDDEN + j));
+    const __m512i u = _mm512_min_epi16(_mm512_max_epi16(_mm512_load_si512(us + j), zero), qa);
+    const __m512i t = _mm512_min_epi16(_mm512_max_epi16(_mm512_load_si512(them + j), zero), qa);
+    const __m512i uw = _mm512_mulhrs_epi16(_mm512_slli_epi16(u, FINE_SHIFT), _mm512_load_si512(w + j));
+    const __m512i tw = _mm512_mulhrs_epi16(_mm512_slli_epi16(t, FINE_SHIFT), _mm512_load_si512(w + HIDDEN + j));
     s0 = _mm512_add_epi32(s0, _mm512_madd_epi16(uw, u));
     s1 = _mm512_add_epi32(s1, _mm512_madd_epi16(tw, t));
   }
   return _mm512_reduce_add_epi32(_mm512_add_epi32(s0, s1));
 }
 #elif defined(__AVX2__)
+// Processes one perspective at a time (2 linear pointer streams instead of 4)
+// with 4x unrolling (64 units / 2 cache lines per iteration) to keep register
+// pressure low and avoid register moves / address arithmetic in the hot loop.
 inline std::int32_t output_squared_fine(Row us, Row them, Row w) {
   const __m256i zero = _mm256_setzero_si256(), qa = _mm256_set1_epi16(QA);
-  __m256i s0 = zero, s1 = zero;
-  for (int j = 0; j < HIDDEN; j += 16) {
-    const __m256i u = _mm256_min_epi16(_mm256_max_epi16(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(us + j)), zero), qa);
-    const __m256i t = _mm256_min_epi16(_mm256_max_epi16(_mm256_loadu_si256(reinterpret_cast<const __m256i*>(them + j)), zero), qa);
-    const __m256i uw = _mm256_mulhrs_epi16(_mm256_slli_epi16(u, FINE_SHIFT), _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + j)));
-    const __m256i tw =
-        _mm256_mulhrs_epi16(_mm256_slli_epi16(t, FINE_SHIFT), _mm256_loadu_si256(reinterpret_cast<const __m256i*>(w + HIDDEN + j)));
-    s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(uw, u));
-    s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(tw, t));
-  }
-  __m256i s = _mm256_add_epi32(s0, s1);
+  __m256i s0 = zero, s1 = zero, s2 = zero, s3 = zero;
+  auto accum_half = [&](Row acc, Row wt) {
+    for (int j = 0; j < HIDDEN; j += 64) {
+      const __m256i u0 = _mm256_min_epi16(_mm256_max_epi16(_mm256_load_si256(reinterpret_cast<const __m256i*>(acc + j)), zero), qa);
+      const __m256i u1 = _mm256_min_epi16(_mm256_max_epi16(_mm256_load_si256(reinterpret_cast<const __m256i*>(acc + j + 16)), zero), qa);
+      const __m256i u2 = _mm256_min_epi16(_mm256_max_epi16(_mm256_load_si256(reinterpret_cast<const __m256i*>(acc + j + 32)), zero), qa);
+      const __m256i u3 = _mm256_min_epi16(_mm256_max_epi16(_mm256_load_si256(reinterpret_cast<const __m256i*>(acc + j + 48)), zero), qa);
+      const __m256i p0 = _mm256_mulhrs_epi16(_mm256_slli_epi16(u0, FINE_SHIFT), _mm256_load_si256(reinterpret_cast<const __m256i*>(wt + j)));
+      const __m256i p1 = _mm256_mulhrs_epi16(_mm256_slli_epi16(u1, FINE_SHIFT), _mm256_load_si256(reinterpret_cast<const __m256i*>(wt + j + 16)));
+      const __m256i p2 = _mm256_mulhrs_epi16(_mm256_slli_epi16(u2, FINE_SHIFT), _mm256_load_si256(reinterpret_cast<const __m256i*>(wt + j + 32)));
+      const __m256i p3 = _mm256_mulhrs_epi16(_mm256_slli_epi16(u3, FINE_SHIFT), _mm256_load_si256(reinterpret_cast<const __m256i*>(wt + j + 48)));
+      s0 = _mm256_add_epi32(s0, _mm256_madd_epi16(p0, u0));
+      s1 = _mm256_add_epi32(s1, _mm256_madd_epi16(p1, u1));
+      s2 = _mm256_add_epi32(s2, _mm256_madd_epi16(p2, u2));
+      s3 = _mm256_add_epi32(s3, _mm256_madd_epi16(p3, u3));
+    }
+  };
+  accum_half(us, w);
+  accum_half(them, w + HIDDEN);
+  __m256i s = _mm256_add_epi32(_mm256_add_epi32(s0, s1), _mm256_add_epi32(s2, s3));
   __m128i h = _mm_add_epi32(_mm256_castsi256_si128(s), _mm256_extracti128_si256(s, 1));
   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0x4E));
   h = _mm_add_epi32(h, _mm_shuffle_epi32(h, 0xB1));
@@ -613,10 +629,10 @@ inline void add_sub_many(std::int16_t* sums, std::int16_t* out, const std::int16
     for (int k = 0; k < REGS; k++) r[k] = _mm256_load_si256(reinterpret_cast<const __m256i*>(sums + j + 16 * k));
     for (int a = 0; a < na; a++)
       for (int k = 0; k < REGS; k++)
-        r[k] = _mm256_add_epi16(r[k], _mm256_loadu_si256(reinterpret_cast<const __m256i*>(adds[a] + j + 16 * k)));
+        r[k] = _mm256_add_epi16(r[k], _mm256_load_si256(reinterpret_cast<const __m256i*>(adds[a] + j + 16 * k)));
     for (int a = 0; a < ns; a++)
       for (int k = 0; k < REGS; k++)
-        r[k] = _mm256_sub_epi16(r[k], _mm256_loadu_si256(reinterpret_cast<const __m256i*>(subs[a] + j + 16 * k)));
+        r[k] = _mm256_sub_epi16(r[k], _mm256_load_si256(reinterpret_cast<const __m256i*>(subs[a] + j + 16 * k)));
     for (int k = 0; k < REGS; k++) {
       _mm256_store_si256(reinterpret_cast<__m256i*>(sums + j + 16 * k), r[k]);
       _mm256_store_si256(reinterpret_cast<__m256i*>(out + j + 16 * k), r[k]);
@@ -654,7 +670,7 @@ struct CacheEntry {
   Bitboard pieces[PIECE_NB];
   std::uint32_t net = 0;  // the network the entry belongs to; 0 = empty
 };
-thread_local std::vector<CacheEntry> cache;
+thread_local CacheEntry cache[COLOR_NB * MAX_KING_BUCKETS * 2];
 
 void refresh(const Position& pos, Accumulator& acc, Color side, int st) {
   std::int16_t* v = acc.values[side];
@@ -668,8 +684,6 @@ void refresh(const Position& pos, Accumulator& acc, Color side, int st) {
     acc.net[side] = net_id;
     return;
   }
-  const std::size_t states = std::size_t(net.king_buckets) * 2;
-  if (cache.size() < COLOR_NB * states) cache.resize(COLOR_NB * MAX_KING_BUCKETS * 2);
   CacheEntry& e = cache[side * MAX_KING_BUCKETS * 2 + st];
   if (e.net != net_id) {
     std::memcpy(e.values, net.ft_bias, sizeof(net.ft_bias));
@@ -685,11 +699,15 @@ void refresh(const Position& pos, Accumulator& acc, Color side, int st) {
   for (int p = 0; p < PIECE_NB; p++) {
     const Piece pc = Piece(p);
     const Bitboard now = pos.pieces(color_of(pc), type_of(pc));
-    for (Bitboard add = now & ~e.pieces[p]; add;) adds[na++] = weights(pc, pop_lsb(add), side, st);
-    for (Bitboard sub = e.pieces[p] & ~now; sub;) subs[ns++] = weights(pc, pop_lsb(sub), side, st);
+    const Bitboard prev = e.pieces[p];
+    const Bitboard diff = now ^ prev;
+    if (!diff) continue;
+    for (Bitboard add = now & diff; add;) adds[na++] = weights(pc, pop_lsb(add), side, st);
+    for (Bitboard sub = prev & diff; sub;) subs[ns++] = weights(pc, pop_lsb(sub), side, st);
     e.pieces[p] = now;
   }
-  add_sub_many(e.values, v, adds, na, subs, ns);
+  if (na == 0 && ns == 0) std::memcpy(v, e.values, sizeof(e.values));
+  else add_sub_many(e.values, v, adds, na, subs, ns);
   acc.net[side] = net_id;
 }
 
@@ -714,7 +732,7 @@ inline Square king_before(const DirtyPieces& d, Color side, Square after) {
 // children) would find no computed parent and refresh too.
 void update(const Position& pos, Color side) {
   Accumulator* stack = pos.accumulators();
-  const int top = pos.game_ply();
+  const int top = pos.acc_ply();
   const int limit = popcount(pos.pieces());
   const Square top_king = pos.king_square(side);
   const int st = king_state(side, top_king);
@@ -740,7 +758,7 @@ void update(const Position& pos, Color side) {
 }
 
 void update(const Position& pos) {
-  const Accumulator& acc = pos.accumulators()[pos.game_ply()];
+  const Accumulator& acc = pos.accumulators()[pos.acc_ply()];
   for (Color side : {WHITE, BLACK})
     if (acc.net[side] != net_id) update(pos, side);
 }
@@ -777,8 +795,8 @@ bool load(const unsigned char* data, std::size_t size) {
     return false;
   for (std::uint8_t b : king_map)
     if (b >= king_buckets) return false;
-  net.ft_weight.resize(std::size_t(king_buckets) * INPUTS * HIDDEN);
-  if (!take(data, size, pos, net.ft_weight.data(), net.ft_weight.size() * sizeof(std::int16_t)) ||
+  net.ft_weight.resize(std::size_t(king_buckets) * INPUTS);
+  if (!take(data, size, pos, net.ft_weight.data(), net.ft_weight.size() * sizeof(AlignedRow)) ||
       !take(data, size, pos, net.ft_bias, sizeof(net.ft_bias)))
     return false;
   net.layers = version >= 4;
@@ -838,7 +856,7 @@ void unload() { have_net = false; }
 bool loaded() { return have_net; }
 
 int evaluate(const Position& pos) {
-  const Accumulator& acc = pos.accumulators()[pos.game_ply()];
+  const Accumulator& acc = pos.accumulators()[pos.acc_ply()];
   if (acc.net[WHITE] != net_id || acc.net[BLACK] != net_id) update(pos);
   // Accumulators fit in 16 bits: the trainer keeps first-layer weights and
   // biases within its --ft-clip (1.98 by default, at most 3.89), so a bias

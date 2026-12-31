@@ -76,6 +76,17 @@ def main():
     e.send("stop")
     e.read_until("bestmove")
 
+    # MultiPV: that many lines a depth, then back to one.
+    e.send("setoption name MultiPV value 3")
+    e.send("position startpos")
+    e.send("go depth 6")
+    lines = [l for l in e.read_until("bestmove") if l.startswith("info depth 6 ")]
+    check([l.split()[4] for l in lines] == ["1", "2", "3"], "three numbered lines with MultiPV 3")
+    check(len({l.split(" pv ")[1].split()[0] for l in lines}) == 3, "MultiPV lines start with different moves")
+    e.send("setoption name MultiPV value 1")
+    e.send("go depth 6")
+    check(not any("multipv" in l for l in e.read_until("bestmove")), "plain info lines with MultiPV 1")
+
     # Clock-based go.
     e.send("position startpos")
     e.send("go wtime 60000 btime 60000 winc 1000 binc 1000")

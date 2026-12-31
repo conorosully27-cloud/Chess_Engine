@@ -3,8 +3,69 @@
 Start here when picking up Engine 2 in a new session. Companion files:
 `README.md` (build, layout, tools), `NETWORK.md` (everything about the neural network and its training), `CHANGELOG.md` (every accepted change and
 its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
-`../engine-1/HANDOFF.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
-history behind the search and evaluation.
+`../engine-1/ENGINE_CHANGELOG.md` and `../engine-1/FAILED_EXPERIMENTS.md` for the
+history behind the search and evaluation (Engine 1's code was removed on Dec 24,
+2026; its last version is commit `1576297`).
+
+## Failed: capture history weighted 200% in capture ordering (Dec 30, swarm-ordering)
+
+`CAPT_ORDER_PCT` 200 (commit 4547746): vs 8.20 stopped for 8.21 at 2,880 games, +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64; vs 8.21 stopped for 8.22 at 1,380 games, +101 -101 =1178, 0.0 +/- 6.4, LOS 50.0%, LLR -1.16. Switched off (100). Details in FAILED_EXPERIMENTS.md.
+
+## Failed: quiescence capture history (Dec 29, swarm-ordering)
+
+`QS_CAPT_BONUS` 100 (commit dd20d45): vs 8.18 +6.4 +/- 7.1 at 980 games (stopped for 8.19); vs 8.19 stopped for 8.20 at 1,320 games, +97 -101 =1122, -1.1 +/- 6.6, LOS 37.7%, LLR -1.55. Switched off (0). Details in FAILED_EXPERIMENTS.md.
+
+## Dropped untested: history-relaxed good-capture test (Dec 28, swarm-ordering)
+
+`GOOD_CAPT_HIST_DIV` 128 (commit 0a9adb9, bench 915785 on 8.18) was stopped at 0 games: it is the relax half of the failed capture-history SEE threshold on 8.12 (FAILED_EXPERIMENTS.md). Switched off (0); bench 912657. Replaced by quiescence capture history (`QS_CAPT_BONUS`).
+
+## Accepted: recapture ordering = 8.18 (Dec 28, swarm-ordering)
+
+`RECAPT_ORDER` 500 vs 8.17 at 40+0.4, SPRT [0, 5]: passed under the LOS rule at 3,360 games, +261 -220 =2879, **+4.2 +/- 3.9** Elo, LOS 98.4%, LLR 2.20, Ptnml [2, 156, 1324, 195, 3] (`~/matches/recapt-817-ltc.log`). Earlier vs 8.16 it was stopped without a verdict at 5,660 games (+1.5 +/- 3.2, LOS 83.0%, LLR -1.86) when 8.17 came out. Bench 912657; with `RECAPT_ORDER` 0 it is 964119 (8.17).
+
+## Failed: capture-split continuation history (Dec 25, swarm-ordering)
+
+`CONT_CAPT_SPLIT` 1 (commit d766cca) vs 8.16: 8+0.08 screen +0.7 +/- 9.0 at 1,000 games; 40+0.4 **H0** at 772 games, +47 -66 =659, -8.6 +/- 8.4 Elo, LLR -2.96. Switched off (0); bench 890519.
+
+## Failed: main history weighted 50% in ordering (Dec 25, swarm-ordering)
+
+`MAIN_ORDER_PCT` 50 (commit ce9c5cd) vs 8.16: 8+0.08 stopped at the 1,000-game cap, +102 -104 =794, -0.7 +/- 9.2 Elo, LOS 44.1%, LLR -0.72 (vs 8.15 earlier: 778 games, -2.2). At or below 0, so no 40+0.4. Switched off (100); bench 890519.
+
+## Failed: main history weighted 200% in ordering (Dec 25, swarm-ordering)
+
+`MAIN_ORDER_PCT` 200 (commit 501df60) vs 8.15: 8+0.08 **H0** at 796 games, +75 -110 =611, -15.3 +/- 10.7 Elo, LLR -2.97; no 40+0.4 run. 50% tested next.
+
+## Failed: PV-node quiet history (Dec 25, swarm-ordering)
+
+`EXACT_HIST_PCT` 100 (commit 3153252) vs 8.15: 8+0.08 stopped flat at 1,460 games, -1.2 +/- 8.4; 40+0.4 **H0** at 2,328 games, +168 -177 =1983, -1.3 +/- 5.0 Elo, LLR -2.95 (led +6.6, LOS 96.8% at 1,100 games, then faded). Switched off (0); bench 907235.
+
+## Failed: reply history weighted 200% / 50% in ordering (Dec 24, swarm-ordering)
+
+`CONT1_ORDER_PCT` 200 (commit 929dca3) vs 8.15: 8+0.08 **H0** at 1,014 games, +95 -126 =793, -10.6 +/- 9.2 Elo, LLR -2.95; no 40+0.4 run. 50% (7eb9a41) also **H0** at 8+0.08: 2,302 games, -3.6 +/- 6.3, LLR -2.96. Switched off (100); bench 907235.
+
+## Failed: quiet-check ordering (Dec 24, swarm-ordering)
+
+`CHECK_ORDER` 8000 (commit 917642c) vs 8.14: 8+0.08 stopped at 3,422 games, +1.2 +/- 5.3; 40+0.4 **H0** at 1,942 games, +151 -163 =1628, -2.2 +/- 5.5 Elo, LLR -2.95. Switched off (0). Details in FAILED_EXPERIMENTS.md.
+
+## Failed: TT_PV_FRESH 2 alone (Dec 23, swarm-ordering)
+
+`TT_PV_FRESH` 2 (commit 67dd3c7) vs 8.14: 8+0.08 stopped at 2,640 games, -1.3 +/- 6.0 (LLR -2.02, "+1 or less after 2,500" rule); 40+0.4 stopped at 260 games (-6.7 +/- 14.6) to start a new idea. Switched off (0); bench 867311.
+
+## Failed: threat correction history (Dec 23, swarm-ordering)
+
+`CORR_THREAT_RATE` 20 (commit e698e66) vs 8.14: 8+0.08 **H0** at 966 games, +98 -134 =734, -13.0 +/- 9.8 Elo, LLR -2.98; 40+0.4 stopped at 344 games (-1.0 +/- 13.0). Switched off (0); bench 867311. Details in FAILED_EXPERIMENTS.md.
+
+## Failed: separate quadratic quiet-history bonus/malus (Dec 23, swarm-ordering)
+
+`HIST_CURVE` (commit 300d61b) vs 8.13: 8+0.08 stopped unresolved at 2,260 games (+2.3 +/- 6.4, LLR -0.09); 40+0.4 **H0** at 1,354 games, +93 -110 =1151, -4.4 +/- 6.7 Elo, LLR -3.01. Switched off (0); bench 867311 on 8.14. Details in FAILED_EXPERIMENTS.md.
+
+## Failed: lesser-attacker quiet ordering (Dec 19, swarm-ordering)
+
+`ESCAPE_ORDER` (commit adf1d6a, 4000) vs 8.10: H0 at 2,212 games, +155 -163 =1894, -1.3 +/- 4.9 Elo, LLR -2.96. Switched off (0, bench 890946); details in FAILED_EXPERIMENTS.md.
+
+## Paused: low-ply history (Dec 13, swarm-ordering)
+
+Low-ply history (`LOW_PLY_HIST` 200, commit e8f5de1) vs 8.4 was paused at 882 games, +82 -68 =732, Elo +5.5 +/- 8.5, LLR 0.80, because the combined low-ply + capture-futility test on 8.4.1 covers it. Not a fail. Resume from `matches/run-20261213-161117/config.json` (`fastchess -config file=config.json`, log `~/matches/lowply-84.log`) if the combo fails.
 
 ## Next session: start here (Nov 9, after 6.1)
 
@@ -186,11 +247,282 @@ positions) lost to 7.2.
   zones) was kept in place of the 32-row `embedding_bag` path above, which
   only handles plain nets; prefetch, TF32 and `--lr-end` were kept.
 
-**Current best: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
+**Failed (Dec 19): upcoming repetition** (`UPCOMING_REP`, now 0): H0 vs 8.10 at 1,340 games, -3.6 +/- 6.3 (see FAILED_EXPERIMENTS.md).
+A table of every reversible move keyed by its change to the position hash
+(`Position::has_upcoming_repetition`, own implementation) finds nodes where
+the side to move can step straight back into a position from 3+ plies ago;
+there alpha is raised to the draw score. Bench 876982 (off = 890946 = 8.10).
+SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
+
+**Failed (Dec 19): quiet check-escape pruning in quiescence** (`QS_EVASION_PRUNE`, now 0): stopped by the owner near H0 vs 8.11 at 1,738 games, -1.4 +/- 5.3 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 20): table ProbCut** (`TT_PROBCUT_MARGIN`, now 0; swarm-pruning `108de63`): stopped by the owner near H0 vs 8.12 at 400 games, -15.7 +/- 10.6, LLR -2.83 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 28): score-based negative extension** (SING_SCORE_NEG_EXT 1; swarm-pruning `08b4e45`, switched off): vs 8.17 at 40+0.4, H0 at 1,048 games, -4.6 +/- 6.7, LOS 8.9%, LLR -2.97 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 30): cut-node LMP** (LMP_CUT_PCT 75; swarm-pruning `b91c0e4`, switched off): vs 8.20 at 40+0.4, 1,598 games, -2.0 +/- 5.9, LOS 25.7%, LLR -2.43, stopped when 8.21 landed (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 29): correction-size RFP margin** (CORR_RFP_PCT 50; swarm-pruning `d312351`, switched off): H0 vs 8.20 at 40+0.4, 1,328 games, -2.9 +/- 5.9, LOS 16.8% (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 29): single-reply extension** (SINGLE_REPLY_EXT 1; swarm-pruning `e69ec5c`, switched off): vs 8.19 at 40+0.4, 1,300 games, +1.9 +/- 6.4, LOS 71.8%, LLR -0.30, stopped when 8.20 landed (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 28): passed-pawn reductions** (PASSED_LMR 1; swarm-pruning `78eb7d1`, switched off): vs 8.18 at 40+0.4, 1,000 games, -4.2 +/- 7.7, LOS 14.4%, LLR -2.13, stopped as negative when testing moved to 8.19 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 27): stronger negative extension** (TT_NEG_EXT_EXTRA 1; swarm-pruning `751a8ec`, switched off): vs 8.17 at 40+0.4, H0 at 1,558 games, -3.4 +/- 6.0, LOS 13.9%, LLR -3.03 (vs 8.16: +1.8 +/- 7.7 at 958 games and +2.3 +/- 6.4 at 1,200 games, both cut short; see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 26): null-move verification** (NULL_VERIFY_DEPTH 10; swarm-pruning `250c2a3`, switched off): vs 8.16 at 40+0.4, H0 at 4,644 games, +0.6 +/- 3.5, LOS 63.3%, LLR -3.06 (vs 8.15: +1.4 +/- 11.8 at 482 games before testing moved to 8.16; see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 25): ProbCut margin cut when improving** (PROBCUT_IMPROVING 60; swarm-pruning `d5187de`, switched off): vs 8.15, -3.1 +/- 8.7 at 1,340 games at 8+0.08 (stopped by the owner), H0 at 40+0.4 at 1,488 games, -3.5 +/- 6.2, LLR -2.95 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 24): deeper RFP with quadratic margin** (RFP_DEEP_DEPTH 7, RFP_DEEP_QUAD 30; swarm-pruning `3e10f13`, switched off): vs 8.15, +3.1 +/- 9.0 at 1,120 games at 8+0.08 (stopped by the owner), H0 at 40+0.4 at 854 games, -8.1 +/- 8.2, LLR -2.95 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 24): SPSA of 14 pruning/extension values** (30+0.3, 6,000 pairs on 8.12; swarm-pruning `6c73bf3`, reverted): stopped by the owner vs 8.14, -7.6 +/- 10.9 at 780 games at 8+0.08, and +0.3 +/- 4.7 at 2,618 games at 40+0.4, LLR -1.92 (see FAILED_EXPERIMENTS.md).
+
+**Current best: ChessMcEngineFace 8.23** (Dec 31) = 8.22 plus
+defended-victim capture history (`CAPT_DEF_HIST` 1, `src/movepick.cpp` and
+`src/search.cpp`: capture history split by whether the opponent attacks the
+target square). Bench **747093**. Vs 8.22 at 40+0.4, SPRT [0, 5]: **H1** at
+1,936 games, +158 -120 =1658, **+6.8 +/- 5.3**, LOS 99.4%, LLR 3.00. New
+experiments go on top of 8.23.
+
+**Previous best: ChessMcEngineFace 8.22** (Dec 30) = 8.21 plus check SEE
+pruning (`CHECK_SEE_MARGIN` 120, `src/search.cpp`: within SEE-pruning depth,
+a checking move whose SEE loses more than 120 cp per ply of depth is pruned;
+checks were exempt before). Bench **798629**. Vs 8.21 at 40+0.4, SPRT
+[0, 5]: **H1** at 1,328 games, +101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%,
+LLR 3.05.
+
+**Previous best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
+late-capture limit in quiescence (`QS_LATE_LIMIT` 3, `src/search.cpp`: out
+of check, at most three captures per quiescence node; promotions still
+searched). Bench **908474**. Vs 8.20 at 40+0.4, SPRT [0, 5]: **H1** at
+2,052 games, +164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01.
+
+**Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
+ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
+the opponent's last move went to gets +500 on its MVV-LVA score, in the main
+search and in quiescence). Bench **912657**. Vs 8.17 at 40+0.4, SPRT [0, 5]:
+passed under the LOS rule at 3,360 games, **+4.2 +/- 3.9**, LOS 98.4%, LLR
+2.20.
+
+**Previous best: ChessMcEngineFace 8.17** (Dec 27) = 8.16 plus a
+countermove ordering bonus (`COUNTER_BONUS` 8000: the quiet move that last
+cut off after the opponent's last move gets +8000 on its history score).
+Bench **964119**. Vs 8.16 at 40+0.4, SPRT [0, 5]: passed under the LOS rule
+at 3,098 games, **+3.7 +/- 4.0**, LOS 96.4%, LLR 1.41.
+
+**Previous best: ChessMcEngineFace 8.16** (Dec 25) = 8.15 plus even-trade
+pruning in quiescence (`QS_FUT_MARGIN` 120: with the stand pat 120 or more
+below alpha, captures with SEE below 1 are skipped). Bench **890519**. Vs
+8.15 at 40+0.4, SPRT [0, 5]: released by the owner at 3,400 games before
+H1, **+4.7 +/- 4.0**, LOS 98.9%, LLR 2.59. The phone app is still 8.15.
+
+**Previous best: ChessMcEngineFace 8.15** (Dec 24) = 8.14 plus a new net,
+`nets/engine-8.15.nnue` (v24: 8.6's v22 fine-tuned, 140 superbatches,
+LR 1e-5 to 1e-7, result weight 0.3 to 0.6), and a `Threads` option (Lazy
+SMP; default 1, so single-thread play is unchanged). Bench **907235**.
+Vs 8.14 at 40+0.4, SPRT [0, 5]: **H1 at 2,402 games, +6.1 +/- 4.8**,
+LOS 99.4%. Level at 8+0.08 (vs 8.13: -1.0 +/- 5.6, 2,700 games).
+2 threads vs 1: +44.8 +/- 10.9 at 8+0.08.
+
+**Previous: ChessMcEngineFace 8.14** (Dec 22) = 8.13 plus capped surprise
+reductions (`LMR_SURPRISE_DEPTH` 10). Bench **867311**. Vs 8.13: H1 at
+40+0.4, +10.6 +/- 7.3, 884 games.
+
+**Previous: ChessMcEngineFace 8.13** (Dec 21) = 8.12 plus history-modulated
+quiet SEE pruning (`SEE_QUIET_HIST_DIV` 128). Bench **916278**. Vs 8.12 at
+40+0.4: +3.8 +/- 4.3, 3,840 games, LOS 95.8%.
+
+**Previous: ChessMcEngineFace 8.12** (Dec 20) = 8.11 plus best-move churn
+time management (`TM_CHURN_PCT` 15, `TM_CHURN_DECAY` 50 in `src/search.cpp`,
+from swarm-tm-corr ed48fc5): a decaying count of best-move changes across
+depths (each depth keeps 50%, a change adds 100) grows the soft time limit by
+15% of the count. Clock-only, so bench is unchanged at **882458**. Vs 8.11 at
+40+0.4 (cloud): released under the LOS rule at 2,620 games, +220 -190 =2210,
+**+4.0 +/- 4.5**, LOS 95.8%, LLR 1.38. Final: H0 at 4,498 games,
++338 -330 =3830, +0.6 +/- 3.5, LOS 63.7%, LLR -3.03, so churn is roughly
+neutral; the owner chose to keep it on (Dec 21). Earlier vs 8.10:
+3,018 games, +3.8 +/- 4.1, LOS 96.4%. New experiments go on top of 8.12.
+
+**Previous: ChessMcEngineFace 8.11** (Dec 19) = 8.10 plus triple
+extension (`TRIPLE_EXT_MARGIN` 100 in `src/search.cpp`, from swarm-pruning
+08bc596): a double-extended quiet hash move whose alternatives fall short of
+the singular bound by more than 100 is extended three plies (counts toward
+`DOUBLE_EXT_MAX`). Bench **882458**. Vs 8.10 at 40+0.4 (cloud): released under
+the LOS rule at 1,002 games, +93 -73 =836, **+6.9 +/- 7.9**, LOS 95.7%,
+LLR 1.35; final: **H1 at 4,292 games, +4.6 +/- 3.7**, LOS 99.3%. `UPCOMING_REP` is in the
+code but off (0) pending its own SPRT. New experiments go on top of 8.11.
+
+**Previous: ChessMcEngineFace 8.10** (Dec 19) = 8.9 plus aspiration
+fail-high reduction (`ASP_FH_REDUCE` 1 in `src/search.cpp`: each fail high at
+the root re-searches a ply shallower, down to depth - 3). Bench **890946**.
+Vs 8.9: **+3.6 +/- 5.4 at 40+0.4** (laptop, 2,254 games, LOS 90%) and
+**+5.8 +/- 5.9 at 8+0.08** (cloud, 2,680 games, LOS 97.5%); released by the
+owner with both SPRTs still running for the final figures. New experiments
+go on top of 8.10.
+
+**Previous: ChessMcEngineFace 8.9** (Dec 17) = 8.8 plus a butterfly main
+history: `HistoryTable` is `int16_t[threat bucket][colour * 64 + from][to]`
+(`bfly_row()`, `src/movepick.h`) instead of `[threat bucket][piece][to]`, all
+history parameters unchanged (Phase 2 #3a). Bench **1100147** (8.8: 1009314).
+Vs 8.8 at 40+0.4 (laptop, 16 cores), SPRT [0, 5]: stopped by the owner at about
+3,000 games, **LOS 93%**. Next in Phase 2 #3: a separate malus scale (3b), then a
+bonus-curve change (3c) and `EVAL_HIST_OFFSET` 600 vs 0 (3d), each as its own
+SPRT on top of 8.9; then #4 (capture-history SEE thresholds), #5 (3-entry TT
+buckets), #6 (null-move verification, Lazy SMP).
+
+**Previous: ChessMcEngineFace 8.8** (Dec 17) = 8.7 plus quiet-check fix in
+`MovePicker::skip_quiets()` (direct `generate_quiet_checks()` fast path) and a
+second wave of bit-exact speedups: `-mbmi` under `ENGINE_AVX2`,
+`__builtin_ctzll` `lsb()`, `RookEmpty`/`BishopEmpty` pre-filters, flat
+`StateInfo` stack with saved subkeys and zero-copy null-move accumulators
+(`acc_ply`), cached king squares, fast `update_checkers`/`is_attacked`, inline
+draw fast paths, bitboard pawn captures & unrolled piece movegen, dedicated
+`score_quiets()`, 8-reg AVX2 `add_sub`, 2-stream 4x-unrolled
+`output_squared_fine`, fixed Finny cache with diff/no-op fast paths, compact
+8-byte `eval_cache` (512 KiB), single-probe `evaluate_lazy()`, direct
+`corr_total()`, null-move TT prefetch, and packed `quiets_searched` (+7.0% bench
+NPS over 8.7, +17.0% over 8.6). Bench **1009314** (8.7: 1027955). Vs 8.7 at
+8+0.08, SPRT [0, 5]: **H1 at 880 games, +140 -88 =652, +20.6 +/- 10.7, LOS
+99.99%, LLR 2.96**. Vs 8.7 at 40+0.4 (laptop, 16 cores), SPRT [0, 5]: **H1 at
+1,090 games, +122 -81 =887, +13.1 +/- 8.3, LOS 99.90%, LLR 2.96**.
+
+**Previous: ChessMcEngineFace 8.7** (Dec 16) = 8.6 plus Phase 1 bugfixes
+and NPS speedups: `plies_from_null` repetition bound, `quiesce()` draw checks
+and checkmate-safe 50-move draw, `insufficient_material()` at `negamax()` entry,
+`best_score > -(TB_WIN - MAX_PLY)` guard on LMP/SEE/futility, PV re-search
+`new_depth` fix and `PARTIAL_ITER` `result.score` fix; lazy `enemy_attacks`
+and `pinned`, skipping quiet generation/scoring when `futile`, reusing
+`tte->eval` in `quiesce()`, removing dead PSQ/minor/major updates on the NNUE
+path, 64-byte aligned unrolled AVX2 `add_sub`/`output_squared_fine`, and Lemire
+fast-range TT indexing (+33% TT entries, ~+7% bench NPS). Bench **1027955**
+(8.6: 1016816). Vs 8.6 at 8+0.08, SPRT [0, 5]: **H1 at 1,884 games, +287 -223
+=1374, +11.8 +/- 7.7, LOS 99.86%, LLR 2.96**. Vs 8.6 at 40+0.4 (laptop, 16
+cores): **2,138 games, +250 -240 =1648, +1.6 +/- 6.7, LOS 68.4%, LLR -0.38**,
+released by the owner as the clean, faster 8.7 base.
+
+**Previous: ChessMcEngineFace 8.6** (Dec 15) = 8.5 plus a new net,
+`nets/engine-8.6.nnue` (v22): bullet, 4 king buckets, warm start from 8.3
+on 1.77B positions (8.3's data plus 620M from the cloud generators), 300
+superbatches. Bench **1016816**. Vs 8.4.1 at 8+0.08: H1 at 2,520 games,
++8.6 +/- 6.3. Vs 8.5 at 40+0.4, SPRT [0, 5]: **3,042 games, +288 -252
+=2502, +4.1 +/- 4.6, LOS 96.0%, LLR 1.46**, released by the owner's
+LOS-95%-past-1,000-games rule. Gains look larger at short time controls.
+
+**Previous: ChessMcEngineFace 8.5** (Dec 14) = 8.4.1 plus capture
+futility (`CAP_FUT_DEPTH` 5, from `claude/swarm-pruning`) and low-ply
+history (`LOW_PLY_HIST` 200, from `claude/swarm-ordering`), tested together
+at the owner's request. Bench **1070445** (both 0 = 1030481 = 8.4.1).
+Vs 8.4.1 at 40+0.4, SPRT [0, 5]: **1,118 games, +90 -66 =962, +7.5 +/- 6.8,
+LOS 98.4%, LLR 2.06**, released by the owner's LOS-95%-past-1,000-games rule
+(`~/matches/combo-841.log`). Each idea alone vs 8.4 was paused, not failed:
+capture futility +4.1 at 840 games, low-ply history +5.5 at 882.
+
+**Previous: ChessMcEngineFace 8.4.1** (Dec 13) = 8.4 plus fresher
+table entries (`TT_FRESH_MARGIN` 3: a result replaces a stored entry for
+the same position unless the stored one is more than 3 plies deeper).
+Bench **1030481** (8.4: 1096068). Passed vs 8.3.1 as 8.3.2 (+7.2 +/- 5.5,
+H1 at 2,182 games); 8.3.2 was withdrawn because 8.4 already existed, and
+re-tested on top of 8.4 at 40+0.4, SPRT [0, 5]: **880 games, +81 -62
+=737, +7.5 +/- 8.1, LOS 96.6%, LLR 1.49** (`~/matches/ttfresh-84.log`).
+Released by the owner on that result plus the earlier H1 vs 8.3.1.
+
+**Previous: ChessMcEngineFace 8.4** (Dec 13) = 8.3.1 plus threat
+history (`THREAT_HIST` 1 in `src/search.cpp`: the main history in four
+tables by whether the move's start and target squares are attacked).
+**+3.2 +/- 3.8 over 8.3.1 at 40+0.4, 4,700 games, LOS 95.1%** (LLR 0.92,
+released at LOS 95% by the owner's rule). Same network as 8.3. Bench
+**1096068**. Baseline for SPRTs: build it, copy to `~/matches/engine2-8.4`.
+
+Experiments of the Dec 12-13 session (all at 40+0.4, 4 games at a time,
+SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
+
+| Idea | Switch | Bench on | Result |
+|---|---|---|---|
+| Threat history | `THREAT_HIST` 1 | 1096068 | **Accepted: 8.4** (+3.2 +/- 3.8 vs 8.3.1, 4,700 games) |
+| Null-move table guard | `NULL_TT_GUARD` 1 | 1304588 | **Rejected**: H0 vs 8.4 after 1,050 games, -7.0 +/- 7.8 (`FAILED_EXPERIMENTS.md`); also +3.9 +/- 5.1 vs 8.3.1 at 2,500 games (LLR 1.03) on `claude/swarm-pruning`, stopped for the new baselines |
+| Capture futility | `CAP_FUT_DEPTH` 5 (`claude/swarm-pruning`) | 1062546 | Paused vs 8.4 at 840 games (+4.1 +/- 8.9, LLR 0.40); then **released in 8.5** with low-ply history |
+| Aspiration fail-high reduction | `ASP_FH_REDUCE` 1 | 890946 (on 8.9) | **Accepted: 8.10** (on 8.9: +3.6 +/- 5.4 at 40+0.4, +5.8 +/- 5.9 at 8+0.08). On 8.4 it had paused at +1.4 +/- 5.4 after 2,004 games |
+| All-node memory reductions (`claude/swarm-lmr`) | `TT_ALL_LMR` 1 | 771450 (on 8.10) | **Rejected**: H0 vs 8.10 at 1,298 games, -3.8 +/- 6.3 (`FAILED_EXPERIMENTS.md`) |
+| Hanging late quiet reductions (`claude/swarm-lmr`) | `SEE_LMR` 1 | 883428 (on 8.11) | **Rejected**: H0 vs 8.11 at 906 games, -6.5 +/- 7.7 (`FAILED_EXPERIMENTS.md`) |
+| Capped surprise reductions (`claude/swarm-lmr`) | `LMR_SURPRISE_DEPTH` 10 | 867311 (on 8.13) | **Accepted: 8.14** (vs 8.13: H1 at 40+0.4, +10.6 +/- 7.3, 884 games; +8.7 +/- 7.9 at 8+0.08, 1,358 games) |
+| Fine-tuned net v24 (`claude/sweet-ptolemy-sp040f`) | `nets/engine-8.15.nnue` | 907235 (on 8.14) | **Accepted: 8.15** (vs 8.14: H1 at 40+0.4, +6.1 +/- 4.8, 2,402 games; level at 8+0.08 vs 8.13) |
+| Even-trade pruning in quiescence (`claude/swarm-tm-corr`) | `QS_FUT_MARGIN` 120 | 890519 (on 8.15) | **Accepted: 8.16** (vs 8.15 at 40+0.4: +4.7 +/- 4.0, LOS 98.9%, 3,400 games, LLR 2.59; released by the owner before H1) |
+| Clock by score change since last move | `TM_MOVE_DROP_PER_CP` 1 | 1096068 | **Killed by owner** vs 8.4 at 602 games: -2.3 +/- 9.7, LLR -0.95 (`FAILED_EXPERIMENTS.md`) |
+| Quiescence table move | `QS_TT_MOVE` 1 | 1065430 | Not tested yet (binary built, `~/matches/qsttmove`) |
+| Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
+| Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
+| Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
+| Deep-quiescence recaptures only (`claude/swarm-tm-corr`, own design) | `QS_RECAP_PLY` 5 | 842484 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 3,810 games, -0.1 +/- 4.1 (8+0.08 screen: +6.6 +/- 10.3 at 1,000 games); `FAILED_EXPERIMENTS.md` |
+| Pawn-ending extension (`claude/swarm-tm-corr`, own design) | `PAWN_END_EXT` 1 | 904744 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,322 games, -3.4 +/- 6.2; `FAILED_EXPERIMENTS.md` |
+| Stale-hash IIR (`claude/swarm-tm-corr`) | `IIR_STALE_GAP` 4 | 953070 (on 8.16) | **Stopped**: duplicates `IIR_TT_GAP` (H0 on `claude/swarm-lmr`) |
+| Grandchild killer reset (`claude/swarm-tm-corr`, own design) | `KILLER_RESET` 1 | 897491 (on 8.17) | **Stopped** near H0 vs 8.17 at 40+0.4, 3,360 games, +1.1 +/- 4.1, LOS 70.6%, LLR -1.54; `FAILED_EXPERIMENTS.md` |
+| King-placement correction history (`claude/swarm-tm-corr`, own design) | `CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24 | 822381 (on 8.18) | **Stopped** flat vs 8.18 at 40+0.4, 1,020 games, +0.3 +/- 8.0, LOS 53.3%, LLR -0.64; `FAILED_EXPERIMENTS.md` |
+| Alpha-raise reductions (`claude/swarm-tm-corr`, own design) | `ALPHA_RAISE_LMR` 1 | 751027 (on 8.19) | **Stopped** flat vs 8.19 at 40+0.4, 1,300 games, +0.3 +/- 6.3, LOS 53.3%, LLR -1.10; `FAILED_EXPERIMENTS.md` |
+| Late-capture limit in quiescence (`claude/swarm-tm-corr`, own design) | `QS_LATE_LIMIT` 3 | 908474 (on 8.20) | **Accepted as 8.21**: H1 vs 8.20 at 40+0.4: 2,052 games, +164 -125 =1763, +6.6 +/- 5.1, LOS 99.4%, LLR 3.01, Ptnml [0, 99, 790, 136, 1] |
+| Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
+| History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
+| Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
+| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | **Accepted: 8.19** (vs 8.18 at 40+0.4: +4.2 +/- 5.3, LOS 94.2%, 2,800 games, cloud and laptop together, LLR 1.20; released by the owner at 1,186 games, LOS 98.5%) |
+
+To test one of the untested three: build with its switch on, copy the
+binary to `~/matches/<name>`, reset the switch, then
+`SPRT=1 ELO0=0 ELO1=5 scripts/match.sh ~/matches/<name> ~/matches/engine2-8.4 40000 40+0.4 4`.
+If a test is cut off, resume it from its run folder
+(`matches/run-<stamp>/`) with `fastchess -config file=config.json`.
+Owner's rules (Dec 13): 4 games at a time; release once LOS reaches 95%
+(applied only past 1,000 games).
+
+**Five search changes, tested on 8.17: rejected together** (Dec 27-28,
+`claude/wizardly-bohr-rqa245`, from the engine review). SPRT [0, 5] vs
+8.17 at 40+0.4: **H0 after 2,972 games**, +207 -211 =2554, -0.5 +/- 4.4,
+LOS 41.7%, LLR -3.00. All five were switched off; the tested code is commit
+`8c31fa2`. Only the cap was then
+tested alone at 40+0.4, and is on since 8.19. Each has its own
+switch in `src/search.cpp`; with all five at their 8.17 values the search
+is exactly 8.17's (bench 964119, and 8658793 at depth 16).
+
+| Switch | Tested | 8.17 | Bench with only this one | What it does |
+|---|---|---|---|---|
+| `PV_PRUNE` | 1 | 0 | 843853 | The pruning rules near the leaves also apply on the main line, except at the root |
+| `NULL_CUT_ONLY` | 1 | 0 | 914776 | Null move only at cut nodes |
+| `ROOT_LMR` | 4 | 0 | 793018 | Late move reductions at the root from the 4th move |
+| `CORR_ERROR_CAP_CP` | 150 | 0 | 872327 | One result teaches the correction histories an error of at most 150 cp |
+| `EVAL_HIST_OFFSET` | 0 | 600 | 579027 | No constant bonus in the eval-change history |
+
+- **Together, short games at equal nodes:** vs 8.17 +36.6 +/- 16.3 at
+  20,000 nodes a move (800 games); vs 8.16 +45.0 +/- 15.3 at 20,000 (800
+  games) and +20.9 +/- 18.2 at 60,000 (500 games). The gain shrinks as
+  the searches get longer, and at 40+0.4 there was none. These games also don't
+  show the speed cost: 1.9% fewer nodes per second (+/- 1.3).
+- **Parts, vs 8.16 at 20,000 nodes:** the cap +16.1 +/- 16.1 (800 games);
+  `PV_PRUNE` + `NULL_CUT_ONLY` +21 +/- 17 (800 games). `ROOT_LMR` and
+  `EVAL_HIST_OFFSET` 0 only looked good in a screen of 18 ideas (about +6
+  +/- 10 each), so they are the least certain.
+- **Checks:** ctest 7/7. Won positions played out to mate without
+  adjudication: 147 of 150 won, 8.17 148. Mates are found slightly more
+  often and are slightly longer (4.6 moves against 4.4).
+- **To test some of them alone:** set its switch to the tested value
+  in `src/search.cpp`, or build both sides with `-DENGINE_TUNE=ON` and pass
+  the switches in `OPTS_A` / `OPTS_B` (`scripts/match.sh`).
+
+**Before 8.4: ChessMcEngineFace 8.3.1** (Dec 10) = 8.3 plus
+quiescence stand-pat softening (`QS_STANDPAT_SOFT` 1 in
+`src/search.cpp`: a stand pat at or above beta returns (eval + beta) /
+2). **+7.0 +/- 5.4 over 8.3 at 40+0.4, H1 after 1,982 games** (LOS
+99.4%); with an earlier cut-short run, about +4 over 4,900 games. Same
+network as 8.3. At 8+0.08 it was also ahead: +10.9 +/- 12.0 over 800
+games (+112 -87 =601, LOS 96.2%, LLR 1.09), stopped by the owner as
+enough evidence (`~/matches/831-vs-83-8s.log`). Bench **1003661**. Baseline for SPRTs: build it, copy to
+`~/matches/engine2-8.3.1`.
+
+**Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
 v17-1536-warm's final net (epoch 10, `nets/engine-8.3.nnue`, x1.021 to
 7.3's scale). **+15.0 +/- 9.0 over 8.2 at 8+0.08, H1 after 1,186 games** (LOS 99.94%;
 released by the owner at 1,080 games while the SPRT ran). Bench **990463**.
-Baseline for SPRTs: build it, copy to `~/matches/engine2-8.3`.
+Baseline for SPRTs then: `~/matches/engine2-8.3`.
 
 **Before 8.3: ChessMcEngineFace 8.2** (Dec 5) = 8.1's code with a
 1,536-unit network (`nets/engine-8.2.nnue`, `NNUE_HIDDEN` 1536 by
@@ -205,8 +537,9 @@ loads 1,536-unit nets: older nets need `-DENGINE_NNUE_HIDDEN=1024`.
 **Before 8.2: ChessMcEngineFace 8.1** (Dec 4) = 8.0 plus eval-change
 history (`EVAL_HIST_MUL` 100 in `src/search.cpp`): the static-evaluation
 change a quiet move causes trains its main history entry. **+3.9 +/- 4.7
-over 8.0 at 40+0.4** (3,300 games, LOS 95.0%, LLR 1.24; released by the
-owner before the SPRT finished, see CHANGELOG 8.1). Bench **1207041**.
+over 8.0 at 40+0.4** at release (3,300 games, LOS 95.0%, LLR 1.24);
+final, continued for confidence: **+4.3 +/- 4.5 over 3,618 games**, +358
+-313 =2947, LOS 97.1%, LLR 1.75 (see CHANGELOG 8.1). Bench **1207041**.
 Baseline for SPRTs: build it (net `nets/engine-7.3.nnue`), copy to
 `~/matches/engine2-8.1`.
 
@@ -558,7 +891,77 @@ games; 1/20 vs 1/25 was -3 +/- 11 over 1,098).
   `EVAL_HIST_OFFSET` 600) trains that move's main history entry with the
   usual gravity, as Stockfish does. SPRT [0, 5] vs 8.0 at 40+0.4, 4 at a
   time (`~/matches/evalhist-80.log`): **released as 8.1** by the owner at
-  3,300 games, +323 -286 =2691, +3.9 +/- 4.7, LOS 95.0%, LLR 1.24.
+  3,300 games, +323 -286 =2691, +3.9 +/- 4.7, LOS 95.0%, LLR 1.24;
+  continued and stopped at 3,618 games: +358 -313 =2947, +4.3 +/- 4.5,
+  LOS 97.1%, LLR 1.75.
+- **Prior countermove bonus** (`PRIOR_BONUS_PCT`, 0 = off; on 8.1):
+  when every move fails low, the opponent's quiet move that led here gets
+  a history bonus. v1 (100, full cutoff bonus, bench 953059): flat, -1.8
+  +/- 5.5 over 2,298 games, killed near H0 (`FAILED_EXPERIMENTS.md`). v2
+  (50, none when the move was the parent's first, double after
+  `PRIOR_LATE_MOVE` 6 others; bench 1191846): SPRT [0, 5] vs 8.1 at
+  40+0.4, killed by the owner at 602 games: +57 -60 =485, -1.7 +/- 10.8,
+  LLR -0.68 (`~/matches/prior2-81.log`). Both off (`PRIOR_BONUS_PCT` 0,
+  bench 1207041 = 8.1).
+- **Quiescence stand-pat softening** (`QS_STANDPAT_SOFT` 1, 0 = off; on
+  8.3, commit `9f8d210`, bench 990463 -> 1003661): a quiescence stand pat
+  at or above beta (not a mate score) returns (eval + beta) / 2, as
+  Stockfish. **H1 accepted**: SPRT [0, 5] vs 8.3 at 40+0.4, 4 at a time,
+  1,982 games, +175 -135 =1672, **+7.0 +/- 5.4**, LOS 99.4%, LLR 2.96,
+  pentanomial [1, 99, 753, 135, 3] (`~/matches/qssoft-83-run2.log`). A
+  first run, lost to a container replacement, stood at 3,020 games,
+  +238 -214 =2568, +2.8 +/- 4.4, LOS 89.3%; both together 4,900 games,
+  +403 -347 =4150, about +4.0 +/- 3.8. On in the branch: candidate for
+  8.3.1 (owner's call).
+- **Table-cutoff history** (`TT_CUT_BONUS_PCT`, 0 = off; on 8.3): a
+  quiet hash move that cuts off from the table gets the cutoff bonus.
+  SPRT [0, 5] vs 8.3 at 40+0.4, killed by the owner at 1,340 games: +105
+  -107 =1128, -0.5 +/- 6.6, LLR -1.31 (`~/matches/ttcut-83.log`). Off
+  (bench 990463 = 8.3).
+- **Net-accuracy margin scale** (`NET_MARGIN_PCT`, 100 = off; on 8.3):
+  reverse futility and futility margins x0.83, because 8.3's net has
+  about 20% less shallow eval error than 7.3's. SPRT [0, 5] vs 8.3 at
+  40+0.4, killed by the owner at 2,400 games: +190 -189 =2021, +0.1 +/-
+  4.9, LLR -1.84 (`~/matches/netmargin-83.log`). Off (bench 990463 = 8.3).
+- **Quiescence capture fail-high softening** (`QS_FH_SOFT`, 0 = off; on
+  8.3.1, bench 1003661 -> 915524): a capture at or above beta in
+  quiescence returns (score + beta) / 2. SPRT [0, 5] vs 8.3.1 at
+  40+0.4, killed by the owner at 4,420 games: +362 -355 =3703, +0.5 +/-
+  3.8, LLR -2.61 (`~/matches/qsfh-831.log`). Off (bench 1003661 = 8.3.1).
+- **Reverse futility softening** (`RFP_SOFT`, 0 = off; on 8.3.1, bench
+  1003661 -> 957214): reverse futility returns (eval + beta) / 2. SPRT
+  [0, 5] vs 8.3.1 at 40+0.4, **H0 at 1,314 games**: +95 -112 =1107,
+  -4.5 +/- 6.8, LLR -2.95 (`~/matches/rfpsoft-831.log`). Off (bench
+  1003661 = 8.3.1).
+- **Big-cutoff history bonus** (`HIST_BIG_CUT` 1, 0 = off; on 8.3.1,
+  bench 1003661 -> 1015640): when a cutoff beats beta by more than
+  `HIST_BIG_CUT_CP` (80), the history bonus is the one for a ply deeper.
+  SPRT [0, 5] vs 8.3.1 at 40+0.4, killed by the owner at 400 games: +32
+  -45 =323, -11.3 +/- 12.8, LLR -1.52 (`~/matches/bigcut-831.log`). Off
+  (bench 1003661 = 8.3.1).
+- **Hash move in quiescence** (`QS_TT_MOVE` 1, 0 = off; on 8.3.1, bench
+  1003661 -> 1099075): quiescence tries the table's move first when it is
+  among its moves, and stores its own best move. SPRT [0, 5] vs 8.3.1 at
+  40+0.4, stopped by the owner at 1,482 games: +117 -128 =1237, -2.6 +/-
+  6.8, LLR -2.09 (`~/matches/qstt-831.log`). Off (bench 1003661 = 8.3.1).
+- **Fresher table entries** (`TT_FRESH_MARGIN` 3, 0 = off; on 8.3.1,
+  bench 1003661 -> 968350): a result for a position already in the table
+  replaces it when its depth is at least the stored depth minus 3 (was:
+  only equal or deeper, or exact). SPRT [0, 5] vs 8.3.1 at 40+0.4,
+  **H1 at 2,182 games**: +206 -161 =1815, +7.2 +/- 5.5, LLR 3.01
+  (`~/matches/ttfresh-831.log`). Released as 8.3.2, then withdrawn: 8.4 already existed; re-tested vs 8.4 and released as 8.4.1.
+- **PV slack for table replacement** (`TT_PV_FRESH` 2, 0 = off; on 8.3.2,
+  bench 968350 -> 948263): a PV node's result replaces a same-position
+  entry up to 2 plies deeper still (Stockfish's rule). Stopped at 80
+  games (+13 +/- 22) when 8.4 was found; off for now, to retest on 8.4
+  plus fresher entries if those pass.
+- **Clock by score change since our last move** (`TM_MOVE_DROP_PER_CP`
+  1, 0 = off; on 8.4, bench unchanged 1096068): the soft limit grows 1%
+  per cp the score is below our previous move's final score (at most
+  +40%) and shrinks as much when it rose (at most -20%). SPRT [0, 5] vs
+  8.4 at 40+0.4, **killed by the owner** at 602 games: +45 -49 =508,
+  -2.3 +/- 9.7, LLR -0.95 (`~/matches/movedrop-84.log`); vs 8.3.1 it was
+  +1.4 +/- 6.3 at 1,520 games. Off (bench 1096068 = 8.4).
 - **20+0.2 SPSA of 13 search values on 7.6 (owner's laptop, Nov 27):**
   `scripts/tune/laptop-spsa-76-20s.ps1`, 6,000 pairs, `--r-end 0.02
   --c-scale 2`, 12 at a time, state in `~\spsa-76-20s\` on the laptop.
@@ -1394,6 +1797,17 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
   The cautious version resumed: exactly even at 800 games (0 +/- 15).
   **Owner: a good candidate to come back to** (longer time control, new
   network, or a coarser key).
+- **Keep going (owner's rule, Dec 2026):** when an experiment fails (H0,
+  or killed as flat), log it, switch it off, push, and start the next
+  idea straight away without asking.
+- **Releasing from helper sessions (owner's rule, Dec 2026):** any
+  session (including the `chess-swarm` helpers) may push a new version to
+  `claude/clever-hamilton-9d52iy` when its SPRT passes, but only against
+  the latest version there: fetch before each SPRT and before pushing. A
+  pass against an older version must be merged onto the newest version
+  and pass an SPRT against it too. Never force-push. Every 2 hours the
+  main session checks that all tests are still running and restarts any
+  that stopped.
 - **Version numbering (owner's rule, Oct 2026):** a new major version
   each time a hundred mark on Stockfish's scale is passed: **4.0** for the
   first version stronger than 3100, 5.0 at 3200, and so on (3.0 was the
@@ -1401,7 +1815,18 @@ overloaded: +28 at 2 MB, -4 to -6 at 64 MB); TT score refining the eval
   <engine> <X00>` (Stockfish 18 at `UCI_Elo` X00, SPRT -10/+10, 10+0.1,
   `8moves_v3`). Changes that beat the previous version by SPRT in between
   get minor numbers (3.3, 3.4, ...).
-- **Phone app: ChessMcEngineFace 8.3** (Dec 6; WebAssembly rebuilt from
+- **Phone app: ChessMcEngineFace 8.15** (Dec 24; WebAssembly rebuilt from
+  8.15 plus the `MultiPV` option, Android `versionCode` 13 / `versionName`
+  "8.15"). `node scripts/wasm_bench.mjs`: 907235, the native bench. The app
+  now only offers the current engine (owner: no old ones; Engine 1.6 is gone
+  from the app and the repo) and its analysis shows 1 to 5 lines, 3 by default. After
+  each engine release run `scripts/build_wasm.sh`; a test in `engine-1`
+  fails until then.
+  APK: `npm run sync`, then `./gradlew --max-workers=1 :app:assembleDebug`
+  (plain `assembleDebug` also packages Capacitor's own library, more
+  downloads for Maven Central to answer 429), 11.1 MB, signed with
+  `keys/debug.keystore` (SHA-256 `45c53a1f...a36bb`).
+- Before: **Phone app: ChessMcEngineFace 8.3** (Dec 6; WebAssembly rebuilt from
   8.3, Android `versionCode` 11 / `versionName` "8.3"). `node
   scripts/wasm_bench.mjs`: 990463, the native bench. APK built in the cloud
   with `npm run sync` then `./gradlew --max-workers=1 assembleDebug`

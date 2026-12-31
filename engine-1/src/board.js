@@ -1,4 +1,4 @@
-// Core constants and helpers shared by the rules and (later) the engine.
+// Core constants and helpers shared by the rules and the app.
 //
 // Board layout: 0x88 mailbox. A square index is rank * 16 + file, where rank 0
 // is White's back rank and file 0 is the a-file, so a1 = 0, h1 = 7, a8 = 112
