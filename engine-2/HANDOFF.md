@@ -7,6 +7,22 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Accepted: deeper quiet pruning = 9.2 (Dec 31)
+
+`LMP_DEPTH` 5 -> 7 and `FUT_DEPTH` 6 -> 7 (`deeper-pruning-91`) vs 9.1 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores, two legs combined): released under the LOS rule at **2,310 games**, +210 -174 =1926, **+5.42 +/- 5.27** Elo, LOS 97.81%, LLR +1.16, Ptnml [0, 138, 847, 166, 4]. Bench **723468** (9.1: 747093).
+
+## Failed: capture history weighted 200% in capture ordering (Dec 30, swarm-ordering)
+
+`CAPT_ORDER_PCT` 200 (commit 4547746): vs 8.20 stopped for 8.21 at 2,880 games, +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64; vs 8.21 stopped for 8.22 (now 9.0) at 1,380 games, +101 -101 =1178, 0.0 +/- 6.4, LOS 50.0%, LLR -1.16. Switched off (100). Details in FAILED_EXPERIMENTS.md.
+
+## Failed: quiescence capture history (Dec 29, swarm-ordering)
+
+`QS_CAPT_BONUS` 100 (commit dd20d45): vs 8.18 +6.4 +/- 7.1 at 980 games (stopped for 8.19); vs 8.19 stopped for 8.20 at 1,320 games, +97 -101 =1122, -1.1 +/- 6.6, LOS 37.7%, LLR -1.55. Switched off (0). Details in FAILED_EXPERIMENTS.md.
+
+## Dropped untested: history-relaxed good-capture test (Dec 28, swarm-ordering)
+
+`GOOD_CAPT_HIST_DIV` 128 (commit 0a9adb9, bench 915785 on 8.18) was stopped at 0 games: it is the relax half of the failed capture-history SEE threshold on 8.12 (FAILED_EXPERIMENTS.md). Switched off (0); bench 912657. Replaced by quiescence capture history (`QS_CAPT_BONUS`).
+
 ## Accepted: recapture ordering = 8.18 (Dec 28, swarm-ordering)
 
 `RECAPT_ORDER` 500 vs 8.17 at 40+0.4, SPRT [0, 5]: passed under the LOS rule at 3,360 games, +261 -220 =2879, **+4.2 +/- 3.9** Elo, LOS 98.4%, LLR 2.20, Ptnml [2, 156, 1324, 195, 3] (`~/matches/recapt-817-ltc.log`). Earlier vs 8.16 it was stopped without a verdict at 5,660 games (+1.5 +/- 3.2, LOS 83.0%, LLR -1.86) when 8.17 came out. Bench 912657; with `RECAPT_ORDER` 0 it is 964119 (8.17).
@@ -244,16 +260,57 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 19): quiet check-escape pruning in quiescence** (`QS_EVASION_PRUNE`, now 0): stopped by the owner near H0 vs 8.11 at 1,738 games, -1.4 +/- 5.3 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Dec 20): table ProbCut** (`TT_PROBCUT_MARGIN`, now 0; swarm-pruning `108de63`): stopped by the owner near H0 vs 8.12 at 400 games, -15.7 +/- 10.6, LLR -2.83 (see FAILED_EXPERIMENTS.md).
+
 **Failed (Dec 21): capture-history pruning in quiescence** (`QS_CHIST_PRUNE`, now 0): H0 vs 8.12 at 2,684 games, -0.9 +/- 4.7 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.19** (Dec 28) = 8.18 plus a cap on the
-correction histories' error (`CORR_ERROR_CAP_CP` 150, `src/search.cpp`: one
-search result teaches them a difference of at most 150 cp). Bench
-**871280**. Vs 8.18 at 40+0.4, SPRT [0, 5], cloud and laptop matches
-together: released by the owner under the LOS rule at 1,186 games,
-+119 -90 =977, **+8.5 +/- 7.7**, LOS 98.5%, LLR 1.95. Both matches go on for final
-numbers (`~/matches/cap-818.log`; laptop `~\sprt-818-cap\sprt.log`). New
-experiments go on top of 8.19.
+**Failed (Dec 28): score-based negative extension** (SING_SCORE_NEG_EXT 1; swarm-pruning `08b4e45`, switched off): vs 8.17 at 40+0.4, H0 at 1,048 games, -4.6 +/- 6.7, LOS 8.9%, LLR -2.97 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 30): cut-node LMP** (LMP_CUT_PCT 75; swarm-pruning `b91c0e4`, switched off): vs 8.20 at 40+0.4, 1,598 games, -2.0 +/- 5.9, LOS 25.7%, LLR -2.43, stopped when 8.21 landed (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 29): correction-size RFP margin** (CORR_RFP_PCT 50; swarm-pruning `d312351`, switched off): H0 vs 8.20 at 40+0.4, 1,328 games, -2.9 +/- 5.9, LOS 16.8% (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 29): single-reply extension** (SINGLE_REPLY_EXT 1; swarm-pruning `e69ec5c`, switched off): vs 8.19 at 40+0.4, 1,300 games, +1.9 +/- 6.4, LOS 71.8%, LLR -0.30, stopped when 8.20 landed (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 28): passed-pawn reductions** (PASSED_LMR 1; swarm-pruning `78eb7d1`, switched off): vs 8.18 at 40+0.4, 1,000 games, -4.2 +/- 7.7, LOS 14.4%, LLR -2.13, stopped as negative when testing moved to 8.19 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 27): stronger negative extension** (TT_NEG_EXT_EXTRA 1; swarm-pruning `751a8ec`, switched off): vs 8.17 at 40+0.4, H0 at 1,558 games, -3.4 +/- 6.0, LOS 13.9%, LLR -3.03 (vs 8.16: +1.8 +/- 7.7 at 958 games and +2.3 +/- 6.4 at 1,200 games, both cut short; see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 26): null-move verification** (NULL_VERIFY_DEPTH 10; swarm-pruning `250c2a3`, switched off): vs 8.16 at 40+0.4, H0 at 4,644 games, +0.6 +/- 3.5, LOS 63.3%, LLR -3.06 (vs 8.15: +1.4 +/- 11.8 at 482 games before testing moved to 8.16; see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 25): ProbCut margin cut when improving** (PROBCUT_IMPROVING 60; swarm-pruning `d5187de`, switched off): vs 8.15, -3.1 +/- 8.7 at 1,340 games at 8+0.08 (stopped by the owner), H0 at 40+0.4 at 1,488 games, -3.5 +/- 6.2, LLR -2.95 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 24): deeper RFP with quadratic margin** (RFP_DEEP_DEPTH 7, RFP_DEEP_QUAD 30; swarm-pruning `3e10f13`, switched off): vs 8.15, +3.1 +/- 9.0 at 1,120 games at 8+0.08 (stopped by the owner), H0 at 40+0.4 at 854 games, -8.1 +/- 8.2, LLR -2.95 (see FAILED_EXPERIMENTS.md).
+
+**Failed (Dec 24): SPSA of 14 pruning/extension values** (30+0.3, 6,000 pairs on 8.12; swarm-pruning `6c73bf3`, reverted): stopped by the owner vs 8.14, -7.6 +/- 10.9 at 780 games at 8+0.08, and +0.3 +/- 4.7 at 2,618 games at 40+0.4, LLR -1.92 (see FAILED_EXPERIMENTS.md).
+
+**Version numbering:** 8.22 measured about 3656 combined in the
+Bread/Cataphract/Motor gauntlet (see CHANGELOG 9.0), the owner's mark for
+version 9, so 8.22 is now **9.0** and 8.23 is **9.1**. The next release is
+**9.2**, then 9.3 and so on.
+
+**Current best: ChessMcEngineFace 9.1** (Dec 31; released as 8.23) = 9.0 plus
+defended-victim capture history (`CAPT_DEF_HIST` 1, `src/movepick.cpp` and
+`src/search.cpp`: capture history split by whether the opponent attacks the
+target square). Bench **747093**. Vs 9.0 at 40+0.4, SPRT [0, 5]: **H1** at
+1,936 games, +158 -120 =1658, **+6.8 +/- 5.3**, LOS 99.4%, LLR 3.00. New
+experiments go on top of 9.1.
+
+**Previous best: ChessMcEngineFace 9.0** (Dec 30; released as 8.22) = 8.21 plus check SEE
+pruning (`CHECK_SEE_MARGIN` 120, `src/search.cpp`: within SEE-pruning depth,
+a checking move whose SEE loses more than 120 cp per ply of depth is pruned;
+checks were exempt before). Bench **798629**. Vs 8.21 at 40+0.4, SPRT
+[0, 5]: **H1** at 1,328 games, +101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%,
+LLR 3.05.
+Gauntlet at 40+0.4, 750 games each: Bread 4.0.0 +51.8 +/- 11.4 (3677),
+Cataphract 1.5.1 -3.7 +/- 10.7 (3649), Motor 0.9.0 -51.3 +/- 10.5 (3644);
+combined **about 3656 +/- 6**, the first version above 3650.
+
+**Previous best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
+late-capture limit in quiescence (`QS_LATE_LIMIT` 3, `src/search.cpp`: out
+of check, at most three captures per quiescence node; promotions still
+searched). Bench **908474**. Vs 8.20 at 40+0.4, SPRT [0, 5]: **H1** at
+2,052 games, +164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01.
 
 **Previous best: ChessMcEngineFace 8.18** (Dec 28) = 8.17 plus recapture
 ordering (`RECAPT_ORDER` 500, `src/movepick.cpp`: a capture on the square
@@ -410,10 +467,17 @@ SPRT [0, 5]; each a switch in `src/search.cpp`, bench with it on):
 | Threat correction history (new idea) | `CORR_THREAT_RATE` 25 | 1184782 | Not tested yet (`~/matches/corrthreat`) |
 | Trend-shifted aspiration window (`claude/swarm-tm-corr`) | `ASP_TREND_PCT` 50 | 876420 (on 8.13) | **Rejected**: H0 vs 8.13 at 40+0.4, 1,872 games, -2.0 +/- 5.4 (8+0.08 stopped at 2,240 games, -1.9 +/- 6.5); `FAILED_EXPERIMENTS.md` |
 | Optimism (`claude/swarm-tm-corr`, own design) | `OPT_MAX` 30 | 871258 (on 8.14) | **Rejected**: H0 vs 8.14 at 40+0.4, 2,388 games, -1.5 +/- 5.0 (`FAILED_EXPERIMENTS.md`) |
+| Deep-quiescence recaptures only (`claude/swarm-tm-corr`, own design) | `QS_RECAP_PLY` 5 | 842484 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 3,810 games, -0.1 +/- 4.1 (8+0.08 screen: +6.6 +/- 10.3 at 1,000 games); `FAILED_EXPERIMENTS.md` |
+| Pawn-ending extension (`claude/swarm-tm-corr`, own design) | `PAWN_END_EXT` 1 | 904744 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,322 games, -3.4 +/- 6.2; `FAILED_EXPERIMENTS.md` |
+| Stale-hash IIR (`claude/swarm-tm-corr`) | `IIR_STALE_GAP` 4 | 953070 (on 8.16) | **Stopped**: duplicates `IIR_TT_GAP` (H0 on `claude/swarm-lmr`) |
+| Grandchild killer reset (`claude/swarm-tm-corr`, own design) | `KILLER_RESET` 1 | 897491 (on 8.17) | **Stopped** near H0 vs 8.17 at 40+0.4, 3,360 games, +1.1 +/- 4.1, LOS 70.6%, LLR -1.54; `FAILED_EXPERIMENTS.md` |
+| King-placement correction history (`claude/swarm-tm-corr`, own design) | `CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24 | 822381 (on 8.18) | **Stopped** flat vs 8.18 at 40+0.4, 1,020 games, +0.3 +/- 8.0, LOS 53.3%, LLR -0.64; `FAILED_EXPERIMENTS.md` |
+| Alpha-raise reductions (`claude/swarm-tm-corr`, own design) | `ALPHA_RAISE_LMR` 1 | 751027 (on 8.19) | **Stopped** flat vs 8.19 at 40+0.4, 1,300 games, +0.3 +/- 6.3, LOS 53.3%, LLR -1.10; `FAILED_EXPERIMENTS.md` |
+| Late-capture limit in quiescence (`claude/swarm-tm-corr`, own design) | `QS_LATE_LIMIT` 3 | 908474 (on 8.20) | **Accepted as 8.21**: H1 vs 8.20 at 40+0.4: 2,052 games, +164 -125 =1763, +6.6 +/- 5.1, LOS 99.4%, LLR 3.01, Ptnml [0, 99, 790, 136, 1] |
 | Countermove table, third killer slot (`claude/swarm-counter`, own code) | `COUNTER_MOVE` 1 | 873737 (on 8.16) | **Rejected**: 8+0.08 screen vs 8.16, 1,000 games, -7.6 +/- 10.0, LLR -1.93; v2 as an ordering bonus (`COUNTER_BONUS` 8000, bench 964119): -3.8 +/- 10.1 at 8+0.08, 1,000 games, then **accepted as 8.17** at 40+0.4 (+3.7 +/- 4.0, LOS 96.4%, 3,098 games) |
 | History-aware quiet futility (`claude/swarm-counter`, owner's idea) | `FUT_HIST_DIV` 128 | 949353 (on 8.16) | **Rejected**: H0 vs 8.16 at 40+0.4, 1,632 games, -2.8 +/- 5.8 (`FAILED_EXPERIMENTS.md`) |
 | Five search changes together (`claude/wizardly-bohr-rqa245`) | `PV_PRUNE` 1, `NULL_CUT_ONLY` 1, `ROOT_LMR` 4, `CORR_ERROR_CAP_CP` 150, `EVAL_HIST_OFFSET` 0 | 477960 (on 8.17) | **Rejected**: H0 vs 8.17 at 40+0.4, 2,972 games, -0.5 +/- 4.4 (`FAILED_EXPERIMENTS.md`; details below) |
-| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | **Accepted: 8.19** (vs 8.18 at 40+0.4: +8.5 +/- 7.7, LOS 98.5%, 1,186 games, cloud and laptop together, LLR 1.95; released by the owner before H1, both matches still running for final numbers) |
+| Correction error cap alone (`claude/wizardly-bohr-rqa245`) | `CORR_ERROR_CAP_CP` 150 | 871280 (on 8.18) | **Accepted: 8.19** (vs 8.18 at 40+0.4: +4.2 +/- 5.3, LOS 94.2%, 2,800 games, cloud and laptop together, LLR 1.20; released by the owner at 1,186 games, LOS 98.5%) |
 
 To test one of the untested three: build with its switch on, copy the
 binary to `~/matches/<name>`, reset the switch, then

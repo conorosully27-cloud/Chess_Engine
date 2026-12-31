@@ -5,6 +5,101 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 9.2: deeper quiet pruning (`LMP_DEPTH` 7, `FUT_DEPTH` 7)
+
+9.1 plus deeper quiet-move pruning caps (`src/search.cpp`, `LMP_DEPTH` 5 -> 7,
+`FUT_DEPTH` 6 -> 7): late move pruning now extends through depth 7 (27 quiet
+moves at depth 6, 36 at depth 7) and static futility pruning through depth 7
+(655 cp margin at depth 7). Bench **723468** (9.1: 747093; `bench 14`:
+2903938 vs 3064478, -5.2% nodes).
+
+Vs 9.1 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores, two legs
+combined): released under the LOS rule at **2,310 games**, +210 -174 =1926,
+**+5.42 +/- 5.27**, LOS 97.81%, LLR +1.16, pentanomial [0, 138, 847, 166, 4].
+- Leg 1: 1,634 games, +145 -119 =1370, +5.53 +/- 6.20, LOS 95.98%, LLR +0.85,
+  pentanomial [0, 96, 601, 118, 2].
+- Leg 2: 676 games, +65 -55 =556, +5.14 +/- 9.96, LOS 84.42%, LLR +0.31,
+  pentanomial [0, 42, 246, 48, 2].
+- Sanity check at 8+0.08: ~-2.5 over ~1,500 games (depth 6-7 pruning scales
+  with search depth, similar to 8.17's `COUNTER_BONUS`).
+
+## 9.1 (was 8.23): defended-victim capture history
+
+Released as 8.23; renamed 9.1 when 8.22 became 9.0. 9.0 plus one move-ordering change (`src/movepick.cpp`, `src/search.cpp`,
+`CAPT_DEF_HIST` 1, own design, `claude/swarm-ordering`): capture history
+gets a second half for captures onto a square the opponent attacks, so
+taking a defended piece and taking a hanging one learn apart (ordering,
+capture reductions, quiescence pruning and its bonus all read the matching
+half). Bench **747093** (9.0: 798629).
+
+Vs 9.0 (8.22) at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,936 games,
++158 -120 =1658, **+6.8 +/- 5.3**, LOS 99.4%, LLR 3.00, pentanomial
+[0, 91, 751, 123, 3].
+
+## 9.0 (was 8.22): check SEE pruning, the first version above 3650
+
+Released as 8.22; renamed 9.0 by the owner after the gauntlet below. 8.21 plus one search change (`src/search.cpp`, `CHECK_SEE_MARGIN` 120, own
+design, `claude/swarm-pruning`): checking moves were exempt from every
+pruning rule; now, within SEE-pruning depth, a check whose SEE loses more
+than 120 cp per ply of depth is pruned too. Bench **798629** (8.21: 908474).
+
+Vs 8.21 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,328 games,
++101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%, LLR 3.05, pentanomial
+[0, 51, 533, 78, 2].
+
+**Gauntlet: the first cycle above 3650** (Dec 30-31; cloud, 40+0.4, Hash 64,
+1 thread each, 4 games at a time, `scripts/match.sh`'s book, 750 games per
+opponent, `~/matches/822/`). Renamed 9.0 by the owner once the combined
+rating passed 3650:
+
+| opponent (taken as) | result | Elo | pentanomial [0-2] | LOS | performance |
+|---|---|---|---|---|---|
+| Bread 4.0.0 (3625) | +151 -40 =559 | **+51.8 +/- 11.4** | [0, 24, 228, 111, 12] | 100.0% | **3677** |
+| Cataphract 1.5.1 (3653) | +82 -90 =578 | **-3.7 +/- 10.7** | [2, 64, 253, 52, 4] | 24.9% | **3649** |
+| Motor 0.9.0 (3695) | +34 -144 =572 | **-51.3 +/- 10.5** | [3, 125, 227, 19, 1] | 0.0% | **3644** |
+
+Combined (weighted by 1/error squared): **about 3656 +/- 6**. Best result
+yet against all three opponents. Before it: 8.20 about 3641 (Bread +36.3,
+Cataphract -18.5, Motor -69.5) and 8.17 about 3640.
+
+## 8.21: late-capture limit in quiescence
+
+8.20 plus one search change (`src/search.cpp`, `QS_LATE_LIMIT` 3, own
+design, `claude/swarm-tm-corr`): out of check, once three captures have
+been searched at a quiescence node, the rest (ordered last by victim value
+and capture history) are skipped; promotions are still searched. Bench
+**908474** (8.20: 871502).
+
+Vs 8.20 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 2,052 games,
++164 -125 =1763, **+6.6 +/- 5.1**, LOS 99.4%, LLR 3.01, pentanomial
+[0, 99, 790, 136, 1].
+
+## 8.20: Wave-3 NPS cleanups, universal AVX2 PGO, and generation-aged 1-slot TT
+
+8.19 plus three pure 1-CPU upgrades:
+- **Wave-3 hot-path cleanups** (`src/search.h`, `src/search.cpp`,
+  `src/evaluate.cpp`): guards the 4.2 MB `HIST_DECAY_SHIFT == 0` loop per
+  search, merges the duplicate `see_ge(move, 0)` / `see_ge(move, 1)` calls in
+  `quiesce()`, uses a register-local `nodes_local_` counter synced to atomic
+  `nodes_` every 2,048 nodes, drops dead `CONT_CAPT_SPLIT` / `PAWN_HIST`
+  allocations and indexing when off, and caches material-scaled NNUE scores in
+  `eval_cache`.
+- **Universal AVX2 PGO + CMake fix** (`CMakeLists.txt`): adds `ENGINE_PGO`
+  (`OFF`/`GEN`/`USE`) for Profile-Guided Optimization (standard universal AVX2
+  binary, no extra ISA flags) and fixes `ENGINE_NET` caching so reused build
+  directories pick up new default nets cleanly.
+- **Generation-aged 1-slot 12-byte TT protection** (`src/tt.h`, `src/tt.cpp`,
+  `src/search.cpp`, `TT_COLLISION_MARGIN` 4): packs a 6-bit search generation
+  into `TTEntry::genbound` (still 12 bytes, zero cache-line splits), refreshes
+  age on hit, freely replaces entries from previous searches, and protects deep
+  current-search entries from much shallower colliding writes.
+
+Bench **871502** (8.19: 871280).
+
+**Against 8.19** (40+0.4, SPRT [0, 5], 1 thread, 64 MB, laptop 16 cores, PGO
+build): **H1 accepted** at 1,462 games, +157 -115 =1190, **+10.0 +/- 6.9**,
+LOS 99.8%, LLR 2.99, Ptnml [3, 78, 526, 122, 2].
+
 ## 8.19: capped correction-history error
 
 8.18 plus `CORR_ERROR_CAP_CP` 150 (`src/search.cpp`): when a search result
@@ -14,13 +109,15 @@ score by hundreds says little about the evaluation of similar positions.
 Bench **871280** (8.18: 912657; with `CORR_ERROR_CAP_CP` 0 it is 912657
 again).
 
-**Against 8.18** (40+0.4, SPRT [0, 5]): released by the owner under the
-LOS rule, before H1, on two matches added together: 1,186 games, +119 -90 =977, **+8.5 +/- 7.7**, LOS 98.5%, LLR 1.95, Ptnml [1, 70, 424, 95, 3].
-Testing goes on for final numbers.
-- Cloud container, 4 at a time: 880 games, +80 -61 =739, +7.5 +/- 8.4, LOS 96.0%,
-  LLR 1.37, Ptnml [0, 48, 327, 63, 2] (`~/matches/cap-818.log`).
-- Laptop (`scripts/tune/laptop-sprt-818-cap.ps1`): 306 games, +39 -29 =238,
-  +11.4 +/- 17.5, LOS 89.9%, LLR 0.55, Ptnml [1, 22, 97, 32, 1].
+**Against 8.18** (40+0.4, SPRT [0, 5]), two matches added together, final:
+2,800 games, +298 -264 =2238, **+4.2 +/- 5.3**, LOS 94.2%, LLR 1.20, Ptnml
+[6, 189, 980, 215, 10]. Both were stopped by the owner, undecided.
+Released earlier under the LOS rule, at 1,186 games (+8.5 +/- 7.7, LOS
+98.5%, LLR 1.95); the final LOS is just under the rule's 95%.
+- Cloud container, 4 at a time: 900 games, +80 -63 =757, +6.6 +/- 8.3, LOS
+  93.9%, LLR 1.14, Ptnml [0, 50, 335, 63, 2] (`~/matches/cap-818.log`).
+- Laptop (`scripts/tune/laptop-sprt-818-cap.ps1`): 1,900 games, +218 -201
+  =1481, +3.1 +/- 6.7, LOS 81.9%, LLR 0.26, Ptnml [6, 139, 645, 152, 8].
 
 The same change was one of five that were level with 8.17 when tested
 together (`FAILED_EXPERIMENTS.md`).
@@ -84,6 +181,9 @@ released by the owner at 3,400 games under the LOS rule, before H1:
 +269 -223 =2908, **+4.7 +/- 4.0**, LOS 98.9%, LLR 2.59, Ptnml
 [2, 170, 1313, 210, 5] (`~/matches/qsfut-ltc.log`). Above 95% LOS since
 about game 1,100.
+The match was then stopped by the owner at 3,420 games (3,000+ games
+counted as enough): +271 -225 =2924, +4.7 +/- 4.0, LOS 98.8%, LLR 2.57,
+Ptnml [2, 172, 1319, 212, 5].
 
 Also `tests/search_test.cpp`: the MultiPV test's searches now start with
 `new_game()`, which clears the global eval cache; otherwise the second of

@@ -11,6 +11,368 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Late-capture reductions (LATE_CAPT_LMR 3), on 9.1 / 8.23 (Dec 2026)
+
+**Change** (`LATE_CAPT_LMR` 3, commit `314b832` on `claude/swarm-tm-corr`): in
+the main search's capture LMR, a capture searched after 3 other captures have
+already been tried at the node gets 1 ply more reduction (the main-search
+counterpart to 8.21's `QS_LATE_LIMIT` 3). Bench 725162 (off: 747093).
+
+**Result:** vs 9.1 (8.23) at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop,
+16 cores): stopped by the owner at **7,936 games**, +670 -634 =6632,
+**+1.58 +/- 2.82 Elo**, LOS 86.29%, LLR -2.22 (-75.3%), Ptnml
+[9, 486, 2944, 518, 11].
+
+**Prior:** 6/10.
+
+**Commentary:** likely slightly positive (~+1 to +1.5 Elo), but well below the
+[0, 5] threshold and trending to H0 after nearly 8,000 LTC games. Capture LMR
+(`CAPT_LMR_BASE` / `CAPT_LMR_HISTORY`) and `CAPT_DEF_HIST` already reduce late
+captures heavily enough that an extra flat ply after 3 captures adds too little.
+
+## Capture history weighted 200% in capture ordering, on 8.20 / 8.21 (Dec 2026)
+
+**Change** (`CAPT_ORDER_PCT` 200, commit `4547746`, swarm-ordering): the capture history added to MVV-LVA in capture ordering counts double (history * 2 / `CAPT_HIST_DIV` instead of history / `CAPT_HIST_DIV`), so learned capture success can override more of the victim/attacker order. Bench 872685 on 8.20, 828959 on 8.21.
+
+**Result:** vs 8.20 at 40+0.4, SPRT [0, 5], stopped for 8.21 at 2,880 games: +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64, Ptnml [0, 156, 1106, 174, 4] (it was -6 at 280 games and climbed). Retested vs 8.21: stopped for 8.22 (now 9.0) at 1,380 games, +101 -101 =1178, **0.0 +/- 6.4**, LOS 50.0%, LLR -1.16, Ptnml [1, 79, 531, 77, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** the late gain vs 8.20 did not carry to 8.21. The victim value already dominates capture order, and the capture history mostly reorders captures of equal victims, where doubling it changes little. The main-history 200%/50% and reply-history 200%/50% weightings failed the same way.
+
+## Quiescence capture history, on 8.18 / 8.19 (Dec 2026)
+
+**Change** (`QS_CAPT_BONUS` 100, commit `dd20d45`, swarm-ordering): a capture that causes a beta cutoff in quiescence (not in check) gets +100 on its capture history (main search's gravity; the main search's depth-1 bonus is 294), so quiescence results also teach the capture ordering. Bench 892068 on 8.18, 876804 on 8.19.
+
+**Result:** vs 8.18 at 40+0.4, SPRT [0, 5], stopped for 8.19 at 980 games: +71 -53 =856, +6.4 +/- 7.1, LOS 96.0%, LLR 1.47. Restarted vs 8.19 at 40+0.4: stopped for 8.20 at 1,320 games, +97 -101 =1122, **-1.1 +/- 6.6**, LOS 37.7%, LLR -1.55, Ptnml [1, 79, 505, 73, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** the early lead vs 8.18 did not hold on 8.19 (correction-history cap). Quiescence cutoffs are shallow and plentiful, so their bonus may swamp the deeper main-search signal in the shared table.
+
+## Cut-node LMP, on 8.20 (Dec 2026)
+
+LMP_CUT_PCT 75 (swarm-pruning `b91c0e4`, switched off; bench 1019864, off
+871502): at expected cut nodes, late move pruning keeps only 75% of its
+usual quiet-move count, on the view that a cut node whose early quiets have
+all failed is really an all node.
+
+- vs 8.20 at 40+0.4, SPRT [0,5], 4 cores: 1,598 games, W/L/D 122/131/1345,
+  -2.0 +/- 5.9 Elo, LOS 25.7%, LLR -2.43, pentanomial [0,98,614,85,2].
+  Stopped when 8.21 landed.
+
+Promise beforehand: 4/10. Why it failed: cut nodes already get extra LMR
+(CUT_NODE_LMR), so the late quiets there are searched shallowly anyway;
+pruning them outright saves little and loses the odd refutation.
+
+## Correction-size RFP margin, on 8.20 (Dec 2026)
+
+CORR_RFP_PCT 50 (swarm-pruning `d312351`, switched off; bench 817151,
+off 871502): the reverse futility margin grows by 50% of the absolute
+correction-history total (in cp), so positions whose static evaluation the
+correction histories move a long way are pruned less readily.
+
+- vs 8.20 at 40+0.4, SPRT [0,5], 4 cores: H0 after 1,328 games, W/L/D
+  86/97/1145, -2.9 +/- 5.9 Elo, LOS 16.8%, LLR -2.98, pentanomial
+  [1,68,536,59,0].
+
+Promise beforehand: 5/10. Why it failed: the corrected evaluation is already
+good enough for reverse futility; a bigger margin where the correction is
+large mostly costs nodes (bench -6%) without finding anything the cheaper
+search missed.
+
+## Single-reply extension, on 8.19 (Dec 2026)
+
+SINGLE_REPLY_EXT 1 (swarm-pruning `e69ec5c`, switched off; bench 887402,
+off 871280): in check with exactly one legal reply, search one ply deeper
+at any depth, on top of the check extension (not at the root, not past
+ply MAX_PLY/2, not in singular-verification searches).
+
+- vs 8.19 at 40+0.4, SPRT [0,5], 4 cores: 1,300 games, W/L/D 96/89/1115,
+  +1.9 +/- 6.4 Elo, LOS 71.8%, LLR -0.30. Stopped when 8.20 landed; LOS
+  below the ~80% bar to carry it over.
+
+Promise beforehand: 4/10. Why it failed: the check extension already covers
+most forced lines, and single-reply positions are rare, so the effect is
+too small to measure in a reasonable number of games.
+
+## Passed-pawn reductions, on 8.17 and 8.18 (Dec 2026)
+
+**Change** (commit `78eb7d1` on `claude/swarm-pruning`, switch `PASSED_LMR`,
+now 0 = off): a quiet push of a passed pawn to the fifth rank or beyond (from
+the mover's side) gets one ply less late move reduction. Bench on 8.18 903346
+(off: 912657).
+
+**Results** (SPRT [0,5], 40+0.4): vs 8.17, 740 games, +0.9 +/- 9.9, LLR -0.31,
+stopped when testing moved to 8.18. Vs 8.18, 1,000 games, -4.2 +/- 7.7 Elo,
+LOS 14.4%, LLR -2.13, W/L/D 69/81/850, pentanomial [3, 59, 387, 49, 2];
+stopped as clearly negative when testing moved to 8.19.
+
+**Prior:** 4/10.
+
+**Why it failed:** the history and the network already keep good passed-pawn
+pushes from being reduced much; a fixed extra ply for every advanced passer
+mostly spends time on pushes that don't matter.
+
+## Score-based negative extension, on 8.17 (Dec 2026)
+
+**Change** (commit `08b4e45` on `claude/swarm-pruning`, switch
+`SING_SCORE_NEG_EXT`, now 0 = off): in the singular block, at nodes that are
+not cut nodes and where tt_score < beta, when the singular test's score reaches
+tt_score (the alternatives are as good as the hash move), the hash move gets
+extension -1. Bench 863546 (off: 964119).
+
+**Results** (SPRT [0,5] vs 8.17, 40+0.4): **H0** at 1,048 games, -4.6 +/- 6.7
+Elo, LOS 8.9%, LLR -2.97, W/L/D 64/78/906, pentanomial [0, 61, 416, 47, 0].
+
+**Prior:** 4/10.
+
+**Why it failed:** at PV and all-nodes the hash move is still usually the best
+move even when the alternatives match its score at half depth; searching it
+shallower loses accuracy where it matters most. This and the stronger negative
+extension (also H0 on 8.17) suggest the existing negative extensions are
+already at the right strength; leave this block alone.
+
+## Stronger negative extension off the main line, on 8.17 (Dec 2026)
+
+**Change** (commit `751a8ec` on `claude/swarm-pruning`, merged onto 8.17 at
+`03b6705`; switch `TT_NEG_EXT_EXTRA`, now 0 = off): in the singular block, when
+the singular test fails (the alternatives reach singular_beta) and tt_score >=
+beta, non-PV nodes search the hash move 2 plies shallower instead of 1. PV
+nodes keep -1. Bench 890525 on 8.17 (off: 964119); 835799 on 8.16 (off:
+890519).
+
+**Results** (SPRT [0,5], 40+0.4):
+- vs 8.16: 958 games, +1.8 +/- 7.7, LLR -0.22 (lost to a container restart);
+  a fresh run stopped at 1,200 games when testing moved to 8.17, +2.3 +/- 6.4,
+  LLR -0.09.
+- vs 8.17: **H0** at 1,558 games, -3.4 +/- 6.0 Elo, LOS 13.9%, LLR -3.03,
+  W/L/D 121/136/1301, pentanomial [1, 98, 597, 81, 2].
+
+**Prior:** 4/10.
+
+**Why it failed:** about zero on 8.16 and slightly negative on 8.17. A hash
+move that beats beta while the alternatives also hold is often still the best
+move; cutting its depth by two saves little and sometimes misses the refutation.
+The -1 already in place seems to be the right amount.
+
+## Null-move verification, on 8.16 (Dec 2026)
+
+**Change** (commit `250c2a3` on `claude/swarm-pruning`, switch
+`NULL_VERIFY_DEPTH`, now 0 = off): from depth 10, a null move that fails high
+is checked by a normal search at the reduced depth with null moves banned for
+the next 3/4 of that depth in plies (`null_min_ply_`); the cut is taken only if
+the check also fails high. Guards against zugzwang. Bench 891050 on 8.16 (off:
+890519).
+
+**Results** (SPRT [0,5]):
+- vs 8.15: 8+0.08, 102 games, +23.9 +/- 30.1 (stopped); 40+0.4 stopped at
+  482 games when testing moved to 8.16, +1.4 +/- 11.8, LLR -0.15.
+- vs 8.16 at 40+0.4: a first run lost 70 games to a container restart (60
+  logged, -11.6 +/- 42.5); the fresh run reached **H0** at 4,644 games,
+  +0.6 +/- 3.5 Elo, LOS 63.3%, LLR -3.06, W/L/D 348/340/3956, pentanomial
+  [4, 258, 1789, 268, 3].
+
+**Prior:** 4/10.
+
+**Why it failed:** about zero Elo. At depth >= 10 a verified null-move cut
+seldom differs from the plain one, and NNUE plus the existing non-pawn-material
+guard already keep the null move out of most zugzwang positions; the extra
+verify searches cost about as much as the rare save gains.
+
+## ProbCut margin cut when improving, on 8.15 (Dec 2026)
+
+**Change** (commit `d5187de` on `claude/swarm-pruning`, switch
+`PROBCUT_IMPROVING`, now 0 = off): when the static eval is improving, ProbCut
+uses beta + PROBCUT_MARGIN - 60 instead of beta + PROBCUT_MARGIN (190), so
+ProbCut is tried and passes more readily. Bench 784187 (off: 907235).
+
+**Results** (SPRT [0,5] vs 8.15):
+- 8+0.08: stopped by the owner at 1,340 games, -3.1 +/- 8.7, LLR -1.43,
+  pentanomial [8, 122, 420, 114, 6].
+- 40+0.4: **H0** at 1,488 games, -3.5 +/- 6.2 Elo, LOS 13.5%, LLR -2.95,
+  pentanomial [5, 82, 583, 71, 3].
+
+**Prior:** 4/10.
+
+**Why it failed:** a lower margin only makes ProbCut cut more often on weaker
+evidence; with the null move, RFP and the improving terms already acting on
+these nodes, the extra cuts were slightly wrong more often than they saved
+time. A higher margin when not improving (the other direction) is untried.
+
+## Deeper reverse futility with a quadratic margin, on 8.15 (Dec 2026)
+
+**Change** (commit `3e10f13` on `claude/swarm-pruning`, switch
+`RFP_DEEP_DEPTH`, now 0 = off): reverse futility also cuts at depths 5-7
+(RFP_DEPTH 4 < depth <= RFP_DEEP_DEPTH 7), with RFP_DEEP_QUAD 30 cp times
+(depth - 4)^2 added to the usual linear margin, so deeper cuts need a clearly
+bigger lead. This was the RFP half alone of an earlier bundled test (deeper RFP
+at depth 7, linear margin, plus an LMR change: H0). Bench 826540 (off: 907235).
+
+**Results** (SPRT [0,5] vs 8.15):
+- 8+0.08: stopped by the owner at 1,120 games, +3.1 +/- 9.0, LLR 0.14.
+- 40+0.4: **H0** at 854 games, -8.1 +/- 8.2 Elo, LOS 2.6%, LLR -2.95,
+  pentanomial [1, 59, 327, 39, 1].
+
+**Prior:** 4/10.
+
+**Why it failed:** even with an extra 30/120/270 cp on top of the margin at
+depths 5/6/7, static eval is not reliable enough to skip a 5-7 ply search at
+long time control; it lost more clearly at 40s than at 8s. Two tries at deeper
+RFP (linear and quadratic margins) have now failed, so drop it.
+
+## SPSA of 14 pruning/extension values, applied on 8.14 (Dec 2026)
+
+**Change** (commit `6c73bf3` on `claude/swarm-pruning`, tune script
+`scripts/tune/cloud-spsa-812-30s.sh`): a 6,000-pair SPSA at 30+0.3 on 8.12, with
+these rounded values set as defaults on 8.14: RFP_MARGIN 72->83, IMPROVING_RFP
+53->59, FUT_BASE -3->14, FUT_MARGIN 94 (unchanged), LMP_SCALE 69->55,
+SEE_QUIET_MARGIN 10->9, SEE_CAPTURE_MARGIN 67->84, CAP_FUT_BASE 150->157,
+CAP_FUT_MARGIN 110->99, NULL_EVAL_DIV 65->66, SINGULAR_MARGIN 12->11,
+DOUBLE_EXT_MARGIN 20->15, TRIPLE_EXT_MARGIN 100->96, PROBCUT_MARGIN 190->186.
+Bench 867311 -> 909492.
+
+**Result:**
+- 8+0.08 vs 8.14 (SPRT [0, 5]): stopped by the owner at 780 games, +86 -103
+  =591, **-7.6 +/- 10.9**, LLR -1.63 (`~/matches/spsa814-stc.log`).
+- 40+0.4 vs 8.14 (SPRT [0, 5]): stopped by the owner at 2,618 games, +206 -204
+  =2208, **+0.3 +/- 4.7**, LOS 54%, LLR -1.92, pentanomial [2, 153, 999, 151, 4]
+  (`~/matches/spsa814-ltc.log`). It peaked near LOS 93% at 1,260 games, then
+  settled back to zero.
+
+**Prior:** 5/10.
+
+**Commentary:** flat. The values had already been tuned a few times and sit
+near a local optimum. The SPSA moved them, mostly trading margins against
+each other (safer RFP, futility and SEE-capture; more aggressive LMP and
+capture futility), with no net gain. The tune also ran on 8.12, and 8.13/8.14
+changed LMR, which shifts what these values should be. Reverted; bench back
+to 8.14's 867311 (now merged with 8.15).
+
+## Table ProbCut, on 8.12 (Dec 2026)
+
+**Change** (`TT_PROBCUT_MARGIN` 400, `TT_PROBCUT_SLACK` 4, commit `108de63` on
+`claude/swarm-pruning`): at non-PV nodes, a stored lower bound from a search up
+to 4 plies shallower that beats beta by 400 cp returns a cutoff (score - 400)
+without searching, before reverse futility. Bench 882458 -> 981775 (+11%).
+
+**Result:** SPRT [0, 5] against 8.12 at 40+0.4, 4 at a time, stopped by the
+owner at 400 games just short of H0: +15 -33 =352, **Elo -15.7 +/- 10.6**, LOS
+0.2%, LLR -2.83, pentanomial [0, 29, 160, 11, 0] (`~/matches/ttprobcut-812.log`).
+
+**Prior:** 4/10.
+
+**Commentary:** clearly negative. Shallow lower bounds are not reliable enough
+to cut on even with a 400 cp margin: the cut skips the real search (and its
+table store and history updates) in positions where the shallow result was
+wrong, and the bench grew 11%, so the lost information cost more search
+elsewhere. Off (`TT_PROBCUT_MARGIN` 0, bench 882458 = 8.12).
+## Alpha-raise reductions, on 8.19 (Dec 2026) (stopped, flat)
+
+**Change** (`ALPHA_RAISE_LMR` 1, own design): once a move at a node has
+raised alpha without cutting off (so a PV node already holds a good move),
+later quiet moves get one more ply of late-move reduction. Bench 751027
+with it on; 871280 (= 8.19) off.
+
+**Result:** SPRT [0, 5] against 8.19 at 40+0.4, 4 at a time, **stopped**
+at 1,300 games when the owner moved all tests to 8.20: +93 -92 =1115,
+**Elo +0.3 +/- 6.3**, LOS 53.3%, LLR -1.10. Pentanomial
+[3, 62, 516, 69, 0] (`~/matches/alpharaise-ltc.log`). It led +13 at 260
+games and faded to even.
+
+**Promise beforehand:** 5/10. **Why it failed:** it only acts at PV
+nodes, which are a small share of the tree, and there the existing PV
+reduction discount and the history terms already set the depth; one more
+ply on the late quiets saved little and missed about as much. Switched off
+(`ALPHA_RAISE_LMR` 0).
+
+## King-placement correction history, on 8.18 (Dec 2026) (stopped, flat)
+
+**Change** (`CORR_KING_RATE` 10, `CORR_KING_LIMIT_CP` 24, commit on
+`claude/swarm-tm-corr` after `7af9d75`, own design): an eighth correction
+table keyed only by the two king squares, per side to move (2 x 4,096
+entries), learning at 10% speed and held within +/-24 cp. Bench 822381
+with it on; 912657 (= 8.18) off.
+
+**Result:** SPRT [0, 5] against 8.18 at 40+0.4, 4 at a time, **stopped**
+at 1,020 games when the owner moved all tests to 8.19: +89 -88 =843,
+**Elo +0.3 +/- 8.0**, LOS 53.3%, LLR -0.64. Pentanomial
+[2, 63, 380, 62, 3] (`~/matches/kingcorr-ltc.log`). It was -9.9 at 280
+games and climbed back to even.
+
+**Promise beforehand:** 4/10. **Why it failed:** nothing to learn. The
+king squares are already in every network input (king buckets) and in
+the pawn and non-pawn correction keys' positions, so a table on them
+alone finds no consistent error. Not retried on 8.19, whose own change is
+to correction history. Switched off (`CORR_KING_RATE` 0).
+
+## Grandchild killer reset, on 8.17 (Dec 2026) (stopped near H0)
+
+**Change** (`KILLER_RESET` 1, commit `9b36d99`, own design): on entering a
+node, the two killer slots two plies down are cleared, so each grandchild
+subtree starts its killers fresh instead of inheriting ones from an
+unrelated sibling subtree. Bench 897491 with it on; 964119 (= 8.17) off.
+
+**Result:** SPRT [0, 5] against 8.17 at 40+0.4, 4 at a time, **stopped**
+at 3,360 games when the owner moved all tests to 8.18: +262 -251 =2847,
+**Elo +1.1 +/- 4.1**, LOS 70.6%, LLR -1.54 (it had drifted down from
++3 early on). Pentanomial [3, 188, 1287, 199, 3]
+(`~/matches/killreset817-ltc.log`). An earlier start against 8.16 was
+stopped at 520 games (+42 -31 =447) to retest on 8.17.
+
+**Promise beforehand:** 5/10. **Why it failed:** too small to measure.
+Stale killers from a sibling subtree are mostly still plausible quiet
+moves, and the history tables already rank them, so clearing them barely
+changes the move order. Switched off (`KILLER_RESET` 0).
+
+## Pawn-ending extension, on 8.16 (Dec 2026)
+
+**Change** (`PAWN_END_EXT` 1, commit `8f36079`, own design): a capture
+that takes the last piece other than kings and pawns (so the position
+becomes a pure pawn ending) is searched one ply deeper, unless it is
+already extended. Bench 904744 with it on; 890519 (= 8.16) with it off.
+
+**Result:** SPRT [0, 5] against 8.16 at 40+0.4 (no 8+0.08 screen, per the
+owner's rule), 4 at a time, **H0** at 1,322 games: +92 -105 =1125,
+**Elo -3.4 +/- 6.2**, LOS 13.8%, LLR -2.98. Pentanomial
+[1, 75, 521, 64, 0] (`~/matches/pawnend-ltc.log`). Resumed once from its
+save after a container restart.
+
+**Promise beforehand:** 5/10. **Why it failed:** too rare to gain and
+slightly costly. Trades into pawn endings happen in few games, and where
+they do the search at 40+0.4 already reaches deep enough; the extra ply
+mostly spends time on lines that do not change the move. Switched off
+(`PAWN_END_EXT` 0), bench back to 890519, ctest 7/7.
+
+## Stale-hash IIR, on 8.16 (Dec 2026) (stopped as a duplicate)
+
+**Change** (`IIR_STALE_GAP` 4, commit `68d0fac`): internal iterative
+reduction also at non-PV cut nodes whose hash move came from a search more
+than 4 plies shallower. Stopped after 2 games: it duplicates `IIR_TT_GAP`
+on `claude/swarm-lmr`, which already ended H0 vs 8.16 at 40+0.4 (2,336
+games, -0.9 +/- 4.7). Off since `8f36079`.
+
+## Deep-quiescence recaptures only, on 8.16 (Dec 2026)
+
+**Change** (`QS_RECAP_PLY` 5, commit `771f188`, own design): out of check,
+from 5 quiescence plies deep on, only captures on the last move's square
+(recaptures) and promotions are searched; other captures that deep are
+skipped. Bench 842484 with it on (about 5% fewer nodes); 890519 (= 8.16)
+with it off.
+
+**Result:** 8+0.08 screen vs 8.16 stopped at the 1,000-game cap:
++139 -120 =741, +6.6 +/- 10.3, LOS 89.6%, LLR 0.74. Then SPRT [0, 5]
+against 8.16 at 40+0.4, 4 at a time, **H0** at 3,810 games: +303 -304
+=3203, **Elo -0.1 +/- 4.1**, LOS 48.3%, LLR -2.99. Pentanomial
+[3, 244, 1415, 237, 6] (`~/matches/qsrecap-ltc.log`). It led early (+8.0
+at 520 games) and drifted to zero. Resumed twice from its save (watcher
+stop, container restart).
+
+**Promise beforehand:** 5/10. **Why it failed:** neutral. Deep
+quiescence chains are already short after 8.16's even-trade pruning, so
+the extra cut saves few nodes at long time controls and the positions it
+misjudges cancel what it saves. Switched off (`QS_RECAP_PLY` 0), bench
+back to 890519, ctest 7/7.
 ## Five search changes together, on 8.17 (Dec 2026)
 
 **Change** (commit `8c31fa2`, `claude/wizardly-bohr-rqa245`, from the
