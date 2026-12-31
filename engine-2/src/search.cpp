@@ -187,7 +187,7 @@ TUNE_PARAM(NULL_CUT_ONLY, 0, 0, 1);
 // static evaluation at least NULL_SE_BASE - NULL_SE_SLOPE * depth above
 // beta, so a pass just barely above beta at low depth (where it rarely
 // holds and costs a search) is skipped. 0 = off (8.22).
-TUNE_PARAM(NULL_SE_BASE, 120, 0, 400);
+TUNE_PARAM(NULL_SE_BASE, 0, 0, 400);
 TUNE_PARAM(NULL_SE_SLOPE, 15, 0, 60);
 // Threat-aware reductions: when the null move fails, the reply that refuted
 // it is the opponent's threat. If it captures one of our pieces, moves of

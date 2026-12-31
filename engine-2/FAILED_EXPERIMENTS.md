@@ -11,6 +11,24 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Shallow null-move margin, on 8.22 (Dec 2026)
+
+NULL_SE_BASE 120, NULL_SE_SLOPE 15 (swarm-pruning `0d98757`, switched off;
+bench 865466, off 798629): near the leaves a null move also needs the
+static evaluation at least 120 - 15 * depth above beta (75 at depth 3,
+nothing from depth 8), so a pass only just above beta at low depth is
+skipped.
+
+- vs 8.22 (= 9.0) at 40+0.4, SPRT [0,5], 4 cores: H0 at 1,504 games, W/L/D
+  82/93/1329, -2.5 +/- 5.7 Elo, LOS 19.0%, LLR -2.95, pentanomial
+  [1,79,604,66,2].
+
+Promise beforehand: 4/10. Why it failed: reverse futility already covers
+the clear cases at depth <= 4, and the shallow null moves just above beta
+are cheap (reduction 2-3 leaves a near-quiescence search) yet still cut
+often enough to pay; skipping them only sends those nodes into a full move
+loop.
+
 ## Futile bad checks, on 8.22 (Dec 2026)
 
 FUT_BAD_CHECK 1 (swarm-pruning `7443252`, switched off; bench 781672, off
