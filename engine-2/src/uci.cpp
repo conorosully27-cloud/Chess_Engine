@@ -52,6 +52,12 @@ void set_position(Position& pos, std::istringstream& in) {
   }
 }
 
+// SoftNodes (UCI option, 0 = off): "go nodes N" becomes a soft limit, as in
+// data generation: the search stops after finishing the iteration at or past
+// N nodes, with a hard cap at 8N against rare blowups. For node-limited
+// testing of soft against hard limits.
+bool soft_nodes_mode = false;
+
 SearchLimits parse_go(std::istringstream& in) {
   SearchLimits limits;
   std::string token;
@@ -65,6 +71,10 @@ SearchLimits parse_go(std::istringstream& in) {
     else if (token == "depth") in >> limits.depth;
     else if (token == "nodes") in >> limits.nodes;
     else if (token == "infinite") limits.infinite = true;
+  }
+  if (soft_nodes_mode && limits.nodes) {
+    limits.soft_nodes = limits.nodes;
+    limits.nodes *= 8;
   }
   return limits;
 }
@@ -98,6 +108,10 @@ void set_option(std::istringstream& in, int& move_overhead, int& multipv, Search
       uci_send(pieces ? "info string Syzygy tablebases: up to " + std::to_string(pieces) + " pieces"
                       : "info string no Syzygy tablebases found in " + path);
     searcher.new_game();  // the table may hold results found without them
+    return;
+  }
+  if (name == "SoftNodes") {
+    soft_nodes_mode = value == "true" || value == "1";
     return;
   }
   int n = 0;
@@ -181,6 +195,7 @@ void uci_loop() {
       uci_send("option name Threads type spin default 1 min 1 max " + std::to_string(MAX_THREADS));
       uci_send("option name MultiPV type spin default 1 min 1 max " + std::to_string(MAX_MULTIPV));
       uci_send("option name Move Overhead type spin default 50 min 0 max 5000");
+      uci_send("option name SoftNodes type check default false");
       uci_send("option name EvalFile type string default <empty>");
 #ifdef ENGINE_SYZYGY
       uci_send("option name SyzygyPath type string default <empty>");
