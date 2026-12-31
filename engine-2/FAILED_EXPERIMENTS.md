@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Late-capture reductions (LATE_CAPT_LMR 3), on 9.1 / 8.23 (Dec 2026)
+
+**Change** (`LATE_CAPT_LMR` 3, commit `314b832` on `claude/swarm-tm-corr`): in
+the main search's capture LMR, a capture searched after 3 other captures have
+already been tried at the node gets 1 ply more reduction (the main-search
+counterpart to 8.21's `QS_LATE_LIMIT` 3). Bench 725162 (off: 747093).
+
+**Result:** vs 9.1 (8.23) at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop,
+16 cores): stopped by the owner at **7,936 games**, +670 -634 =6632,
+**+1.58 +/- 2.82 Elo**, LOS 86.29%, LLR -2.22 (-75.3%), Ptnml
+[9, 486, 2944, 518, 11].
+
+**Prior:** 6/10.
+
+**Commentary:** likely slightly positive (~+1 to +1.5 Elo), but well below the
+[0, 5] threshold and trending to H0 after nearly 8,000 LTC games. Capture LMR
+(`CAPT_LMR_BASE` / `CAPT_LMR_HISTORY`) and `CAPT_DEF_HIST` already reduce late
+captures heavily enough that an extra flat ply after 3 captures adds too little.
+
 ## Capture history weighted 200% in capture ordering, on 8.20 / 8.21 (Dec 2026)
 
 **Change** (`CAPT_ORDER_PCT` 200, commit `4547746`, swarm-ordering): the capture history added to MVV-LVA in capture ordering counts double (history * 2 / `CAPT_HIST_DIV` instead of history / `CAPT_HIST_DIV`), so learned capture success can override more of the victim/attacker order. Bench 872685 on 8.20, 828959 on 8.21.
