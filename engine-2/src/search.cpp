@@ -1224,36 +1224,40 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
           !(tt_bound != BOUND_NONE && tt_depth >= depth - (PROBCUT_REDUCTION - 1) && tt_score < probcut_beta)) {
         MoveList captures;
         generate_pseudo_legal(pos, captures, true);
-        int scores[MoveList::MAX_MOVES];
-        const Bitboard pc_threats = capt_def_hist_on() ? enemy_attacks(pos) : 0;
-        score_tactical(pos, captures, scores, &capt_history_, pc_threats);
-        const int probcut_depth = depth - PROBCUT_REDUCTION;
-        for (int i = 0; i < captures.count; i++) {
-          const Move move = pick_next(captures, scores, i);
-          if (!pos.see_ge(move, probcut_beta - static_eval) || !pos.legal(move)) continue;
-          ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();
-          ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
-          pos.make_move(move);
-          // A quiescence search first, which is cheap; the real test only if it passes.
-          int score = -quiesce(-probcut_beta, -probcut_beta + 1, ply + 1);
-          if (score >= probcut_beta && probcut_depth > 0)
-            score = -negamax(probcut_depth, -probcut_beta, -probcut_beta + 1, ply + 1, !cut_node, false);
-          pos.unmake_move();
-          if (stopped_) return 0;
-          if (score >= probcut_beta) {
-            const int store_depth = probcut_depth + 1;
-            const bool can_replace =
-                tte.bound() == BOUND_NONE || tte.gen() != tt_.gen() ||
-                (tte.key == check ? store_depth >= tte.depth : store_depth + int(TT_COLLISION_MARGIN) >= tte.depth);
-            if (can_replace) {
-              tte.key = check;
-              tte.move = move.raw();
-              tte.score = std::int16_t(to_tt(score, ply));
-              tte.depth = std::int8_t(store_depth);
-              tte.set_bound(BOUND_LOWER, tt_.gen());
-              tte.eval = std::int16_t(raw_eval);
+        if (captures.count > 0) {
+          int scores[MoveList::MAX_MOVES];
+          if (captures.count > 1) {
+            const Bitboard pc_threats = capt_def_hist_on() ? enemy_attacks(pos) : 0;
+            score_tactical(pos, captures, scores, &capt_history_, pc_threats);
+          }
+          const int probcut_depth = depth - PROBCUT_REDUCTION;
+          for (int i = 0; i < captures.count; i++) {
+            const Move move = captures.count > 1 ? pick_next(captures, scores, i) : captures.moves[0];
+            if (!pos.see_ge(move, probcut_beta - static_eval) || !pos.legal(move)) continue;
+            ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();
+            ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
+            pos.make_move(move);
+            // A quiescence search first, which is cheap; the real test only if it passes.
+            int score = -quiesce(-probcut_beta, -probcut_beta + 1, ply + 1);
+            if (score >= probcut_beta && probcut_depth > 0)
+              score = -negamax(probcut_depth, -probcut_beta, -probcut_beta + 1, ply + 1, !cut_node, false);
+            pos.unmake_move();
+            if (stopped_) return 0;
+            if (score >= probcut_beta) {
+              const int store_depth = probcut_depth + 1;
+              const bool can_replace =
+                  tte.bound() == BOUND_NONE || tte.gen() != tt_.gen() ||
+                  (tte.key == check ? store_depth >= tte.depth : store_depth + int(TT_COLLISION_MARGIN) >= tte.depth);
+              if (can_replace) {
+                tte.key = check;
+                tte.move = move.raw();
+                tte.score = std::int16_t(to_tt(score, ply));
+                tte.depth = std::int8_t(store_depth);
+                tte.set_bound(BOUND_LOWER, tt_.gen());
+                tte.eval = std::int16_t(raw_eval);
+              }
+              return score;
             }
-            return score;
           }
         }
       }
@@ -1317,7 +1321,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     // Pruned moves are decided before making them, which is cheaper. None
     // that give check, which is worked out only when a rule gets that far.
     if (legal > 1 && best_score > -(TB_WIN - MAX_PLY)) {
-      int checks = -1;  // whether the move gives check; -1: not known yet
+      int checks = picker.last_is_check() ? 1 : -1;  // whether the move gives check; -1: not known yet
       const auto gives_check = [&] {
         if (checks < 0) checks = pos.gives_check(move);
         return checks == 1;
@@ -1352,8 +1356,14 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (prune_node && quiet && depth <= HIST_PRUNE_DEPTH &&
           quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check())
         continue;
+      // Capture futility: cheaper than SEE, so test it first for captures.
+      if (prune_node && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
+          static_eval + CAP_FUT_BASE + CAP_FUT_MARGIN * depth + SEE_VALUE[captured_type(pos, move)] + *capt_entry / 64 <= alpha &&
+          !gives_check())
+        continue;
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
-      if (see_prune) {
+      // Good captures were already proved to have SEE >= 0 by MovePicker (always >= -SEE_CAPTURE_MARGIN * depth).
+      if (see_prune && (quiet || !picker.last_good_capture())) {
         const int see_margin =
             quiet ? std::min(0, -SEE_QUIET_MARGIN * depth * depth - (SEE_QUIET_HIST_DIV > 0 ? quiet_history / SEE_QUIET_HIST_DIV : 0))
                   : -SEE_CAPTURE_MARGIN * depth;
@@ -1361,11 +1371,6 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
             (!gives_check() || (CHECK_SEE_MARGIN && !pos.see_ge(move, -int(CHECK_SEE_MARGIN) * depth))))
           continue;
       }
-      // Capture futility: even winning this piece with room to spare can't reach alpha.
-      if (prune_node && depth <= CAP_FUT_DEPTH && move.is_capture() && !move.is_promotion() &&
-          static_eval + CAP_FUT_BASE + CAP_FUT_MARGIN * depth + SEE_VALUE[captured_type(pos, move)] + *capt_entry / 64 <= alpha &&
-          !gives_check())
-        continue;
     }
 
     // Singular extension: is the hash move the only good one here? Search
@@ -1412,6 +1417,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     const std::uint64_t nodes_before = nodes_local_;
     pos.make_move(move);
     if (new_depth > 0 || QS_TT) tt_.prefetch(pos.key());  // the child probes the table (quiescence only with QS_TT)
+    prefetch_eval_cache(pos.key());
 
     int score;
     if (legal == 1) {
@@ -1697,64 +1703,76 @@ int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
 
   MoveList moves;
   generate_pseudo_legal(pos, moves, !in_check);
-  int scores[MoveList::MAX_MOVES];
-  // Captures: SEE only for those reached (below); evasions: the full ordering.
-  if (in_check)
-    score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_,
-                QS_EVASION_CONT ? cont_row(ply, 1) : nullptr, QS_EVASION_CONT ? cont_row(ply, 2) : nullptr, nullptr,
-                nullptr, enemy_attacks(pos));
-  const Bitboard q_threats = !in_check && capt_def_hist_on() ? enemy_attacks(pos) : 0;
-  if (!in_check) score_tactical(pos, moves, scores, &capt_history_, q_threats);
-  if (tt_move)
-    for (int i = 0; i < moves.count; i++)
-      if (moves.moves[i] == tt_move) scores[i] = TT_MOVE_SCORE;
   Move best_move;
-
-  const Square recapture_sq = QS_RECAP_PLY && qply >= QS_RECAP_PLY && pos.last_move() ? pos.last_move().to() : NO_SQUARE;
   int legal = 0;
-  for (int i = 0; i < moves.count; i++) {
-    const Move move = pick_next(moves, scores, i);
-    if (!in_check && !move.is_promotion()) {
-      // Deep in quiescence: only recaptures on the last move's square.
-      if (recapture_sq != NO_SQUARE && move.to() != recapture_sq) continue;
-      // Enough captures tried here already: the later ones rarely matter.
-      if (QS_LATE_LIMIT && legal >= int(QS_LATE_LIMIT)) continue;
-      // Delta pruning: even winning this piece outright wouldn't reach alpha.
-      const PieceType victim = captured_type(pos, move);
-      if (best_score + ORDER_VALUE[victim] + 200 < alpha) continue;
-      // Bad captures (SEE < 0) and even trades when well short of alpha (SEE < 1) in one SEE pass.
-      const int see_min = QS_FUT_MARGIN && best_score + int(QS_FUT_MARGIN) <= alpha ? 1 : 0;
-      if (!pos.see_ge(move, see_min)) continue;
-      // Captures that keep failing here: once one capture has been tried,
-      // skip those the capture history rates very poorly.
-      if (QS_CHIST_PRUNE && legal > 0 &&
-          capt_history_[capt_bucket(q_threats, move)][pos.piece_on(move.from())][move.to()][victim] < -int(QS_CHIST_PRUNE))
-        continue;
+  if (moves.count > 0) {
+    int scores[MoveList::MAX_MOVES];
+    Bitboard q_threats = 0;
+    // Captures: SEE only for those reached (below); evasions: the full ordering.
+    if (in_check) {
+      if (moves.count > 1)
+        score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_,
+                    QS_EVASION_CONT ? cont_row(ply, 1) : nullptr, QS_EVASION_CONT ? cont_row(ply, 2) : nullptr, nullptr,
+                    nullptr, enemy_attacks(pos));
+    } else if (moves.count > 1 || QS_CHIST_PRUNE || QS_CAPT_BONUS) {
+      q_threats = capt_def_hist_on() ? enemy_attacks(pos) : 0;
+      if (moves.count > 1) score_tactical(pos, moves, scores, &capt_history_, q_threats);
     }
-    if (QS_EVASION_PRUNE && in_check && legal > 0 && !is_mate_score(best_score) && !move.is_capture() &&
-        !move.is_promotion() && !pos.see_ge(move, 0))
-      continue;  // a safe escape already exists: don't chase losing ones
-    if (!pos.legal(move)) continue;
-    ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();  // for the child's correction history
-    ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
-    pos.make_move(move);
-    if (QS_TT) tt_.prefetch(pos.key());
-    legal++;
-    const int score = -quiesce(-beta, -alpha, ply + 1, qply + 1);
-    pos.unmake_move();
-    if (stopped_) return 0;
-    if (score > best_score) {
-      best_score = score;
-      if (score > alpha) {
-        alpha = score;
-        best_move = move;
-        update_pv(ply, move);
-        if (score >= beta) {
-          if (QS_CAPT_BONUS && !in_check && move.is_capture()) {
-            std::int16_t& e = capt_history_[capt_bucket(q_threats, move)][pos.piece_on(move.from())][move.to()][captured_type(pos, move)];
-            e = std::int16_t(e + QS_CAPT_BONUS - e * int(QS_CAPT_BONUS) / int(CAPT_HIST_GRAVITY));
+    if (tt_move && moves.count > 1)
+      for (int i = 0; i < moves.count; i++)
+        if (moves.moves[i] == tt_move) scores[i] = TT_MOVE_SCORE;
+
+    const Square recapture_sq = QS_RECAP_PLY && qply >= QS_RECAP_PLY && pos.last_move() ? pos.last_move().to() : NO_SQUARE;
+    const bool qs_has_promos =
+        !in_check && (pos.pieces(pos.side_to_move(), PAWN) & (pos.side_to_move() == WHITE ? (RANK_8 >> 8) : (RANK_1 << 8)));
+    for (int i = 0; i < moves.count; i++) {
+      const Move move = moves.count > 1 ? pick_next(moves, scores, i) : moves.moves[0];
+      if (!in_check && !move.is_promotion()) {
+        // Deep in quiescence: only recaptures on the last move's square.
+        if (recapture_sq != NO_SQUARE && move.to() != recapture_sq) continue;
+        // Enough captures tried here already: the later ones rarely matter.
+        if (QS_LATE_LIMIT && legal >= int(QS_LATE_LIMIT)) {
+          if (!qs_has_promos) break;
+          continue;
+        }
+        // Delta pruning: even winning this piece outright wouldn't reach alpha.
+        const PieceType victim = captured_type(pos, move);
+        if (best_score + ORDER_VALUE[victim] + 200 < alpha) continue;
+        // Bad captures (SEE < 0) and even trades when well short of alpha (SEE < 1) in one SEE pass.
+        const int see_min = QS_FUT_MARGIN && best_score + int(QS_FUT_MARGIN) <= alpha ? 1 : 0;
+        if (!pos.see_ge(move, see_min)) continue;
+        // Captures that keep failing here: once one capture has been tried,
+        // skip those the capture history rates very poorly.
+        if (QS_CHIST_PRUNE && legal > 0 &&
+            capt_history_[capt_bucket(q_threats, move)][pos.piece_on(move.from())][move.to()][victim] < -int(QS_CHIST_PRUNE))
+          continue;
+      }
+      if (QS_EVASION_PRUNE && in_check && legal > 0 && !is_mate_score(best_score) && !move.is_capture() &&
+          !move.is_promotion() && !pos.see_ge(move, 0))
+        continue;  // a safe escape already exists: don't chase losing ones
+      if (!pos.legal(move)) continue;
+      ply_move_[ply] = pos.piece_on(move.from()) * 64 + move.to();  // for the child's correction history
+      ply_capt_[ply] = CONT_CAPT_SPLIT && move.is_capture();
+      pos.make_move(move);
+      if (QS_TT) tt_.prefetch(pos.key());
+      prefetch_eval_cache(pos.key());
+      legal++;
+      const int score = -quiesce(-beta, -alpha, ply + 1, qply + 1);
+      pos.unmake_move();
+      if (stopped_) return 0;
+      if (score > best_score) {
+        best_score = score;
+        if (score > alpha) {
+          alpha = score;
+          best_move = move;
+          update_pv(ply, move);
+          if (score >= beta) {
+            if (QS_CAPT_BONUS && !in_check && move.is_capture()) {
+              std::int16_t& e = capt_history_[capt_bucket(q_threats, move)][pos.piece_on(move.from())][move.to()][captured_type(pos, move)];
+              e = std::int16_t(e + QS_CAPT_BONUS - e * int(QS_CAPT_BONUS) / int(CAPT_HIST_GRAVITY));
+            }
+            break;
           }
-          break;
         }
       }
     }
@@ -1762,9 +1780,9 @@ int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
   if (in_check && legal == 0) return -MATE + ply;
   if (QS_FH_SOFT && best_score >= beta && !is_mate_score(best_score) && !is_mate_score(beta))
     best_score = (best_score + beta) / 2;
-  // Stored only over an empty slot or another quiescence result: a main
-  // search entry is worth more than this one.
-  if (tte && (tte->bound() == BOUND_NONE || tte->depth <= 0)) {
+  // Stored over an empty slot, a stale entry from an earlier search, or another
+  // quiescence result: a same-search main entry is worth more than this one.
+  if (tte && (tte->bound() == BOUND_NONE || tte->gen() != tt_.gen() || tte->depth <= 0)) {
     if (QS_TT_MOVE && best_move) tte->move = best_move.raw();
     else if (tte->key != check) tte->move = 0;
     tte->key = check;

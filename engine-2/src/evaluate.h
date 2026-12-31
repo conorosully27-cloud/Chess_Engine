@@ -20,6 +20,7 @@ int evaluate_lazy(const Position& pos, int alpha, int beta);
 // Material and piece-square tables only, tapered.
 int evaluate_material(const Position& pos);
 
+void prefetch_eval_cache(Key key);
 void clear_eval_cache();
 
 }  // namespace chess

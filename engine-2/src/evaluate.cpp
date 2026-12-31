@@ -113,9 +113,9 @@ bool outside_square(const Position& pos, Square sq, Color c) {
 }
 
 // Compact 8-byte eval cache entry: high 48 bits hold key tag (never 0 when
-// occupied), low 16 bits hold the signed centipawn score. Cuts the 64K-entry
-// cache from 1 MiB to 512 KiB for better L2/L3 cache residency.
-constexpr int CACHE_SIZE = 1 << 16;
+// occupied), low 16 bits hold the signed centipawn score. 256K entries (2 MiB)
+// cuts L3/NNUE misses substantially on the 1536-unit network at blitz depths.
+constexpr int CACHE_SIZE = 1 << 18;
 thread_local std::uint64_t eval_cache[CACHE_SIZE];
 
 inline std::uint64_t eval_cache_tag(Key key) {
@@ -458,9 +458,18 @@ int evaluate_lazy(const Position& pos, int alpha, int beta) {
   return evaluate(pos);
 }
 
+void prefetch_eval_cache(Key key) {
+#if defined(__GNUC__) || defined(__clang__)
+  __builtin_prefetch(&eval_cache[key & (CACHE_SIZE - 1)]);
+#else
+  (void)key;
+#endif
+}
+
 void clear_eval_cache() {
   for (auto& e : eval_cache) e = 0;
-  for (auto& e : pawn_table) e = PawnEntry();
+  if (!nnue::loaded())
+    for (auto& e : pawn_table) e = PawnEntry();
 }
 
 }  // namespace chess

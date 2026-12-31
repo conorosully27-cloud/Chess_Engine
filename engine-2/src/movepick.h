@@ -120,6 +120,10 @@ class MovePicker {
     }
     return threats_;
   }
+  // True if the last returned move was already proved to have SEE >= 0 in GOOD_CAPTURES.
+  bool last_good_capture() const { return last_good_capture_; }
+  // True if the last returned move was already proved to give check in skip_quiets mode.
+  bool last_is_check() const { return last_is_check_; }
   // The search will prune every remaining non-promotion quiet move: skip
   // generating/scoring quiets when possible (still preserving push promotions).
   void skip_quiets() { skip_quiets_ = true; }
@@ -156,6 +160,8 @@ class MovePicker {
   bool counter_emitted_ = false; // counter_ was already returned in KILLERS stage
   bool skip_quiets_ = false;
   bool checks_only_ = false;     // GEN_QUIETS generated quiet checks only (plus push promos if any)
+  bool last_good_capture_ = false;
+  bool last_is_check_ = false;
 };
 
 }  // namespace chess

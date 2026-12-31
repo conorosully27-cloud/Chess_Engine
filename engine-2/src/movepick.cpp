@@ -248,6 +248,8 @@ Move pick_next(MoveList& list, int* scores, int i) {
 }
 
 Move MovePicker::next() {
+  last_good_capture_ = false;
+  last_is_check_ = false;
   switch (stage_) {
     case HASH_MOVE:
       stage_ = GEN_CAPTURES;
@@ -255,7 +257,10 @@ Move MovePicker::next() {
       [[fallthrough]];
     case GEN_CAPTURES:
       generate<CAPTURES>(pos_, captures_);
-      score_tactical(pos_, captures_, capture_scores_, capt_, CAPT_DEF_HIST ? threats() : 0);
+      if (captures_.count > 1 || (captures_.count == 1 && captures_.moves[0].is_promotion()))
+        score_tactical(pos_, captures_, capture_scores_, capt_, CAPT_DEF_HIST ? threats() : 0);
+      else if (captures_.count == 1)
+        capture_scores_[0] = CAPTURE_SCORE;
       stage_ = GOOD_CAPTURES;
       [[fallthrough]];
     case GOOD_CAPTURES:
@@ -269,9 +274,12 @@ Move MovePicker::next() {
           see_min = std::min(0, -int((*capt_)[capt_bucket(CAPT_DEF_HIST ? threats() : 0, m)][pos_.piece_on(m.from())][m.to()]
                                                 [captured_type(pos_, m)]) /
                                     std::max(1, int(GOOD_CAPT_HIST_DIV)));
-        if (!m.is_promotion() && !pos_.see_ge(m, see_min)) {
-          bad_captures_.add(m);  // loses material: after the quiet moves
-          continue;
+        if (!m.is_promotion()) {
+          if (!pos_.see_ge(m, see_min)) {
+            bad_captures_.add(m);  // loses material: after the quiet moves
+            continue;
+          }
+          if (see_min >= 0) last_good_capture_ = true;
         }
         return m;
       }
@@ -312,15 +320,21 @@ Move MovePicker::next() {
         while (next_quiet_ < quiets_.count) {
           const Move m = quiets_.moves[next_quiet_++];
           if (m != tt_move_ && !(killer1_emitted_ && m == killer1_) && !(killer2_emitted_ && m == killer2_) &&
-              !(counter_emitted_ && m == counter_))
+              !(counter_emitted_ && m == counter_)) {
+            last_is_check_ = !m.is_promotion();
             return m;
+          }
         }
       } else {
         // score_quiets already stripped tt_move and any emitted killers / countermove.
         while (next_quiet_ < quiets_.count) {
           if (skip_quiets_) {
             const Move m = quiets_.moves[next_quiet_++];
-            if (m.is_promotion() || pos_.gives_check(m)) return m;
+            if (m.is_promotion()) return m;
+            if (pos_.gives_check(m)) {
+              last_is_check_ = true;
+              return m;
+            }
             continue;
           }
           return pick_next(quiets_, quiet_scores_, next_quiet_++);
