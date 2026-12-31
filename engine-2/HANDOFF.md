@@ -280,12 +280,19 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 24): SPSA of 14 pruning/extension values** (30+0.3, 6,000 pairs on 8.12; swarm-pruning `6c73bf3`, reverted): stopped by the owner vs 8.14, -7.6 +/- 10.9 at 780 games at 8+0.08, and +0.3 +/- 4.7 at 2,618 games at 40+0.4, LLR -1.92 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.22** (Dec 30) = 8.21 plus check SEE
+**Current best: ChessMcEngineFace 8.23** (Dec 31) = 8.22 plus
+defended-victim capture history (`CAPT_DEF_HIST` 1, `src/movepick.cpp` and
+`src/search.cpp`: capture history split by whether the opponent attacks the
+target square). Bench **747093**. Vs 8.22 at 40+0.4, SPRT [0, 5]: **H1** at
+1,936 games, +158 -120 =1658, **+6.8 +/- 5.3**, LOS 99.4%, LLR 3.00. New
+experiments go on top of 8.23.
+
+**Previous best: ChessMcEngineFace 8.22** (Dec 30) = 8.21 plus check SEE
 pruning (`CHECK_SEE_MARGIN` 120, `src/search.cpp`: within SEE-pruning depth,
 a checking move whose SEE loses more than 120 cp per ply of depth is pruned;
 checks were exempt before). Bench **798629**. Vs 8.21 at 40+0.4, SPRT
 [0, 5]: **H1** at 1,328 games, +101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%,
-LLR 3.05. New experiments go on top of 8.22.
+LLR 3.05.
 
 **Previous best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
 late-capture limit in quiescence (`QS_LATE_LIMIT` 3, `src/search.cpp`: out
