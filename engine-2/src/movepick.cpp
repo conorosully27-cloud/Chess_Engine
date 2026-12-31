@@ -64,11 +64,11 @@ TUNE_PARAM(GOOD_CAPT_HIST_DIV, 0, 0, 1024);
 // raw history). 100 = off. 200: +3.1 vs 8.20 but 0.0 vs 8.21 at 40+0.4, FAILED_EXPERIMENTS.md.
 TUNE_PARAM(CAPT_ORDER_PCT, 100, 0, 800);
 
-// Defended-victim capture history (swarm-ordering, on 8.22): capture
+// Defended-victim capture history (swarm-ordering, on 9.0 = 8.22): capture
 // history learns captures onto a square the opponent attacks apart from
 // those onto an unattacked one, so taking a defended piece and taking a
-// hanging one are rated separately. 0 = off (8.22: one table). 8.23: +6.8
-// vs 8.22 at 40+0.4 (1,936 games, H1, LOS 99.4%).
+// hanging one are rated separately. 0 = off (9.0: one table). 9.1 (8.23): +6.8
+// vs 9.0 at 40+0.4 (1,936 games, H1, LOS 99.4%).
 TUNE_PARAM(CAPT_DEF_HIST, 1, 0, 1);
 
 bool capt_def_hist_on() { return CAPT_DEF_HIST != 0; }

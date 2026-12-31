@@ -44,7 +44,7 @@ target, or the recapture after an exchange), and two cuts it. Back to 3.
 
 **Change** (`CAPT_ORDER_PCT` 200, commit `4547746`, swarm-ordering): the capture history added to MVV-LVA in capture ordering counts double (history * 2 / `CAPT_HIST_DIV` instead of history / `CAPT_HIST_DIV`), so learned capture success can override more of the victim/attacker order. Bench 872685 on 8.20, 828959 on 8.21.
 
-**Result:** vs 8.20 at 40+0.4, SPRT [0, 5], stopped for 8.21 at 2,880 games: +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64, Ptnml [0, 156, 1106, 174, 4] (it was -6 at 280 games and climbed). Retested vs 8.21: stopped for 8.22 at 1,380 games, +101 -101 =1178, **0.0 +/- 6.4**, LOS 50.0%, LLR -1.16, Ptnml [1, 79, 531, 77, 2].
+**Result:** vs 8.20 at 40+0.4, SPRT [0, 5], stopped for 8.21 at 2,880 games: +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64, Ptnml [0, 156, 1106, 174, 4] (it was -6 at 280 games and climbed). Retested vs 8.21: stopped for 8.22 (now 9.0) at 1,380 games, +101 -101 =1178, **0.0 +/- 6.4**, LOS 50.0%, LLR -1.16, Ptnml [1, 79, 531, 77, 2].
 
 **Prior:** 5/10.
 
