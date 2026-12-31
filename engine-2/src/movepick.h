@@ -48,11 +48,18 @@ constexpr int CONT_INDEX = PIECE_NB * 64;
 constexpr int CONT_HISTORY_LIMIT = 30000;
 using ContHistoryRow = const std::int16_t*;
 
-// Capture history: how well a capture did, by moving piece, destination
-// and captured piece type. Orders captures together with the victim's
-// value: a capture scores CAPTURE_SCORE + 10 x the victim's value, less the
-// attacker's, plus its history / CAPT_HIST_DIV.
-using CaptureHistory = std::int16_t[PIECE_NB][64][6];
+// Capture history: how well a capture did, by whether the opponent attacks
+// the target square (capt_bucket: a defended victim; bucket 0 for all when
+// CAPT_DEF_HIST is off), moving piece, destination and captured piece type.
+// Orders captures together with the victim's value: a capture scores
+// CAPTURE_SCORE + 10 x the victim's value, less the attacker's, plus its
+// history / CAPT_HIST_DIV.
+using CaptureHistory = std::int16_t[2][PIECE_NB][64][6];
+// Whether capture history is split by a defended target (CAPT_DEF_HIST).
+bool capt_def_hist_on();
+// The capture-history bucket of a capture, given the squares the opponent
+// attacks (0 when CAPT_DEF_HIST is off).
+int capt_bucket(Bitboard threats, Move m);
 constexpr int CAPT_HIST_DIV = 8;
 
 inline PieceType captured_type(const Position& pos, Move m) {
@@ -76,7 +83,8 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
 // those all get CAPTURE_SCORE, plus most valuable victim / least valuable
 // attacker. Most of them are never reached (a cutoff comes first), and SEE
 // was most of score_moves' cost.
-void score_tactical(const Position& pos, const MoveList& list, int* scores, const CaptureHistory* capt = nullptr);
+void score_tactical(const Position& pos, const MoveList& list, int* scores, const CaptureHistory* capt = nullptr,
+                    Bitboard threats = 0);
 
 // Moves the highest-scored remaining move to index i and returns it (the
 // first one, if several share the highest score).

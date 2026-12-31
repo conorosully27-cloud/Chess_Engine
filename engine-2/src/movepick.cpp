@@ -48,6 +48,33 @@ TUNE_PARAM(MAIN_ORDER_PCT, 100, 0, 400);
 // 40+0.4 vs 8.17 (3,360 games, LOS 98.4%).
 TUNE_PARAM(RECAPT_ORDER, 500, 0, 4000);
 
+// History-relaxed good-capture test (swarm-ordering, on 8.18): in the main
+// search's capture stage, a capture stays among the good captures (ahead of
+// the quiets) if its SEE is at least -capture_history / GOOD_CAPT_HIST_DIV,
+// so a capture that keeps working despite a small material loss is not
+// pushed behind every quiet move. Only relaxes (the threshold is never above
+// 0); pruning is untouched. 0 = off (8.18). Not tested: too close to the
+// failed capture-history SEE threshold on 8.12 (FAILED_EXPERIMENTS.md).
+TUNE_PARAM(GOOD_CAPT_HIST_DIV, 0, 0, 1024);
+
+// Capture-history weight in capture ordering (swarm-ordering, on 8.20):
+// the capture history added to MVV-LVA is scaled by CAPT_ORDER_PCT percent
+// (history / CAPT_HIST_DIV at 100). At 200 a well-proven capture can pass
+// one of a larger victim. Ordering only (pruning and reductions read the
+// raw history). 100 = off. 200: +3.1 vs 8.20 but 0.0 vs 8.21 at 40+0.4, FAILED_EXPERIMENTS.md.
+TUNE_PARAM(CAPT_ORDER_PCT, 100, 0, 800);
+
+// Defended-victim capture history (swarm-ordering, on 8.22): capture
+// history learns captures onto a square the opponent attacks apart from
+// those onto an unattacked one, so taking a defended piece and taking a
+// hanging one are rated separately. 0 = off (8.22: one table). 8.23: +6.8
+// vs 8.22 at 40+0.4 (1,936 games, H1, LOS 99.4%).
+TUNE_PARAM(CAPT_DEF_HIST, 1, 0, 1);
+
+bool capt_def_hist_on() { return CAPT_DEF_HIST != 0; }
+
+int capt_bucket(Bitboard threats, Move m) { return CAPT_DEF_HIST ? int((threats >> m.to()) & 1) : 0; }
+
 namespace {
 // The square the opponent's last move went to, or -1 after a null move or at the start.
 int recapture_square(const Position& pos) {
@@ -127,7 +154,7 @@ void score_moves(const Position& pos, const MoveList& list, int* scores, Move tt
   }
 }
 
-void score_tactical(const Position& pos, const MoveList& list, int* scores, const CaptureHistory* capt) {
+void score_tactical(const Position& pos, const MoveList& list, int* scores, const CaptureHistory* capt, Bitboard threats) {
   const int recapt_sq = recapture_square(pos);
   for (int i = 0; i < list.count; i++) {
     const Move m = list.moves[i];
@@ -136,7 +163,11 @@ void score_tactical(const Position& pos, const MoveList& list, int* scores, cons
       const Piece piece = pos.piece_on(m.from());
       const PieceType victim = captured_type(pos, m);
       mvv_lva = ORDER_VALUE[victim] * 10 - ORDER_VALUE[type_of(piece)];
-      if (capt) mvv_lva += (*capt)[piece][m.to()][victim] / CAPT_HIST_DIV;
+      if (capt)
+      {
+        const int h = (*capt)[capt_bucket(threats, m)][piece][m.to()][victim];
+        mvv_lva += CAPT_ORDER_PCT == 100 ? h / CAPT_HIST_DIV : h * int(CAPT_ORDER_PCT) / (100 * CAPT_HIST_DIV);
+      }
       if (int(m.to()) == recapt_sq) mvv_lva += RECAPT_ORDER;
     }
     if (!m.is_promotion()) scores[i] = CAPTURE_SCORE + mvv_lva;
@@ -224,7 +255,7 @@ Move MovePicker::next() {
       [[fallthrough]];
     case GEN_CAPTURES:
       generate<CAPTURES>(pos_, captures_);
-      score_tactical(pos_, captures_, capture_scores_, capt_);
+      score_tactical(pos_, captures_, capture_scores_, capt_, CAPT_DEF_HIST ? threats() : 0);
       stage_ = GOOD_CAPTURES;
       [[fallthrough]];
     case GOOD_CAPTURES:
@@ -233,7 +264,12 @@ Move MovePicker::next() {
         if (capture_scores_[next_capture_] < 0) break;  // the rest are losing promotions: after the quiet moves
         next_capture_++;
         if (m == tt_move_) continue;
-        if (!m.is_promotion() && !pos_.see_ge(m, 0)) {
+        int see_min = 0;
+        if (GOOD_CAPT_HIST_DIV && capt_ && !m.is_promotion())
+          see_min = std::min(0, -int((*capt_)[capt_bucket(CAPT_DEF_HIST ? threats() : 0, m)][pos_.piece_on(m.from())][m.to()]
+                                                [captured_type(pos_, m)]) /
+                                    std::max(1, int(GOOD_CAPT_HIST_DIV)));
+        if (!m.is_promotion() && !pos_.see_ge(m, see_min)) {
           bad_captures_.add(m);  // loses material: after the quiet moves
           continue;
         }

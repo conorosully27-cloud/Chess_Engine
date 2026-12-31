@@ -7,6 +7,18 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Failed: capture history weighted 200% in capture ordering (Dec 30, swarm-ordering)
+
+`CAPT_ORDER_PCT` 200 (commit 4547746): vs 8.20 stopped for 8.21 at 2,880 games, +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64; vs 8.21 stopped for 8.22 at 1,380 games, +101 -101 =1178, 0.0 +/- 6.4, LOS 50.0%, LLR -1.16. Switched off (100). Details in FAILED_EXPERIMENTS.md.
+
+## Failed: quiescence capture history (Dec 29, swarm-ordering)
+
+`QS_CAPT_BONUS` 100 (commit dd20d45): vs 8.18 +6.4 +/- 7.1 at 980 games (stopped for 8.19); vs 8.19 stopped for 8.20 at 1,320 games, +97 -101 =1122, -1.1 +/- 6.6, LOS 37.7%, LLR -1.55. Switched off (0). Details in FAILED_EXPERIMENTS.md.
+
+## Dropped untested: history-relaxed good-capture test (Dec 28, swarm-ordering)
+
+`GOOD_CAPT_HIST_DIV` 128 (commit 0a9adb9, bench 915785 on 8.18) was stopped at 0 games: it is the relax half of the failed capture-history SEE threshold on 8.12 (FAILED_EXPERIMENTS.md). Switched off (0); bench 912657. Replaced by quiescence capture history (`QS_CAPT_BONUS`).
+
 ## Accepted: recapture ordering = 8.18 (Dec 28, swarm-ordering)
 
 `RECAPT_ORDER` 500 vs 8.17 at 40+0.4, SPRT [0, 5]: passed under the LOS rule at 3,360 games, +261 -220 =2879, **+4.2 +/- 3.9** Elo, LOS 98.4%, LLR 2.20, Ptnml [2, 156, 1324, 195, 3] (`~/matches/recapt-817-ltc.log`). Earlier vs 8.16 it was stopped without a verdict at 5,660 games (+1.5 +/- 3.2, LOS 83.0%, LLR -1.86) when 8.17 came out. Bench 912657; with `RECAPT_ORDER` 0 it is 964119 (8.17).
@@ -268,12 +280,19 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 24): SPSA of 14 pruning/extension values** (30+0.3, 6,000 pairs on 8.12; swarm-pruning `6c73bf3`, reverted): stopped by the owner vs 8.14, -7.6 +/- 10.9 at 780 games at 8+0.08, and +0.3 +/- 4.7 at 2,618 games at 40+0.4, LLR -1.92 (see FAILED_EXPERIMENTS.md).
 
-**Current best: ChessMcEngineFace 8.22** (Dec 30) = 8.21 plus check SEE
+**Current best: ChessMcEngineFace 8.23** (Dec 31) = 8.22 plus
+defended-victim capture history (`CAPT_DEF_HIST` 1, `src/movepick.cpp` and
+`src/search.cpp`: capture history split by whether the opponent attacks the
+target square). Bench **747093**. Vs 8.22 at 40+0.4, SPRT [0, 5]: **H1** at
+1,936 games, +158 -120 =1658, **+6.8 +/- 5.3**, LOS 99.4%, LLR 3.00. New
+experiments go on top of 8.23.
+
+**Previous best: ChessMcEngineFace 8.22** (Dec 30) = 8.21 plus check SEE
 pruning (`CHECK_SEE_MARGIN` 120, `src/search.cpp`: within SEE-pruning depth,
 a checking move whose SEE loses more than 120 cp per ply of depth is pruned;
 checks were exempt before). Bench **798629**. Vs 8.21 at 40+0.4, SPRT
 [0, 5]: **H1** at 1,328 games, +101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%,
-LLR 3.05. New experiments go on top of 8.22.
+LLR 3.05.
 
 **Previous best: ChessMcEngineFace 8.21** (Dec 29) = 8.20 plus a
 late-capture limit in quiescence (`QS_LATE_LIMIT` 3, `src/search.cpp`: out

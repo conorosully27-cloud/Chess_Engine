@@ -5,6 +5,19 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 8.23: defended-victim capture history
+
+8.22 plus one move-ordering change (`src/movepick.cpp`, `src/search.cpp`,
+`CAPT_DEF_HIST` 1, own design, `claude/swarm-ordering`): capture history
+gets a second half for captures onto a square the opponent attacks, so
+taking a defended piece and taking a hanging one learn apart (ordering,
+capture reductions, quiescence pruning and its bonus all read the matching
+half). Bench **747093** (8.22: 798629).
+
+Vs 8.22 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,936 games,
++158 -120 =1658, **+6.8 +/- 5.3**, LOS 99.4%, LLR 3.00, pentanomial
+[0, 91, 751, 123, 3].
+
 ## 8.22: check SEE pruning
 
 8.21 plus one search change (`src/search.cpp`, `CHECK_SEE_MARGIN` 120, own

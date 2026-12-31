@@ -301,6 +301,18 @@ TUNE_PARAM(LOW_PLY_HIST, 200, 0, 800);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
+// Quiescence capture history (swarm-ordering, on 8.18): a capture that
+// causes a beta cutoff in quiescence (not in check) gets QS_CAPT_BONUS on its
+// capture history, with the same gravity as the main search's update, so the
+// many quiescence results also teach the capture ordering. The main search's
+// depth-1 bonus is 294. 0 = off (8.18).
+// Continuation history for quiescence evasions (swarm-ordering, on 8.20):
+// in check in quiescence, the evasions are ordered by the main history plus
+// the one- and two-ply continuation histories, as in the main search,
+// instead of the main history alone. Ordering only. 0 = off (8.20). Not
+// tested: bench moved only 871502 -> 871512, too rare to measure.
+TUNE_PARAM(QS_EVASION_CONT, 0, 0, 1);
+TUNE_PARAM(QS_CAPT_BONUS, 0, 0, 1000);  // 100: -1.1 vs 8.19 at 40+0.4, FAILED_EXPERIMENTS.md
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -763,7 +775,7 @@ TimeBudget allocate_time(const SearchLimits& limits, Color us, int move_overhead
 
 void SearchWorker::new_game() {
   std::fill(&history_[0][0][0], &history_[0][0][0] + 4 * COLOR_NB * 64 * 64, std::int16_t(0));
-  std::fill(&capt_history_[0][0][0], &capt_history_[0][0][0] + PIECE_NB * 64 * 6, std::int16_t(0));
+  std::fill(&capt_history_[0][0][0][0], &capt_history_[0][0][0][0] + 2 * PIECE_NB * 64 * 6, std::int16_t(0));
   std::fill(cont_history_.begin(), cont_history_.end(), std::int16_t(0));
   std::fill(pawn_history_.begin(), pawn_history_.end(), std::int16_t(0));
   std::fill(std::begin(counter_moves_), std::end(counter_moves_), Move());
@@ -863,9 +875,10 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
         for (std::int16_t& h : row) h = std::int16_t(h >> HIST_DECAY_SHIFT);  // as Engine 1.6: an arithmetic shift, rounding down
     for (std::int16_t& h : cont_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
     for (std::int16_t& h : pawn_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
-    for (auto& by_piece : capt_history_)
-      for (auto& by_to : by_piece)
-        for (std::int16_t& h : by_to) h = std::int16_t(h >> HIST_DECAY_SHIFT);
+    for (auto& by_bucket : capt_history_)
+      for (auto& by_piece : by_bucket)
+        for (auto& by_to : by_piece)
+          for (std::int16_t& h : by_to) h = std::int16_t(h >> HIST_DECAY_SHIFT);
   }
 
   SearchResult result;
@@ -1218,7 +1231,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         MoveList captures;
         generate_pseudo_legal(pos, captures, true);
         int scores[MoveList::MAX_MOVES];
-        score_tactical(pos, captures, scores, &capt_history_);
+        const Bitboard pc_threats = capt_def_hist_on() ? enemy_attacks(pos) : 0;
+        score_tactical(pos, captures, scores, &capt_history_, pc_threats);
         const int probcut_depth = depth - PROBCUT_REDUCTION;
         for (int i = 0; i < captures.count; i++) {
           const Move move = pick_next(captures, scores, i);
@@ -1300,7 +1314,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     const Piece piece = pos.piece_on(move.from());
     const int bucket = quiet ? hist_bucket(picker.threats(), move) : 0;
     const int bfly = bfly_row(pos.side_to_move(), move);
-    std::int16_t* const capt_entry = move.is_capture() ? &capt_history_[piece][move.to()][captured_type(pos, move)] : nullptr;
+    std::int16_t* const capt_entry =
+        move.is_capture()
+            ? &capt_history_[capt_def_hist_on() ? capt_bucket(picker.threats(), move) : 0][piece][move.to()][captured_type(pos, move)]
+            : nullptr;
     legal++;
 
     // Pruned moves are decided before making them, which is cheaper. None
@@ -1690,9 +1707,11 @@ int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
   int scores[MoveList::MAX_MOVES];
   // Captures: SEE only for those reached (below); evasions: the full ordering.
   if (in_check)
-    score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_, nullptr, nullptr, nullptr,
+    score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_,
+                QS_EVASION_CONT ? cont_row(ply, 1) : nullptr, QS_EVASION_CONT ? cont_row(ply, 2) : nullptr, nullptr,
                 nullptr, enemy_attacks(pos));
-  else score_tactical(pos, moves, scores, &capt_history_);
+  const Bitboard q_threats = !in_check && capt_def_hist_on() ? enemy_attacks(pos) : 0;
+  if (!in_check) score_tactical(pos, moves, scores, &capt_history_, q_threats);
   if (tt_move)
     for (int i = 0; i < moves.count; i++)
       if (moves.moves[i] == tt_move) scores[i] = TT_MOVE_SCORE;
@@ -1716,7 +1735,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
       // Captures that keep failing here: once one capture has been tried,
       // skip those the capture history rates very poorly.
       if (QS_CHIST_PRUNE && legal > 0 &&
-          capt_history_[pos.piece_on(move.from())][move.to()][victim] < -int(QS_CHIST_PRUNE))
+          capt_history_[capt_bucket(q_threats, move)][pos.piece_on(move.from())][move.to()][victim] < -int(QS_CHIST_PRUNE))
         continue;
     }
     if (QS_EVASION_PRUNE && in_check && legal > 0 && !is_mate_score(best_score) && !move.is_capture() &&
@@ -1737,7 +1756,13 @@ int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
         alpha = score;
         best_move = move;
         update_pv(ply, move);
-        if (score >= beta) break;
+        if (score >= beta) {
+          if (QS_CAPT_BONUS && !in_check && move.is_capture()) {
+            std::int16_t& e = capt_history_[capt_bucket(q_threats, move)][pos.piece_on(move.from())][move.to()][captured_type(pos, move)];
+            e = std::int16_t(e + QS_CAPT_BONUS - e * int(QS_CAPT_BONUS) / int(CAPT_HIST_GRAVITY));
+          }
+          break;
+        }
       }
     }
   }
