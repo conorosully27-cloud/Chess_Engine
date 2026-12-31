@@ -43,7 +43,7 @@ TUNE_PARAM(RFP_DEEP_QUAD, 30, 0, 200);
 
 // Futility: at depth <= FUT_DEPTH, skip quiet moves when the static
 // evaluation plus FUT_BASE + FUT_MARGIN per ply can't reach alpha.
-TUNE_PARAM(FUT_DEPTH, 6, 1, 8);
+TUNE_PARAM(FUT_DEPTH, 7, 1, 8);
 TUNE_PARAM(FUT_BASE, -3, -100, 300);
 TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
 // History-aware quiet futility: when > 0, futility is decided per quiet
@@ -66,7 +66,7 @@ TUNE_PARAM(NET_MARGIN_PCT, 100, 50, 150);
 // Late move pruning: at depth <= LMP_DEPTH, after LMP_BASE + depth^2 *
 // LMP_SCALE / 100 quiet moves have been tried, the remaining ones are
 // skipped (4, 7, 12 at depths 1-3).
-TUNE_PARAM(LMP_DEPTH, 5, 1, 10);
+TUNE_PARAM(LMP_DEPTH, 7, 1, 10);
 TUNE_PARAM(LMP_BASE, 3, 0, 12);
 TUNE_PARAM(LMP_SCALE, 69, 25, 300);
 // Improving nodes (see IMPROVING_RFP) keep LMP_IMPROVING_PCT percent of
