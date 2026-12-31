@@ -11,7 +11,7 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
-## Eval-gap reductions reversed (`EVAL_GAP_LMR_DIR` -1), on 8.20 (Dec 2026)
+## Eval-gap reductions reversed (`EVAL_GAP_LMR_DIR` -1), on 8.20, 8.21 and 8.22 (Dec 2026)
 
 **Change** (commit `1fb57ff`, `claude/swarm-worsen`): the opposite of the
 failed eval-gap reduction below. At non-PV nodes whose static eval is 200 cp
@@ -28,7 +28,7 @@ version lost 8 Elo, so reductions at these nodes matter in one direction
 only: more is harmful, less buys nothing measurable. Below the ~80% LOS bar
 to retest on 8.21. Off (`EVAL_GAP_LMR_CP` 0), bench 871502 (= 8.20).
 
-**Retest on 8.21** (owner's rule: tests that edged positive are retested): bench 908111 (908474 off), `~/matches/evalgapless-821-ltc.log`. Stopped at 1,400 games when 8.22 landed: +102 -92 =1206, Elo +2.5 +/- 6.2, LOS 78.6%, LLR -0.01. Edged positive again, so retested on 8.22: `~/matches/evalgapless-822-ltc.log`. Result to follow.
+**Retest on 8.21** (owner's rule: tests that edged positive are retested): bench 908111 (908474 off), `~/matches/evalgapless-821-ltc.log`. Stopped at 1,400 games when 8.22 landed: +102 -92 =1206, Elo +2.5 +/- 6.2, LOS 78.6%, LLR -0.01. Edged positive again, so retested on 8.22 (bench 859087, 798629 off): **H0** at 3,708 games, +248 -244 =3216, **Elo +0.4 +/- 3.7**, LOS 57.9%, LLR -2.95, pentanomial [3, 189, 1467, 191, 4] (`~/matches/evalgapless-822-ltc.log`). Three baselines, about 7,200 games in all, all level: reducing these nodes less is neutral. Off (`EVAL_GAP_LMR_CP` 0), bench 798629 (= 8.22).
 
 ## Eval-gap reductions (`EVAL_GAP_LMR_CP` 200), on 8.20 (Dec 2026)
 
