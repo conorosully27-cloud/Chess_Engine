@@ -631,7 +631,7 @@ TUNE_PARAM(PUSH_LMR, 0, 0, 2);
 TUNE_PARAM(CHECK_CAPT_LMR, 0, 0, 1);
 // Wider history reductions: late quiet moves' history may change their
 // reduction by 2 + LMR_HIST_WIDE plies either way (was at most 2). 0 = off.
-TUNE_PARAM(LMR_HIST_WIDE, 1, 0, 2);
+TUNE_PARAM(LMR_HIST_WIDE, 0, 0, 2);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {

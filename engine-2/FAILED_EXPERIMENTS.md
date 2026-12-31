@@ -11,6 +11,22 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Wider history reductions (`LMR_HIST_WIDE` 1), on 8.22 (Dec 2026)
+
+**Change:** `LMR_HIST_WIDE` 1 (commit `f6d6a37`, now off). A late quiet
+move's history (main + continuation 1, 2, 4) may change its reduction by up
+to 3 plies either way instead of 2. Bench 771734 on; 798629 (= 8.22) off.
+
+**Result:** 40+0.4 vs 8.22, SPRT [0,5]: **H0 after 914 games**, +58 -80
+=776, -8.4 +/- 8.2, LOS 2.3%, LLR -3.08.
+
+**Promise:** 4/10.
+
+**Why it failed:** `LMR_HISTORY` was tuned with the +/-2 limit; the third
+ply mostly adds reduction to moves with very poor history, which still
+hide refutations often enough to cost more than the 3% node saving.
+Retry only with `LMR_HISTORY` retuned alongside.
+
 ## Checking-capture reductions (`CHECK_CAPT_LMR` 1), on 8.21 and 8.22 (Dec 2026)
 
 **Change:** `CHECK_CAPT_LMR` 1 (commit `83af95c`, now off). Late captures
