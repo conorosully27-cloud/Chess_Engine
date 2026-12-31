@@ -5,22 +5,22 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
-## 8.23: defended-victim capture history
+## 9.1 (was 8.23): defended-victim capture history
 
-8.22 plus one move-ordering change (`src/movepick.cpp`, `src/search.cpp`,
+Released as 8.23; renamed 9.1 when 8.22 became 9.0. 9.0 plus one move-ordering change (`src/movepick.cpp`, `src/search.cpp`,
 `CAPT_DEF_HIST` 1, own design, `claude/swarm-ordering`): capture history
 gets a second half for captures onto a square the opponent attacks, so
 taking a defended piece and taking a hanging one learn apart (ordering,
 capture reductions, quiescence pruning and its bonus all read the matching
-half). Bench **747093** (8.22: 798629).
+half). Bench **747093** (9.0: 798629).
 
-Vs 8.22 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,936 games,
+Vs 9.0 (8.22) at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,936 games,
 +158 -120 =1658, **+6.8 +/- 5.3**, LOS 99.4%, LLR 3.00, pentanomial
 [0, 91, 751, 123, 3].
 
-## 8.22: check SEE pruning
+## 9.0 (was 8.22): check SEE pruning, the first version above 3650
 
-8.21 plus one search change (`src/search.cpp`, `CHECK_SEE_MARGIN` 120, own
+Released as 8.22; renamed 9.0 by the owner after the gauntlet below. 8.21 plus one search change (`src/search.cpp`, `CHECK_SEE_MARGIN` 120, own
 design, `claude/swarm-pruning`): checking moves were exempt from every
 pruning rule; now, within SEE-pruning depth, a check whose SEE loses more
 than 120 cp per ply of depth is pruned too. Bench **798629** (8.21: 908474).
@@ -28,6 +28,21 @@ than 120 cp per ply of depth is pruned too. Bench **798629** (8.21: 908474).
 Vs 8.21 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,328 games,
 +101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%, LLR 3.05, pentanomial
 [0, 51, 533, 78, 2].
+
+**Gauntlet: the first cycle above 3650** (Dec 30-31; cloud, 40+0.4, Hash 64,
+1 thread each, 4 games at a time, `scripts/match.sh`'s book, 750 games per
+opponent, `~/matches/822/`). Renamed 9.0 by the owner once the combined
+rating passed 3650:
+
+| opponent (taken as) | result | Elo | pentanomial [0-2] | LOS | performance |
+|---|---|---|---|---|---|
+| Bread 4.0.0 (3625) | +151 -40 =559 | **+51.8 +/- 11.4** | [0, 24, 228, 111, 12] | 100.0% | **3677** |
+| Cataphract 1.5.1 (3653) | +82 -90 =578 | **-3.7 +/- 10.7** | [2, 64, 253, 52, 4] | 24.9% | **3649** |
+| Motor 0.9.0 (3695) | +34 -144 =572 | **-51.3 +/- 10.5** | [3, 125, 227, 19, 1] | 0.0% | **3644** |
+
+Combined (weighted by 1/error squared): **about 3656 +/- 6**. Best result
+yet against all three opponents. Before it: 8.20 about 3641 (Bread +36.3,
+Cataphract -18.5, Motor -69.5) and 8.17 about 3640.
 
 ## 8.21: late-capture limit in quiescence
 
