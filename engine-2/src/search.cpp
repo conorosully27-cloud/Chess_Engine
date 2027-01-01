@@ -648,6 +648,10 @@ TUNE_PARAM(CHECK_CAPT_LMR, 0, 0, 1);
 // Wider history reductions: late quiet moves' history may change their
 // reduction by 2 + LMR_HIST_WIDE plies either way (was at most 2). 0 = off.
 TUNE_PARAM(LMR_HIST_WIDE, 0, 0, 2);
+// Blind cut-node reductions: at a cut node with no table move, late quiet
+// moves get CUT_NOTT_LMR plies more reduction (the refutation is expected
+// but unknown, so no single late quiet is likely to be it). 0 = off.
+TUNE_PARAM(CUT_NOTT_LMR, 1, 0, 2);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -1459,6 +1463,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (pos.in_check()) reduction--;  // a checking move: a ply less
         if (pv_node) reduction--;  // less on the main line
         if (cut_node) reduction += CUT_NODE_LMR;  // a refutation is expected: the late moves matter less
+        if (CUT_NOTT_LMR && cut_node && !tt_move) reduction += CUT_NOTT_LMR;  // and nothing remembered points to it
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         else if (COUNTER_LMR && move == counter_move) reduction -= COUNTER_LMR;  // the reply that refuted this move before
