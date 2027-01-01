@@ -634,7 +634,7 @@ TUNE_PARAM(FUT_IMPROVING, 0, 0, 200);  // dropped untested (12 games vs 8.22); F
 // REFUTER_SAFE: the killers and the countermove (moves that refuted a
 // sibling here, or this very reply) are exempt from history pruning: their
 // global history can be poor while they are right in this spot. 0 = off (9.3).
-TUNE_PARAM(REFUTER_SAFE, 0, 0, 1);
+TUNE_PARAM(REFUTER_SAFE, 1, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_COLLISION_MARGIN: protects deep current-generation TT entries from being
 // clobbered by much shallower writes from colliding keys (127 = always replace).
