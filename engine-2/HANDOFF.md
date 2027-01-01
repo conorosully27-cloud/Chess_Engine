@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Accepted: non-improving LMR from move 3 = 9.4 (Jan 1)
+
+`IMPROVING_LMR_MOVE` 10 -> 3 (`imp-lmr-93`) vs 9.3 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores): released under the LOS rule at **2,242 games**, +210 -167 =1865, **+6.66 +/- 5.48** Elo, LOS 99.14%, LLR +1.39, Ptnml [4, 125, 821, 166, 5]. Bench **655859** (9.3: 661776; `bench 14`: -10.1% nodes).
+
 ## Accepted: non-improving LMP tightening = 9.3 (Jan 1)
 
 `LMP_NOT_IMP_PCT` 70 (`lmp-not-imp-92`) vs 9.2 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores): released under the LOS rule at **1,960 games**, +195 -165 =1600, **+5.32 +/- 6.13** Elo, LOS 95.55%, LLR +0.88, Ptnml [6, 114, 713, 138, 9] (includes 13 vs 3 laptop-sleep forfeits against 9.3; clean 1,944 games: +192 -152 =1600, ~+7.2 Elo). Bench **661776** (9.2: 723468).
