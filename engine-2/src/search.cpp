@@ -773,7 +773,7 @@ TimeBudget allocate_time(const SearchLimits& limits, Color us, int move_overhead
 
 void SearchWorker::new_game() {
   std::fill(&history_[0][0][0], &history_[0][0][0] + 4 * COLOR_NB * 64 * 64, std::int16_t(0));
-  std::fill(&capt_history_[0][0][0][0], &capt_history_[0][0][0][0] + 2 * PIECE_NB * 64 * 6, std::int16_t(0));
+  std::fill(&capt_history_[0][0][0][0], &capt_history_[0][0][0][0] + 4 * PIECE_NB * 64 * 6, std::int16_t(0));
   std::fill(cont_history_.begin(), cont_history_.end(), std::int16_t(0));
   std::fill(pawn_history_.begin(), pawn_history_.end(), std::int16_t(0));
   std::fill(std::begin(counter_moves_), std::end(counter_moves_), Move());

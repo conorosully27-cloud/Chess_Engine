@@ -50,11 +50,12 @@ using ContHistoryRow = const std::int16_t*;
 
 // Capture history: how well a capture did, by whether the opponent attacks
 // the target square (capt_bucket: a defended victim; bucket 0 for all when
-// CAPT_DEF_HIST is off), moving piece, destination and captured piece type.
+// CAPT_DEF_HIST is off) and, with CAPT_FROM_HIST, the start square (an
+// attacked attacker: buckets 2-3), moving piece, destination and captured piece type.
 // Orders captures together with the victim's value: a capture scores
 // CAPTURE_SCORE + 10 x the victim's value, less the attacker's, plus its
 // history / CAPT_HIST_DIV.
-using CaptureHistory = std::int16_t[2][PIECE_NB][64][6];
+using CaptureHistory = std::int16_t[4][PIECE_NB][64][6];
 // Whether capture history is split by a defended target (CAPT_DEF_HIST).
 bool capt_def_hist_on();
 // The capture-history bucket of a capture, given the squares the opponent

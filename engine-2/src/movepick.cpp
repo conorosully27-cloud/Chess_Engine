@@ -73,7 +73,16 @@ TUNE_PARAM(CAPT_DEF_HIST, 1, 0, 1);
 
 bool capt_def_hist_on() { return CAPT_DEF_HIST != 0; }
 
-int capt_bucket(Bitboard threats, Move m) { return CAPT_DEF_HIST ? int((threats >> m.to()) & 1) : 0; }
+// Threatened-attacker capture history (swarm-ordering, on 9.3): with
+// CAPT_DEF_HIST, capture history also learns captures by a piece the
+// opponent attacks (a capture that also escapes) apart from the rest, as
+// main history's threat buckets do for quiet moves. 0 = off (9.3).
+TUNE_PARAM(CAPT_FROM_HIST, 1, 0, 1);
+
+int capt_bucket(Bitboard threats, Move m) {
+  if (!CAPT_DEF_HIST) return 0;
+  return int((threats >> m.to()) & 1) + (CAPT_FROM_HIST ? 2 * int((threats >> m.from()) & 1) : 0);
+}
 
 namespace {
 // The square the opponent's last move went to, or -1 after a null move or at the start.
