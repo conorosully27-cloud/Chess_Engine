@@ -221,6 +221,84 @@ run, finishing at exactly 50% with a symmetric pentanomial. The newer
 net probably already gives the side that is better enough confidence,
 so the bias adds nothing. It also made the combined candidate no better
 (entry below).
+## Non-improving futility tightening (`FUT_NOT_IMP_CP` 60), on 9.3 (Jan 2027)
+
+**Change** (branch `fut-not-imp-93`, commit `aecbf15`): when static eval is not
+improving over two plies ago, subtract 60 cp from the quiet futility value
+`fut_value` (same `!improving` pattern as 9.3's `LMP_NOT_IMP_PCT` 70). Bench
+693608 (9.3: 661776; `bench 14`: 2720190 vs 2924035). (An earlier A+B+C bundle
+with `THREAT_ESC_LMR` 1 and `PAWN_7TH_LMR` 1 on `abc-93` was stopped early at
+~650 games around flat/+1 after bench-14 ablation showed `THREAT_ESC_LMR` bloated
+nodes +14.2%.)
+
+**Result:** vs 9.3 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores):
+stopped by the owner at **524 games**, +35 -44 =445, **-5.97 +/- 11.39 Elo**,
+LOS 15.20%, LLR -0.39 (-13.2%), Ptnml [0, 41, 191, 28, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** unlike `LMP_NOT_IMP_PCT` (which only drops the worst-ordered
+late quiets), tightening node-wide `fut_value` prunes *every* quiet move at the
+node — including killers and top-history quiets — too aggressively.
+
+## Perf & quiesce TT-aging bundle (`perf-823-audit`), on 9.2 (Dec 2026)
+
+**Change** (branch `perf-823-audit`, commit `51841cb`): lazy `enemy_attacks()`
+guards in `quiesce()`/`ProbCut`/`MovePicker::GEN_CAPTURES`, skip duplicate
+`see_ge()` on good captures in `negamax()`, move capture futility ahead of SEE,
+early `break` at `QS_LATE_LIMIT`, reuse check hint in `skip_quiets_`, scale
+`eval_cache` from 512 KiB to 2 MiB with prefetch, and add `tte->gen() != tt_.gen()`
+to `quiesce()` TT stores. Bench 723468 (unchanged from 9.2).
+
+**Result:** vs 9.2 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores):
+stopped by the owner at **3,210 games**, +273 -270 =2667, **+0.32 +/- 4.50 Elo**,
+LOS 55.63%, LLR -0.22 (-7.4%), Ptnml [5, 204, 1183, 209, 4].
+
+**Prior:** 6/10.
+
+**Commentary:** dead flat at 40+0.4. NNUE (`apply` + `output_squared_fine`)
+already dominates CPU time (~39%) and L3 bandwidth, so the 2 MiB `eval_cache`
+and search micro-opts did not produce a measurable net Elo gain at blitz TC.
+
+## Late-capture reductions (LATE_CAPT_LMR 3), on 9.1 / 8.23 (Dec 2026)
+
+**Change** (`LATE_CAPT_LMR` 3, commit `314b832` on `claude/swarm-tm-corr`): in
+the main search's capture LMR, a capture searched after 3 other captures have
+already been tried at the node gets 1 ply more reduction (the main-search
+counterpart to 8.21's `QS_LATE_LIMIT` 3). Bench 725162 (off: 747093).
+
+**Result:** vs 9.1 (8.23) at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop,
+16 cores): stopped by the owner at **7,936 games**, +670 -634 =6632,
+**+1.58 +/- 2.82 Elo**, LOS 86.29%, LLR -2.22 (-75.3%), Ptnml
+[9, 486, 2944, 518, 11].
+
+**Prior:** 6/10.
+
+**Commentary:** likely slightly positive (~+1 to +1.5 Elo), but well below the
+[0, 5] threshold and trending to H0 after nearly 8,000 LTC games. Capture LMR
+(`CAPT_LMR_BASE` / `CAPT_LMR_HISTORY`) and `CAPT_DEF_HIST` already reduce late
+captures heavily enough that an extra flat ply after 3 captures adds too little.
+
+## Capture history weighted 200% in capture ordering, on 8.20 / 8.21 (Dec 2026)
+
+**Change** (`CAPT_ORDER_PCT` 200, commit `4547746`, swarm-ordering): the capture history added to MVV-LVA in capture ordering counts double (history * 2 / `CAPT_HIST_DIV` instead of history / `CAPT_HIST_DIV`), so learned capture success can override more of the victim/attacker order. Bench 872685 on 8.20, 828959 on 8.21.
+
+**Result:** vs 8.20 at 40+0.4, SPRT [0, 5], stopped for 8.21 at 2,880 games: +228 -202 =2450, +3.1 +/- 4.4, LOS 91.9%, LLR 0.64, Ptnml [0, 156, 1106, 174, 4] (it was -6 at 280 games and climbed). Retested vs 8.21: stopped for 8.22 (now 9.0) at 1,380 games, +101 -101 =1178, **0.0 +/- 6.4**, LOS 50.0%, LLR -1.16, Ptnml [1, 79, 531, 77, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** the late gain vs 8.20 did not carry to 8.21. The victim value already dominates capture order, and the capture history mostly reorders captures of equal victims, where doubling it changes little. The main-history 200%/50% and reply-history 200%/50% weightings failed the same way.
+
+## Quiescence capture history, on 8.18 / 8.19 (Dec 2026)
+
+**Change** (`QS_CAPT_BONUS` 100, commit `dd20d45`, swarm-ordering): a capture that causes a beta cutoff in quiescence (not in check) gets +100 on its capture history (main search's gravity; the main search's depth-1 bonus is 294), so quiescence results also teach the capture ordering. Bench 892068 on 8.18, 876804 on 8.19.
+
+**Result:** vs 8.18 at 40+0.4, SPRT [0, 5], stopped for 8.19 at 980 games: +71 -53 =856, +6.4 +/- 7.1, LOS 96.0%, LLR 1.47. Restarted vs 8.19 at 40+0.4: stopped for 8.20 at 1,320 games, +97 -101 =1122, **-1.1 +/- 6.6**, LOS 37.7%, LLR -1.55, Ptnml [1, 79, 505, 73, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** the early lead vs 8.18 did not hold on 8.19 (correction-history cap). Quiescence cutoffs are shallow and plentiful, so their bonus may swamp the deeper main-search signal in the shared table.
+
 ## Cut-node LMP, on 8.20 (Dec 2026)
 
 LMP_CUT_PCT 75 (swarm-pruning `b91c0e4`, switched off; bench 1019864, off
