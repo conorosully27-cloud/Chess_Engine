@@ -46,6 +46,17 @@ TUNE_PARAM(RFP_DEEP_QUAD, 30, 0, 200);
 TUNE_PARAM(FUT_DEPTH, 7, 1, 8);
 TUNE_PARAM(FUT_BASE, -3, -100, 300);
 TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
+// Non-improving futility: when static eval is not improving over two plies ago,
+// tighten the quiet futility margin by FUT_NOT_IMP_CP centipawns. 0 = off (9.3).
+TUNE_PARAM(FUT_NOT_IMP_CP, 60, 0, 200);
+// Threat-escape LMR: when a quiet non-pawn/non-king move leaves an enemy-attacked
+// square for an unattacked square (hist_bucket == 2), reduce it THREAT_ESC_LMR
+// plies less. 0 = off (9.3).
+TUNE_PARAM(THREAT_ESC_LMR, 1, 0, 2);
+// 7th-rank pawn push protection: a quiet pawn push to the 7th rank is spared
+// from quiet futility / LMP / history pruning and reduced PAWN_7TH_LMR plies less.
+// 0 = off (9.3).
+TUNE_PARAM(PAWN_7TH_LMR, 1, 0, 2);
 // History-aware quiet futility: when > 0, futility is decided per quiet
 // move, the margin raised by the move's quiet history (main + continuation,
 // as in history pruning) / FUT_HIST_DIV, clamped to +/-FUT_HIST_CLAMP cp, so
@@ -1268,7 +1279,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const bool prune_node = (!pv_node || (PV_PRUNE && ply > 0)) && !in_check;
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
   const bool fut_node = prune_node && depth <= FUT_DEPTH;
-  const int fut_value = static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth);
+  const int fut_value = static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth) - (improving ? 0 : int(FUT_NOT_IMP_CP));
   // With FUT_HIST_DIV, `futile` means even the best history can't save a
   // quiet move here; fut_per_move means each quiet move is tested on its own.
   const bool futile = fut_node && fut_value + (FUT_HIST_DIV ? FUT_HIST_CLAMP : 0) <= alpha;
@@ -1311,6 +1322,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     if (skipping && std::find(root_skip_.begin(), root_skip_.end(), move) != root_skip_.end()) continue;
     const bool quiet = !move.is_capture() && !move.is_promotion();
     const Piece piece = pos.piece_on(move.from());
+    const bool pawn_7th = PAWN_7TH_LMR && quiet && type_of(piece) == PAWN &&
+                          (color_of(piece) == WHITE ? rank_of(move.to()) == 6 : rank_of(move.to()) == 1);
     const int bucket = quiet ? hist_bucket(picker.threats(), move) : 0;
     const int bfly = bfly_row(pos.side_to_move(), move);
     std::int16_t* const capt_entry =
@@ -1329,12 +1342,12 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       };
       // Once one quiet move is pruned by these two rules, every later one is
       // too: the picker skips generating/scoring remaining quiets.
-      if (futile && quiet && !gives_check()) {
+      if (futile && quiet && !pawn_7th && !gives_check()) {
         picker.skip_quiets();
         continue;
       }
       // Late move pruning: moves ordered this late almost never matter here.
-      if (prune_late && quiet && !gives_check() && ++quiets_tried > lmp_quiets) {
+      if (prune_late && quiet && !pawn_7th && !gives_check() && ++quiets_tried > lmp_quiets) {
         picker.skip_quiets();
         continue;
       }
@@ -1348,13 +1361,13 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
                         (cont4 ? cont4[index] : 0);
       }
       // History-aware quiet futility (FUT_HIST_DIV): this move alone.
-      if (fut_per_move && quiet &&
+      if (fut_per_move && quiet && !pawn_7th &&
           fut_value + std::clamp(quiet_history / int(FUT_HIST_DIV ? FUT_HIST_DIV : 1), -int(FUT_HIST_CLAMP), int(FUT_HIST_CLAMP)) <= alpha &&
           !gives_check())
         continue;
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
-      if (prune_node && quiet && depth <= HIST_PRUNE_DEPTH &&
+      if (prune_node && quiet && !pawn_7th && depth <= HIST_PRUNE_DEPTH &&
           quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check())
         continue;
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
@@ -1436,6 +1449,9 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
+        if (THREAT_ESC_LMR && bucket == 2 && type_of(piece) != PAWN && type_of(piece) != KING)
+          reduction -= THREAT_ESC_LMR;  // escaping an attacked square to a safe one
+        if (pawn_7th) reduction -= PAWN_7TH_LMR;  // pushing a pawn to the 7th rank
         if (PASSED_LMR && type_of(piece) == PAWN) {
           const Color us = color_of(piece);
           const int rel_rank = us == WHITE ? rank_of(move.to()) : 7 - rank_of(move.to());
