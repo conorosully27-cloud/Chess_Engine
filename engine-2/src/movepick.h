@@ -54,7 +54,7 @@ using ContHistoryRow = const std::int16_t*;
 // Orders captures together with the victim's value: a capture scores
 // CAPTURE_SCORE + 10 x the victim's value, less the attacker's, plus its
 // history / CAPT_HIST_DIV.
-using CaptureHistory = std::int16_t[2][PIECE_NB][64][6];
+using CaptureHistory = std::int16_t[4][PIECE_NB][64][6];  // buckets 2-3: CAPT_FROM_HIST
 // Whether capture history is split by a defended target (CAPT_DEF_HIST).
 bool capt_def_hist_on();
 // The capture-history bucket of a capture, given the squares the opponent

@@ -84,6 +84,10 @@ TUNE_PARAM(LMP_NOT_IMP_PCT, 70, 25, 100);
 // the node is probably an all node in disguise, so late move pruning keeps
 // only LMP_CUT_PCT percent of its usual quiet-move count there. 0 = off (8.20).
 TUNE_PARAM(LMP_CUT_PCT, 0, 0, 100);
+// Noisy-hash-move LMP (swarm-worsen): when the hash move is a capture or a
+// promotion, late move pruning keeps only LMP_TT_NOISY_PCT percent of its
+// quiet-move count (min 1). 100 = off.
+TUNE_PARAM(LMP_TT_NOISY_PCT, 75, 25, 100);
 
 // SEE pruning: at depth <= SEE_PRUNE_DEPTH, moves that lose more than this
 // much material on their square (static exchange) are skipped. Quiet moves
@@ -331,6 +335,10 @@ TUNE_PARAM(SINGULAR_MARGIN, 12, 5, 80);
 // the hash move is searched a ply shallower.
 TUNE_PARAM(DOUBLE_EXT_MARGIN, 20, 0, 100);
 TUNE_PARAM(DOUBLE_EXT_MAX, 6, 0, 20);
+// PV double extension (swarm-pruning): on the main line too, a hash move whose
+// alternatives fall PV_DOUBLE_EXT_MARGIN short of the singular bound is
+// extended two plies; counts toward DOUBLE_EXT_MAX. 0 = off.
+TUNE_PARAM(PV_DOUBLE_EXT_MARGIN, 60, 0, 400);
 // Triple extension: a double-extended hash move that is quiet, and whose
 // alternatives fall short by more than TRIPLE_EXT_MARGIN, gets three
 // plies; it counts toward DOUBLE_EXT_MAX. 0 = off (8.10).
@@ -439,6 +447,9 @@ TUNE_PARAM(CORR_MAX_WEIGHT, 15, 4, 64);
 // that swings the score by hundreds says little about the evaluation of
 // similar positions. 0 = no cap (8.18). On in 8.19.
 TUNE_PARAM(CORR_ERROR_CAP_CP, 150, 0, 2000);
+// Exact-result correction weight (swarm-tm-corr): results with an exact bound
+// teach the correction histories CORR_EXACT_PCT percent faster. 0 = off.
+TUNE_PARAM(CORR_EXACT_PCT, 50, 0, 200);
 TUNE_PARAM(CORR_NON_PAWN_RATE, 20, 5, 100);
 // The last-two-moves table, far sparser, learns at CORR_CONT_RATE percent
 // and is held within +/-CORR_CONT_LIMIT_CP (the cautious version from 4.0,
@@ -592,6 +603,9 @@ TUNE_PARAM(KILLER_RESET, 0, 0, 1);  // stopped near-H0 vs 8.17
 // capture, pawn move or null move), raise alpha to the draw score: the
 // repetition is ours to take. 0 = off (8.10).
 TUNE_PARAM(UPCOMING_REP, 0, 0, 1);
+// REFUTER_SAFE (swarm-counter): the killers and the countermove are exempt
+// from history pruning. 0 = off.
+TUNE_PARAM(REFUTER_SAFE, 1, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_COLLISION_MARGIN: protects deep current-generation TT entries from being
 // clobbered by much shallower writes from colliding keys (127 = always replace).
@@ -626,6 +640,9 @@ TUNE_PARAM(ASP_TREND_PCT, 0, 0, 100);
 TUNE_PARAM(OPT_MAX, 0, 0, 100);
 TUNE_PARAM(OPT_SCALE, 150, 20, 600);
 TUNE_PARAM(OPT_MAT_BASE, 40, 0, 400);
+// Blind cut-node reductions (swarm-lmr): at a cut node with no table move,
+// late quiet moves get CUT_NOTT_LMR plies more reduction. 0 = off.
+TUNE_PARAM(CUT_NOTT_LMR, 1, 0, 2);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
@@ -773,7 +790,7 @@ TimeBudget allocate_time(const SearchLimits& limits, Color us, int move_overhead
 
 void SearchWorker::new_game() {
   std::fill(&history_[0][0][0], &history_[0][0][0] + 4 * COLOR_NB * 64 * 64, std::int16_t(0));
-  std::fill(&capt_history_[0][0][0][0], &capt_history_[0][0][0][0] + 2 * PIECE_NB * 64 * 6, std::int16_t(0));
+  std::fill(&capt_history_[0][0][0][0], &capt_history_[0][0][0][0] + 4 * PIECE_NB * 64 * 6, std::int16_t(0));
   std::fill(cont_history_.begin(), cont_history_.end(), std::int16_t(0));
   std::fill(pawn_history_.begin(), pawn_history_.end(), std::int16_t(0));
   std::fill(std::begin(counter_moves_), std::end(counter_moves_), Move());
@@ -1277,7 +1294,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
   const int lmp_quiets_imp = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100
                                        : std::max(1, lmp_quiets_base * int(LMP_NOT_IMP_PCT) / 100);
-  const int lmp_quiets = LMP_CUT_PCT && cut_node ? std::max(1, lmp_quiets_imp * int(LMP_CUT_PCT) / 100) : lmp_quiets_imp;
+  const int lmp_quiets_cut = LMP_CUT_PCT && cut_node ? std::max(1, lmp_quiets_imp * int(LMP_CUT_PCT) / 100) : lmp_quiets_imp;
+  const int lmp_quiets = LMP_TT_NOISY_PCT < 100 && tt_move && (tt_move.is_capture() || tt_move.is_promotion())
+                             ? std::max(1, lmp_quiets_cut * int(LMP_TT_NOISY_PCT) / 100)
+                             : lmp_quiets_cut;
   const bool see_prune = prune_node && depth <= SEE_PRUNE_DEPTH;
   int quiets_tried = 0;
   std::uint16_t quiets_searched[MoveList::MAX_MOVES];  // (bucket << 13) | (bfly_row * 64 + to)
@@ -1355,7 +1375,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
       if (prune_node && quiet && depth <= HIST_PRUNE_DEPTH &&
-          quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check())
+          quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check() &&
+          !(REFUTER_SAFE && (move == killer1 || move == killer2 || move == counter_move)))
         continue;
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
       if (see_prune) {
@@ -1387,7 +1408,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (score < singular_beta) {
         extension = 1;
         if (!pv_node && score < singular_beta - DOUBLE_EXT_MARGIN && double_exts_[ply] < DOUBLE_EXT_MAX) extension = 2;
-        if (extension == 2 && TRIPLE_EXT_MARGIN && !move.is_capture() && !move.is_promotion() &&
+        if (PV_DOUBLE_EXT_MARGIN && pv_node && score < singular_beta - int(PV_DOUBLE_EXT_MARGIN) &&
+            double_exts_[ply] < DOUBLE_EXT_MAX)
+          extension = 2;
+        if (extension == 2 && !pv_node && TRIPLE_EXT_MARGIN && !move.is_capture() && !move.is_promotion() &&
             score < singular_beta - TRIPLE_EXT_MARGIN)
           extension = 3;  // nothing else comes anywhere near: look much deeper
       } else if (singular_beta >= beta) {
@@ -1433,6 +1457,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         if (pos.in_check()) reduction--;  // a checking move: a ply less
         if (pv_node) reduction--;  // less on the main line
         if (cut_node) reduction += CUT_NODE_LMR;  // a refutation is expected: the late moves matter less
+        if (CUT_NOTT_LMR && cut_node && !tt_move) reduction += CUT_NOTT_LMR;  // and nothing remembered points to it
         if (tt_move.is_capture() || tt_move.is_promotion()) reduction += TT_NOISY_LMR;  // the best move here is likely tactical
         if (move == killer1 || move == killer2) reduction--;  // less for moves that refuted others
         if (move.from() == threat_sq) reduction -= THREAT_LMR;  // the piece the opponent threatens
@@ -1624,7 +1649,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (!in_check && !excluding && !best_move.is_capture() && !best_move.is_promotion() && !is_mate_score(best_score) &&
       !(bound == BOUND_LOWER && best_score <= static_eval) && !(bound == BOUND_UPPER && best_score >= static_eval)) {
     const CorrEntries corr = corr_entries(pos, ply);
-    const int weight = std::min(depth + 1, CORR_MAX_WEIGHT);
+    int weight = std::min(depth + 1, CORR_MAX_WEIGHT);
+    if (CORR_EXACT_PCT && bound == BOUND_EXACT) weight = weight * (100 + int(CORR_EXACT_PCT)) / 100;
     int error = (best_score - raw_eval) * CORR_GRAIN - corr.total();
     if (CORR_ERROR_CAP_CP) error = std::clamp(error, -int(CORR_ERROR_CAP_CP) * CORR_GRAIN, int(CORR_ERROR_CAP_CP) * CORR_GRAIN);
     for (int i = 0; i < CORR_TABLES; i++) {
