@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Accepted: non-improving LMP tightening = 9.3 (Jan 1)
+
+`LMP_NOT_IMP_PCT` 70 (`lmp-not-imp-92`) vs 9.2 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores): released under the LOS rule at **1,960 games**, +195 -165 =1600, **+5.32 +/- 6.13** Elo, LOS 95.55%, LLR +0.88, Ptnml [6, 114, 713, 138, 9] (includes 13 vs 3 laptop-sleep forfeits against 9.3; clean 1,944 games: +192 -152 =1600, ~+7.2 Elo). Bench **661776** (9.2: 723468).
+
 ## Accepted: deeper quiet pruning = 9.2 (Dec 31)
 
 `LMP_DEPTH` 5 -> 7 and `FUT_DEPTH` 6 -> 7 (`deeper-pruning-91`) vs 9.1 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores, two legs combined): released under the LOS rule at **2,310 games**, +210 -174 =1926, **+5.42 +/- 5.27** Elo, LOS 97.81%, LLR +1.16, Ptnml [0, 138, 847, 166, 4]. Bench **723468** (9.1: 747093).
