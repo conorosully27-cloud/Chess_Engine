@@ -5,6 +5,39 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 9.3: non-improving late move pruning (`LMP_NOT_IMP_PCT` 70)
+
+9.2 plus tighter late move pruning when the position is not improving
+(`src/search.cpp`, `LMP_NOT_IMP_PCT` 70): when static evaluation is not above
+the one two plies earlier, LMP keeps 70% of its usual quiet-move count (min 1)
+before pruning (depths 1-7: 4->3, 5->4, 9->6, 14->10, 20->14, 27->19, 36->25).
+Bench **661776** (9.2: 723468, -8.5% nodes).
+
+Vs 9.2 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores): released
+under the LOS rule at **1,960 games**, +195 -165 =1600, **+5.32 +/- 6.13**,
+LOS 95.55%, LLR +0.88, pentanomial [6, 114, 713, 138, 9]. Note: includes 16
+laptop-sleep time forfeits (13 against 9.3, 3 against 9.2); excluding those
+forfeits the clean score over 1,944 games is +192 -152 =1600 (**~+7.2 Elo**,
+LOS ~98.4%).
+
+## 9.2: deeper quiet pruning (`LMP_DEPTH` 7, `FUT_DEPTH` 7)
+
+9.1 plus deeper quiet-move pruning caps (`src/search.cpp`, `LMP_DEPTH` 5 -> 7,
+`FUT_DEPTH` 6 -> 7): late move pruning now extends through depth 7 (27 quiet
+moves at depth 6, 36 at depth 7) and static futility pruning through depth 7
+(655 cp margin at depth 7). Bench **723468** (9.1: 747093; `bench 14`:
+2903938 vs 3064478, -5.2% nodes).
+
+Vs 9.1 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores, two legs
+combined): released under the LOS rule at **2,310 games**, +210 -174 =1926,
+**+5.42 +/- 5.27**, LOS 97.81%, LLR +1.16, pentanomial [0, 138, 847, 166, 4].
+- Leg 1: 1,634 games, +145 -119 =1370, +5.53 +/- 6.20, LOS 95.98%, LLR +0.85,
+  pentanomial [0, 96, 601, 118, 2].
+- Leg 2: 676 games, +65 -55 =556, +5.14 +/- 9.96, LOS 84.42%, LLR +0.31,
+  pentanomial [0, 42, 246, 48, 2].
+- Sanity check at 8+0.08: ~-2.5 over ~1,500 games (depth 6-7 pruning scales
+  with search depth, similar to 8.17's `COUNTER_BONUS`).
+
 ## 9.1 (was 8.23): defended-victim capture history
 
 Released as 8.23; renamed 9.1 when 8.22 became 9.0. 9.0 plus one move-ordering change (`src/movepick.cpp`, `src/search.cpp`,

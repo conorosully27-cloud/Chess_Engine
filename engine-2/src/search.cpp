@@ -43,7 +43,7 @@ TUNE_PARAM(RFP_DEEP_QUAD, 30, 0, 200);
 
 // Futility: at depth <= FUT_DEPTH, skip quiet moves when the static
 // evaluation plus FUT_BASE + FUT_MARGIN per ply can't reach alpha.
-TUNE_PARAM(FUT_DEPTH, 6, 1, 8);
+TUNE_PARAM(FUT_DEPTH, 7, 1, 8);
 TUNE_PARAM(FUT_BASE, -3, -100, 300);
 TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
 // History-aware quiet futility: when > 0, futility is decided per quiet
@@ -66,7 +66,7 @@ TUNE_PARAM(NET_MARGIN_PCT, 100, 50, 150);
 // Late move pruning: at depth <= LMP_DEPTH, after LMP_BASE + depth^2 *
 // LMP_SCALE / 100 quiet moves have been tried, the remaining ones are
 // skipped (4, 7, 12 at depths 1-3).
-TUNE_PARAM(LMP_DEPTH, 5, 1, 10);
+TUNE_PARAM(LMP_DEPTH, 7, 1, 10);
 TUNE_PARAM(LMP_BASE, 3, 0, 12);
 TUNE_PARAM(LMP_SCALE, 69, 25, 300);
 // Improving nodes (see IMPROVING_RFP) keep LMP_IMPROVING_PCT percent of
@@ -75,6 +75,10 @@ TUNE_PARAM(LMP_SCALE, 69, 25, 300);
 // version halved the count when not improving and lost; this one only
 // searches more.)
 TUNE_PARAM(LMP_IMPROVING_PCT, 100, 100, 300);  // 150 tested on 7.5: -1, off
+// Non-improving LMP: when static eval is not improving over two plies ago,
+// keep only LMP_NOT_IMP_PCT percent of the quiet-move count before pruning
+// (min 1). 100 = off (9.2).
+TUNE_PARAM(LMP_NOT_IMP_PCT, 70, 25, 100);
 // Cut-node LMP: at an expected cut node, a quiet move that refutes usually
 // comes early (TT move, killers, good history); once several have failed,
 // the node is probably an all node in disguise, so late move pruning keeps
@@ -363,7 +367,7 @@ TUNE_PARAM(CAPT_LMR_HISTORY, 3825, 500, 16000);
 // Late-capture reductions (new, own design; the main-search side of 8.21's
 // quiescence limit): a capture searched after LATE_CAPT_LMR others at the
 // node gets a ply more reduction. 0 = off.
-TUNE_PARAM(LATE_CAPT_LMR, 3, 0, 20);
+TUNE_PARAM(LATE_CAPT_LMR, 0, 0, 20);  // passed vs 9.0 (LOS 95.7%), non-regression vs 9.1 stopped by the owner; not in main
 
 // ProbCut: from PROBCUT_DEPTH at a non-PV node, a capture that wins enough
 // material (SEE) and still beats beta + PROBCUT_MARGIN in a search
@@ -1277,7 +1281,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const bool fut_per_move = FUT_HIST_DIV && fut_node && !futile && fut_value - FUT_HIST_CLAMP <= alpha;
   const bool prune_late = prune_node && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
-  const int lmp_quiets_imp = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
+  const int lmp_quiets_imp = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100
+                                       : std::max(1, lmp_quiets_base * int(LMP_NOT_IMP_PCT) / 100);
   const int lmp_quiets = LMP_CUT_PCT && cut_node ? std::max(1, lmp_quiets_imp * int(LMP_CUT_PCT) / 100) : lmp_quiets_imp;
   const bool see_prune = prune_node && depth <= SEE_PRUNE_DEPTH;
   int quiets_tried = 0;
