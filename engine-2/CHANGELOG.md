@@ -5,9 +5,55 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
-## 8.22: check SEE pruning
+## 9.3: non-improving late move pruning (`LMP_NOT_IMP_PCT` 70)
 
-8.21 plus one search change (`src/search.cpp`, `CHECK_SEE_MARGIN` 120, own
+9.2 plus tighter late move pruning when the position is not improving
+(`src/search.cpp`, `LMP_NOT_IMP_PCT` 70): when static evaluation is not above
+the one two plies earlier, LMP keeps 70% of its usual quiet-move count (min 1)
+before pruning (depths 1-7: 4->3, 5->4, 9->6, 14->10, 20->14, 27->19, 36->25).
+Bench **661776** (9.2: 723468, -8.5% nodes).
+
+Vs 9.2 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores): released
+under the LOS rule at **1,960 games**, +195 -165 =1600, **+5.32 +/- 6.13**,
+LOS 95.55%, LLR +0.88, pentanomial [6, 114, 713, 138, 9]. Note: includes 16
+laptop-sleep time forfeits (13 against 9.3, 3 against 9.2); excluding those
+forfeits the clean score over 1,944 games is +192 -152 =1600 (**~+7.2 Elo**,
+LOS ~98.4%).
+
+## 9.2: deeper quiet pruning (`LMP_DEPTH` 7, `FUT_DEPTH` 7)
+
+9.1 plus deeper quiet-move pruning caps (`src/search.cpp`, `LMP_DEPTH` 5 -> 7,
+`FUT_DEPTH` 6 -> 7): late move pruning now extends through depth 7 (27 quiet
+moves at depth 6, 36 at depth 7) and static futility pruning through depth 7
+(655 cp margin at depth 7). Bench **723468** (9.1: 747093; `bench 14`:
+2903938 vs 3064478, -5.2% nodes).
+
+Vs 9.1 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores, two legs
+combined): released under the LOS rule at **2,310 games**, +210 -174 =1926,
+**+5.42 +/- 5.27**, LOS 97.81%, LLR +1.16, pentanomial [0, 138, 847, 166, 4].
+- Leg 1: 1,634 games, +145 -119 =1370, +5.53 +/- 6.20, LOS 95.98%, LLR +0.85,
+  pentanomial [0, 96, 601, 118, 2].
+- Leg 2: 676 games, +65 -55 =556, +5.14 +/- 9.96, LOS 84.42%, LLR +0.31,
+  pentanomial [0, 42, 246, 48, 2].
+- Sanity check at 8+0.08: ~-2.5 over ~1,500 games (depth 6-7 pruning scales
+  with search depth, similar to 8.17's `COUNTER_BONUS`).
+
+## 9.1 (was 8.23): defended-victim capture history
+
+Released as 8.23; renamed 9.1 when 8.22 became 9.0. 9.0 plus one move-ordering change (`src/movepick.cpp`, `src/search.cpp`,
+`CAPT_DEF_HIST` 1, own design, `claude/swarm-ordering`): capture history
+gets a second half for captures onto a square the opponent attacks, so
+taking a defended piece and taking a hanging one learn apart (ordering,
+capture reductions, quiescence pruning and its bonus all read the matching
+half). Bench **747093** (9.0: 798629).
+
+Vs 9.0 (8.22) at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,936 games,
++158 -120 =1658, **+6.8 +/- 5.3**, LOS 99.4%, LLR 3.00, pentanomial
+[0, 91, 751, 123, 3].
+
+## 9.0 (was 8.22): check SEE pruning, the first version above 3650
+
+Released as 8.22; renamed 9.0 by the owner after the gauntlet below. 8.21 plus one search change (`src/search.cpp`, `CHECK_SEE_MARGIN` 120, own
 design, `claude/swarm-pruning`): checking moves were exempt from every
 pruning rule; now, within SEE-pruning depth, a check whose SEE loses more
 than 120 cp per ply of depth is pruned too. Bench **798629** (8.21: 908474).
@@ -15,6 +61,21 @@ than 120 cp per ply of depth is pruned too. Bench **798629** (8.21: 908474).
 Vs 8.21 at 40+0.4, SPRT [0, 5], 4 at a time: **H1** at 1,328 games,
 +101 -70 =1157, **+8.1 +/- 6.0**, LOS 99.6%, LLR 3.05, pentanomial
 [0, 51, 533, 78, 2].
+
+**Gauntlet: the first cycle above 3650** (Dec 30-31; cloud, 40+0.4, Hash 64,
+1 thread each, 4 games at a time, `scripts/match.sh`'s book, 750 games per
+opponent, `~/matches/822/`). Renamed 9.0 by the owner once the combined
+rating passed 3650:
+
+| opponent (taken as) | result | Elo | pentanomial [0-2] | LOS | performance |
+|---|---|---|---|---|---|
+| Bread 4.0.0 (3625) | +151 -40 =559 | **+51.8 +/- 11.4** | [0, 24, 228, 111, 12] | 100.0% | **3677** |
+| Cataphract 1.5.1 (3653) | +82 -90 =578 | **-3.7 +/- 10.7** | [2, 64, 253, 52, 4] | 24.9% | **3649** |
+| Motor 0.9.0 (3695) | +34 -144 =572 | **-51.3 +/- 10.5** | [3, 125, 227, 19, 1] | 0.0% | **3644** |
+
+Combined (weighted by 1/error squared): **about 3656 +/- 6**. Best result
+yet against all three opponents. Before it: 8.20 about 3641 (Bread +36.3,
+Cataphract -18.5, Motor -69.5) and 8.17 about 3640.
 
 ## 8.21: late-capture limit in quiescence
 
