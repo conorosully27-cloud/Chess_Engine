@@ -534,6 +534,151 @@ games (+112 -87 =601, LOS 96.2%, LLR 1.09), stopped by the owner as
 enough evidence (`~/matches/831-vs-83-8s.log`). Bench **1003661**. Baseline for SPRTs: build it, copy to
 `~/matches/engine2-8.3.1`.
 
+**Search ideas tried Dec 11-13 (branch `claude/cool-bardeen-9xe4gd`).**
+None passed, and each was reverted, so the branch's engine equals 8.16
+(except the idea under test).
+They were tested at 8+0.08 first, with SPRT [0, 10]. An idea that scored
+-3 Elo or better there went on to 40+0.4 with SPRT [0, 5]. The first
+seven were tested against 8.3 and the last against 8.3.1. Logs are
+`~/<name>-8s.log` / `~/<name>-40s*.log`.
+- **HIST_BONUS_MARGIN** (`463052a`): a cutoff that beats beta by 80cp
+  gets the history bonus of one ply deeper. At 8s: 928 games, -2.6, +104
+  -111 =713, H0 (LLR -3.07). At 40s (two logs, a container restart in
+  between): 5,532 games, +0.5 +/- 3.6, +421 -413 =4698, H0 (LLR -3.04).
+- **PRIOR_BONUS** (`47c0e25`): when a node fails low, the opponent's
+  quiet move that led here gets the history and cont-history bonus. At
+  8s: 2,420 games, +1.9, +311 -298 =1811, H0 (LLR -3.04). At 40s (two
+  logs): 3,402 games, -1.0, +281 -291 =2830, H0 (LLR -2.95).
+- **PRIOR_PCT** (`398e870`): the same at 50%, and only when that move
+  was ordered after the parent's first 3. At 8s: 2,478 games, +2.1, +294
+  -279 =1905, H0 (LLR -2.98). At 40s: the owner killed it at 540 games,
+  -5.8, +38 -47 =455, LLR -1.25.
+- **IIR_STALE** (`c6dc666`): internal iterative reduction also when the
+  hash entry is 5+ plies shallower than the node. At 8s: 380 games,
+  -11.9, H0.
+- **THREAT_ORDER** (`27e52c1`): quiet moves of the piece that the null
+  move's refutation attacks get +8000 ordering score. At 8s: 798 games,
+  -5.2, H0.
+- **MATE_THREAT** (`e9fdbf0`): when the null move gets us mated, skip
+  futility and LMP and reduce one ply less. At 8s: 644 games, -9.2, H0.
+- **FUT_HIST_KEEP** (`02b1961`): futility pruning spares quiet moves
+  with history >= 12000. At 8s: 676 games, -5.1, H0.
+- **ADAPT_ASP** (`df12bda`, vs 8.3.1): the first aspiration window
+  widens by 25% of the score change at the last depth (capped at 200cp).
+  Bench 1071462. At 8s: 1,186 games, -1.2 +/- 9.0, +135 -139 =912, H0
+  (LLR -2.97). At 40s: the owner killed it at 1,060 games, -1.3 +/- 7.9,
+  +84 -88 =888, LLR -1.17.
+- **SE_DEPTH_GAP** (`bd032ca`): the singular margin shrinks to 75%
+  (`SE_DEEP_PCT`) when the hash entry is deeper than the node. On 8.13
+  (bench 897332): at 8s, stopped at 1,478 games, +3.3 +/- 7.5, +172 -158
+  =1148, LLR -1.16. At 40s (two logs), stopped at 1,922 games, +3.1 +/-
+  5.5, +131 -114 =1677, LLR 0.36, so that it could be retested on 8.14.
+  On 8.14 (bench 898347), at 40s: 1,422 games, -3.2 +/- 6.0, +94 -107
+  =1221, H0 (LLR -2.95).
+- **OPTIMISM** (`ff0c84b` revert): stopped at once, because it is being
+  tested elsewhere.
+- **PIECE_LMR** (`43824d6`, vs 8.14): a ply less quiet-move reduction
+  with 10 or fewer pieces left. At 8s: 256 games, -17.7, +21 -34 =201,
+  H0 (LLR -3.02).
+- **DRAW_DRIFT** (`35e9be8`, vs 8.14): a ply more quiet reduction off the
+  main line when the halfmove clock is 30+ and |eval| <= 25cp. At 8s:
+  406 games, -9.4, +41 -52 =313, H0 (LLR -2.98).
+- **PV2_TM** (`6c2212d`, vs 8.14): a changed expected reply under the
+  same best move adds 40 to the time manager's churn count. At 8s: 398
+  games, -10.5, +36 -48 =314, H0 (LLR -2.97).
+- **LATE_CUT_BONUS** (`98c9ff4`, vs 8.14): a quiet move that cuts off
+  gets 10% (`LATE_CUT_PCT`) more history bonus for each quiet tried
+  before it, up to 8. Bench 953911. At 8s: 1,776 games, +1.0 +/- 7.1,
+  +206 -201 =1369, H0 (LLR -3.01). At 40s vs 8.14: stopped at 1,720
+  games, +3.4 +/- 5.3, +126 -109 =1485, LLR +0.63, to retest on 8.15.
+  Vs 8.15 at 40s (bench 953063): stopped at 3,422 games, +1.8 +/- 4.2,
+  +270 -252 =2900, LLR -0.72, to retest on 8.16. Vs 8.16 at 40s (bench
+  888087): 748 games, -8.4 +/- 8.3, +48 -66 =634, H0 (LLR -2.95).
+- **VOLATILE_RFP** (vs 8.16): the reverse-futility margin grows by 25%
+  (`VOL_RFP_PCT`) of |static eval - static eval two plies ago|, capped
+  at 200cp (`VOL_RFP_CAP`). Bench 880233. At 8s: 758 games, -4.6 +/-
+  11.0, +70 -80 =608, H0 (LLR -3.00).
+- **RETREAT_LMR** (vs 8.16): a ply more reduction for a quiet move that
+  takes a knight, bishop, rook or queen back toward its own side, off the
+  main line, when the piece isn't the null-move threat's target and the
+  move is no check or killer. Bench 787400. At 8s: 948 games, -1.8 +/-
+  9.4, +95 -100 =753, H0 (LLR -2.95). At 40s (two logs, a container
+  restart in between): 1,962 games, -1.6 +/- 5.8, +136 -145 =1681, LLR
+  -2.32 combined; the second log alone hit H0, so it was stopped there.
+- **UNDO_LMR** (vs 8.16): a ply more reduction for a quiet move that
+  takes back our own move from two plies ago (same piece straight back),
+  off the main line, unless the piece is the null-move threat's target
+  or the move checks. Bench 910104. At 8s: 806 games, -4.3 +/- 10.9,
+  +92 -102 =612, H0 (LLR -2.95).
+- **TT_SHALLOW_CUT** (first vs 8.16, now vs 8.17): off the main line, a
+  hash entry one ply shallower than the node also cuts when its bound
+  clears beta (or alpha) by 150cp (`TT_SHALLOW_MARGIN`). Bench 790928 on
+  8.16, 909382 on 8.17. At 8s vs 8.16: stopped at 2,660 games, +4.0 +/-
+  5.7, +301 -270 =2089, LLR -1.10 (clearly flat or better, so it went
+  straight to 40s). At 40s vs 8.16: stopped when 8.17 landed, 3,056 games
+  over two logs (container restart), +1.1 +/- 4.7, +229 -219 =2608, LLR
+  -1.18. At 40s vs 8.17: 1,090 games, -6.4 +/- 7.6,
+  +74 -94 =922, H0 (LLR -2.96). Reverted.
+- **HOPELESS_LMR** (vs 8.17): off the main line, once four moves have
+  been searched and the best is still 200cp or more below alpha
+  (`HOPELESS_MARGIN`), later quiet moves get a ply more reduction. Bench
+  819043. At 8s: 806 games, -3.0 +/- 10.0, +74 -81 =651, H0 (LLR
+  -3.01), just under the -3 cutoff for 40s. Reverted.
+- **COUNTER_LMR** (vs 8.17): the countermove (8.17's ordering bonus move)
+  gets a ply less reduction, as the killers do. Bench 898222. At 8s:
+  stopped at 1,318 games, +3.2 +/- 8.3, +150 -138 =1030, LLR -1.03
+  (positive, so on to 40s). At 40s: 908 games, -7.3 +/- 7.9, +55 -74
+  =779, H0 (LLR -3.00). Reverted.
+- **BLUNDER_RFP** (vs 8.17): when the opponent's last move was a quiet
+  move with main history below -4000 (`BLUNDER_RFP_HIST`: moves like it
+  usually fail), reverse futility gets 40cp easier (`BLUNDER_RFP`). Bench
+  839719. At 8s: stopped at 1,360 games, +2.8 +/- 7.5, +137 -126 =1097,
+  LLR -1.45 (positive, so on to 40s). At 40s: 516 games, -16.2 +/-
+  10.9, +27 -51 =438, H0 (LLR -2.95). Reverted.
+- **CHILD_CUTS** (vs 8.17): count the beta cutoffs in this node's
+  children's move loops; once more than 3 have cut off, later quiet
+  moves off the main line get a ply more reduction (the idea behind
+  Stockfish's cutoffCnt, own code). Bench 934199. At 8s: 434 games,
+  -7.2 +/- 12.4, +33 -42 =359, H0 (LLR -3.06). Reverted.
+- **PAWN7_EXT** (first vs 8.17, now vs 8.18): a pawn push to its
+  seventh rank that SEE says is safe gets a ply more, within twice the
+  root depth. Bench 1000863 on 8.17, 921976 on 8.18. At 8s vs 8.17:
+  stopped at 120 games (+11.6, LLR 0.31) to move to 8.18 (`41ba687`, main). At 8s vs 8.18: 1,294 games, -0.3 +/-
+  8.0, +150 -151 =993, H0 (LLR -3.09; flat, so on to 40s). At 40s vs
+  8.18: stopped at 620 games when 8.19 landed, +1.7 +/- 9.3, +44 -41
+  =535, LLR -0.18. Bench 885172 on 8.19. At 40s vs 8.19: 420 games, -13.2
+  +/- 9.9, +17 -33 =370, H0 (LLR -2.95). Reverted.
+- **QS_RECAPT_DEPTH** (vs 8.19): out of check, from 5 plies into
+  quiescence on, only recaptures on the last move's square are searched.
+  Bench 930103. At 8s: 242 games, +27.3 +/- 17.0, +36 -17 =189, H1
+  (LLR 2.95). At 40s: 410 games, -20.4 +/- 11.5, +16 -40 =354, H0 (LLR
+  -2.95): faster but blinder, which only pays at the short time control.
+  Reverted.
+- **ATTACK_ORDER** (vs 8.19): in quiet move ordering, a pawn, knight,
+  bishop or rook move that lands attacking an enemy piece worth more than
+  itself, on a square SEE calls safe, gains 4000. Bench 934595. At 8s:
+  590 games, -9.4 +/- 13.3, +63 -79 =448, H0 (LLR -3.06). Reverted.
+- **HIT_ESCAPE** (vs 8.19): in quiet move ordering, moves of our pieces
+  that the opponent's last-moved piece now attacks, and that are worth
+  more than it, gain 3000 (a narrower ESCAPE_ORDER: only the threat just
+  made). Bench 885431. At 8s: stopped at 1,340 games, +1.0 +/- 8.0,
+  +158 -154 =1028, LLR -2.36 (flat, so on to 40s). At 40s: paused by
+  the owner at 80 games, -13.0 +/- 25.3, +3 -6 =71, LLR -0.45
+  (`~/hitescape-40s.log`). Abandoned by the owner; reverted.
+- **Half-tuned SPSA values on 8.20** (owner's tune at pair 4,380/7,000,
+  rounded): RFP_MARGIN 81, FUT_BASE 10, FUT_MARGIN 84, LMP_SCALE 60,
+  IMPROVING_RFP 58, SEE_QUIET_MARGIN 8, SEE_CAPTURE_MARGIN 69, LMR_BASE
+  63, LMR_HISTORY 5332, HIST_PRUNE_MARGIN 7398, SINGULAR_MARGIN 13,
+  PROBCUT_MARGIN 163 (LMR_DIV 280 and NULL_EVAL_DIV 65 round to the
+  current values). Bench 926697 (8.20: 871502). SPRT [0, 5] vs 8.20 at
+  40+0.4: stopped by the owner at 2,320 games, +2.7 ± 5.0, LLR 0.15
+  (diff in `~/spsa-820.diff`). Worth retrying with the finished tune.
+
+None of these have been entered in `FAILED_EXPERIMENTS.md` yet, because
+the owner logs failures there only on request.
+
+Untested ideas, in queue order: none yet.
+
 **Before 8.3.1: ChessMcEngineFace 8.3** (Dec 6) = 8.2's code with run
 v17-1536-warm's final net (epoch 10, `nets/engine-8.3.nnue`, x1.021 to
 7.3's scale). **+15.0 +/- 9.0 over 8.2 at 8+0.08, H1 after 1,186 games** (LOS 99.94%;
