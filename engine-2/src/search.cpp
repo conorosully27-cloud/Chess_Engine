@@ -43,7 +43,7 @@ TUNE_PARAM(RFP_DEEP_QUAD, 30, 0, 200);
 
 // Futility: at depth <= FUT_DEPTH, skip quiet moves when the static
 // evaluation plus FUT_BASE + FUT_MARGIN per ply can't reach alpha.
-TUNE_PARAM(FUT_DEPTH, 6, 1, 8);
+TUNE_PARAM(FUT_DEPTH, 7, 1, 8);
 TUNE_PARAM(FUT_BASE, -3, -100, 300);
 TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
 // History-aware quiet futility: when > 0, futility is decided per quiet
@@ -66,7 +66,7 @@ TUNE_PARAM(NET_MARGIN_PCT, 100, 50, 150);
 // Late move pruning: at depth <= LMP_DEPTH, after LMP_BASE + depth^2 *
 // LMP_SCALE / 100 quiet moves have been tried, the remaining ones are
 // skipped (4, 7, 12 at depths 1-3).
-TUNE_PARAM(LMP_DEPTH, 5, 1, 10);
+TUNE_PARAM(LMP_DEPTH, 7, 1, 10);
 TUNE_PARAM(LMP_BASE, 3, 0, 12);
 TUNE_PARAM(LMP_SCALE, 69, 25, 300);
 // Improving nodes (see IMPROVING_RFP) keep LMP_IMPROVING_PCT percent of
@@ -75,6 +75,10 @@ TUNE_PARAM(LMP_SCALE, 69, 25, 300);
 // version halved the count when not improving and lost; this one only
 // searches more.)
 TUNE_PARAM(LMP_IMPROVING_PCT, 100, 100, 300);  // 150 tested on 7.5: -1, off
+// Non-improving LMP: when static eval is not improving over two plies ago,
+// keep only LMP_NOT_IMP_PCT percent of the quiet-move count before pruning
+// (min 1). 100 = off (9.2).
+TUNE_PARAM(LMP_NOT_IMP_PCT, 70, 25, 100);
 // Cut-node LMP: at an expected cut node, a quiet move that refutes usually
 // comes early (TT move, killers, good history); once several have failed,
 // the node is probably an all node in disguise, so late move pruning keeps
@@ -301,6 +305,18 @@ TUNE_PARAM(LOW_PLY_HIST, 200, 0, 800);
 // Capture history (src/movepick.h): the same bonus, gravity toward
 // +/-CAPT_HIST_GRAVITY.
 TUNE_PARAM(CAPT_HIST_GRAVITY, 26137, 4000, 30000);
+// Quiescence capture history (swarm-ordering, on 8.18): a capture that
+// causes a beta cutoff in quiescence (not in check) gets QS_CAPT_BONUS on its
+// capture history, with the same gravity as the main search's update, so the
+// many quiescence results also teach the capture ordering. The main search's
+// depth-1 bonus is 294. 0 = off (8.18).
+// Continuation history for quiescence evasions (swarm-ordering, on 8.20):
+// in check in quiescence, the evasions are ordered by the main history plus
+// the one- and two-ply continuation histories, as in the main search,
+// instead of the main history alone. Ordering only. 0 = off (8.20). Not
+// tested: bench moved only 871502 -> 871512, too rare to measure.
+TUNE_PARAM(QS_EVASION_CONT, 0, 0, 1);
+TUNE_PARAM(QS_CAPT_BONUS, 0, 0, 1000);  // 100: -1.1 vs 8.19 at 40+0.4, FAILED_EXPERIMENTS.md
 
 // Singular extensions: from SINGULAR_DEPTH, a hash move that the table
 // rates well above every alternative is searched a ply deeper. The test
@@ -609,12 +625,16 @@ TUNE_PARAM(DRAW_JITTER, 0, 0, 1);  // flat vs 8.20 (+0.4 over 1,940 games), off
 // CAPT_HIST_PRUNE: near the leaves (depth <= CAPT_HIST_PRUNE_DEPTH), once a
 // move has been searched, skip a capture whose capture history is below
 // -CAPT_HIST_PRUNE x depth: captures like it have kept failing here. 0 = off (8.21).
-TUNE_PARAM(CAPT_HIST_PRUNE, 0, 0, 20000);
+TUNE_PARAM(CAPT_HIST_PRUNE, 0, 0, 20000);  // 3000: +3.4 vs 8.21, +1.7 vs 8.22 (laptop, 3,784 games); with SPSA values failed; dropped
 TUNE_PARAM(CAPT_HIST_PRUNE_DEPTH, 4, 1, 8);
 // FUT_IMPROVING: the quiet futility margin is FUT_IMPROVING cp wider when
 // the static evaluation is improving (better than two plies ago): a rising
 // position prunes fewer quiet moves. 0 = off (8.22).
-TUNE_PARAM(FUT_IMPROVING, 20, 0, 200);
+TUNE_PARAM(FUT_IMPROVING, 0, 0, 200);  // dropped untested (12 games vs 8.22); FUT_NOT_IMP_CP failed on 9.3
+// REFUTER_SAFE: the killers and the countermove (moves that refuted a
+// sibling here, or this very reply) are exempt from history pruning: their
+// global history can be poor while they are right in this spot. 0 = off (9.3).
+TUNE_PARAM(REFUTER_SAFE, 0, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_COLLISION_MARGIN: protects deep current-generation TT entries from being
 // clobbered by much shallower writes from colliding keys (127 = always replace).
@@ -796,7 +816,7 @@ TimeBudget allocate_time(const SearchLimits& limits, Color us, int move_overhead
 
 void SearchWorker::new_game() {
   std::fill(&history_[0][0][0], &history_[0][0][0] + 4 * COLOR_NB * 64 * 64, std::int16_t(0));
-  std::fill(&capt_history_[0][0][0], &capt_history_[0][0][0] + PIECE_NB * 64 * 6, std::int16_t(0));
+  std::fill(&capt_history_[0][0][0][0], &capt_history_[0][0][0][0] + 2 * PIECE_NB * 64 * 6, std::int16_t(0));
   std::fill(cont_history_.begin(), cont_history_.end(), std::int16_t(0));
   std::fill(pawn_history_.begin(), pawn_history_.end(), std::int16_t(0));
   std::fill(std::begin(counter_moves_), std::end(counter_moves_), Move());
@@ -896,9 +916,10 @@ SearchResult SearchWorker::search(Position& pos, const SearchLimits& limits, con
         for (std::int16_t& h : row) h = std::int16_t(h >> HIST_DECAY_SHIFT);  // as Engine 1.6: an arithmetic shift, rounding down
     for (std::int16_t& h : cont_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
     for (std::int16_t& h : pawn_history_) h = std::int16_t(h >> HIST_DECAY_SHIFT);
-    for (auto& by_piece : capt_history_)
-      for (auto& by_to : by_piece)
-        for (std::int16_t& h : by_to) h = std::int16_t(h >> HIST_DECAY_SHIFT);
+    for (auto& by_bucket : capt_history_)
+      for (auto& by_piece : by_bucket)
+        for (auto& by_to : by_piece)
+          for (std::int16_t& h : by_to) h = std::int16_t(h >> HIST_DECAY_SHIFT);
   }
 
   SearchResult result;
@@ -1254,7 +1275,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         MoveList captures;
         generate_pseudo_legal(pos, captures, true);
         int scores[MoveList::MAX_MOVES];
-        score_tactical(pos, captures, scores, &capt_history_);
+        const Bitboard pc_threats = capt_def_hist_on() ? enemy_attacks(pos) : 0;
+        score_tactical(pos, captures, scores, &capt_history_, pc_threats);
         const int probcut_depth = depth - PROBCUT_REDUCTION;
         for (int i = 0; i < captures.count; i++) {
           const Move move = pick_next(captures, scores, i);
@@ -1299,7 +1321,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const bool fut_per_move = FUT_HIST_DIV && fut_node && !futile && fut_value - FUT_HIST_CLAMP <= alpha;
   const bool prune_late = prune_node && depth <= LMP_DEPTH;
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
-  const int lmp_quiets_imp = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100 : lmp_quiets_base;
+  const int lmp_quiets_imp = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100
+                                       : std::max(1, lmp_quiets_base * int(LMP_NOT_IMP_PCT) / 100);
   const int lmp_quiets = LMP_CUT_PCT && cut_node ? std::max(1, lmp_quiets_imp * int(LMP_CUT_PCT) / 100) : lmp_quiets_imp;
   const bool see_prune = prune_node && depth <= SEE_PRUNE_DEPTH;
   int quiets_tried = 0;
@@ -1355,7 +1378,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
     const Piece piece = pos.piece_on(move.from());
     const int bucket = quiet ? hist_bucket(picker.threats(), move) : 0;
     const int bfly = bfly_row(pos.side_to_move(), move);
-    std::int16_t* const capt_entry = move.is_capture() ? &capt_history_[piece][move.to()][captured_type(pos, move)] : nullptr;
+    std::int16_t* const capt_entry =
+        move.is_capture()
+            ? &capt_history_[capt_def_hist_on() ? capt_bucket(picker.threats(), move) : 0][piece][move.to()][captured_type(pos, move)]
+            : nullptr;
     legal++;
 
     // Pruned moves are decided before making them, which is cheaper. None
@@ -1394,7 +1420,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
       if (prune_node && quiet && depth <= HIST_PRUNE_DEPTH &&
-          quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check())
+          quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check() &&
+          !(REFUTER_SAFE && (move == killer1 || move == killer2 || move == counter_move)))
         continue;
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
       if (see_prune) {
@@ -1752,9 +1779,11 @@ int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
   int scores[MoveList::MAX_MOVES];
   // Captures: SEE only for those reached (below); evasions: the full ordering.
   if (in_check)
-    score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_, nullptr, nullptr, nullptr,
+    score_moves(pos, moves, scores, Move(), killers_[ply][0], killers_[ply][1], history_,
+                QS_EVASION_CONT ? cont_row(ply, 1) : nullptr, QS_EVASION_CONT ? cont_row(ply, 2) : nullptr, nullptr,
                 nullptr, enemy_attacks(pos));
-  else score_tactical(pos, moves, scores, &capt_history_);
+  const Bitboard q_threats = !in_check && capt_def_hist_on() ? enemy_attacks(pos) : 0;
+  if (!in_check) score_tactical(pos, moves, scores, &capt_history_, q_threats);
   if (tt_move)
     for (int i = 0; i < moves.count; i++)
       if (moves.moves[i] == tt_move) scores[i] = TT_MOVE_SCORE;
@@ -1778,7 +1807,7 @@ int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
       // Captures that keep failing here: once one capture has been tried,
       // skip those the capture history rates very poorly.
       if (QS_CHIST_PRUNE && legal > 0 &&
-          capt_history_[pos.piece_on(move.from())][move.to()][victim] < -int(QS_CHIST_PRUNE))
+          capt_history_[capt_bucket(q_threats, move)][pos.piece_on(move.from())][move.to()][victim] < -int(QS_CHIST_PRUNE))
         continue;
     }
     if (QS_EVASION_PRUNE && in_check && legal > 0 && !is_mate_score(best_score) && !move.is_capture() &&
@@ -1799,7 +1828,13 @@ int SearchWorker::quiesce(int alpha, int beta, int ply, int qply) {
         alpha = score;
         best_move = move;
         update_pv(ply, move);
-        if (score >= beta) break;
+        if (score >= beta) {
+          if (QS_CAPT_BONUS && !in_check && move.is_capture()) {
+            std::int16_t& e = capt_history_[capt_bucket(q_threats, move)][pos.piece_on(move.from())][move.to()][captured_type(pos, move)];
+            e = std::int16_t(e + QS_CAPT_BONUS - e * int(QS_CAPT_BONUS) / int(CAPT_HIST_GRAVITY));
+          }
+          break;
+        }
       }
     }
   }
