@@ -105,7 +105,7 @@ TUNE_PARAM(LMP_TT_NOISY_PCT, 75, 25, 100);
 // late move pruning and cut nodes by 35%: too much.
 TUNE_PARAM(IMPROVING_RFP, 53, 0, 150);
 TUNE_PARAM(IMPROVING_LMR, 1, 0, 2);
-TUNE_PARAM(IMPROVING_LMR_MOVE, 10, 3, 20);
+TUNE_PARAM(IMPROVING_LMR_MOVE, 3, 3, 20);
 // Opponent worsening: when the opponent's last move (not a null move) left
 // the position better for us by their own static evaluation (our static
 // eval now plus theirs one ply earlier above WORSEN_THRESH cp), reverse
