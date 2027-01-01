@@ -11,6 +11,26 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Non-improving futility tightening (`FUT_NOT_IMP_CP` 60), on 9.3 (Jan 2027)
+
+**Change** (branch `fut-not-imp-93`, commit `aecbf15`): when static eval is not
+improving over two plies ago, subtract 60 cp from the quiet futility value
+`fut_value` (same `!improving` pattern as 9.3's `LMP_NOT_IMP_PCT` 70). Bench
+693608 (9.3: 661776; `bench 14`: 2720190 vs 2924035). (An earlier A+B+C bundle
+with `THREAT_ESC_LMR` 1 and `PAWN_7TH_LMR` 1 on `abc-93` was stopped early at
+~650 games around flat/+1 after bench-14 ablation showed `THREAT_ESC_LMR` bloated
+nodes +14.2%.)
+
+**Result:** vs 9.3 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores):
+stopped by the owner at **524 games**, +35 -44 =445, **-5.97 +/- 11.39 Elo**,
+LOS 15.20%, LLR -0.39 (-13.2%), Ptnml [0, 41, 191, 28, 2].
+
+**Prior:** 5/10.
+
+**Commentary:** unlike `LMP_NOT_IMP_PCT` (which only drops the worst-ordered
+late quiets), tightening node-wide `fut_value` prunes *every* quiet move at the
+node — including killers and top-history quiets — too aggressively.
+
 ## Perf & quiesce TT-aging bundle (`perf-823-audit`), on 9.2 (Dec 2026)
 
 **Change** (branch `perf-823-audit`, commit `51841cb`): lazy `enemy_attacks()`
