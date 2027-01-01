@@ -24,7 +24,7 @@ constexpr int MAX_THREADS = 64;
 // The most best moves "MultiPV" reports.
 constexpr int MAX_MULTIPV = 256;
 
-constexpr const char* ENGINE_NAME = "ChessMcEngineFace 9.3";
+constexpr const char* ENGINE_NAME = "ChessMcEngineFace 9.4";
 constexpr const char* ENGINE_AUTHOR = "Conor O'Sullivan";
 
 std::mutex output_mutex;
@@ -52,11 +52,9 @@ void set_position(Position& pos, std::istringstream& in) {
   }
 }
 
-// SoftNodes (UCI option, 0 = off): "go nodes N" becomes a soft limit, as in
-// data generation: the search stops after finishing the iteration at or past
-// N nodes, with a hard cap at 8N against rare blowups. For node-limited
-// testing of soft against hard limits.
-bool soft_nodes_mode = false;
+// UCI option SoftNodes: when on, "go nodes N" works like datagen's limit, finishing
+// the iteration that passes N nodes (hard stop at 8N) instead of stopping at N.
+bool soft_nodes = false;
 
 SearchLimits parse_go(std::istringstream& in) {
   SearchLimits limits;
@@ -69,12 +67,14 @@ SearchLimits parse_go(std::istringstream& in) {
     else if (token == "movestogo") in >> limits.movestogo;
     else if (token == "movetime") in >> limits.movetime;
     else if (token == "depth") in >> limits.depth;
-    else if (token == "nodes") in >> limits.nodes;
+    else if (token == "nodes") {
+      in >> limits.nodes;
+      if (soft_nodes) {
+        limits.soft_nodes = limits.nodes;
+        limits.nodes *= 8;
+      }
+    }
     else if (token == "infinite") limits.infinite = true;
-  }
-  if (soft_nodes_mode && limits.nodes) {
-    limits.soft_nodes = limits.nodes;
-    limits.nodes *= 8;
   }
   return limits;
 }
@@ -111,7 +111,7 @@ void set_option(std::istringstream& in, int& move_overhead, int& multipv, Search
     return;
   }
   if (name == "SoftNodes") {
-    soft_nodes_mode = value == "true" || value == "1";
+    soft_nodes = value == "true";
     return;
   }
   int n = 0;
@@ -195,10 +195,10 @@ void uci_loop() {
       uci_send("option name Threads type spin default 1 min 1 max " + std::to_string(MAX_THREADS));
       uci_send("option name MultiPV type spin default 1 min 1 max " + std::to_string(MAX_MULTIPV));
       uci_send("option name Move Overhead type spin default 50 min 0 max 5000");
-      uci_send("option name SoftNodes type check default false");
       uci_send("option name EvalFile type string default <empty>");
 #ifdef ENGINE_SYZYGY
       uci_send("option name SyzygyPath type string default <empty>");
+      uci_send("option name SoftNodes type check default false");
 #endif
 #ifdef ENGINE_TUNE
       for (const tune::Param& p : tune::params())
