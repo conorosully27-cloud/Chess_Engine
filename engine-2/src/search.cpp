@@ -443,6 +443,11 @@ TUNE_PARAM(CORR_MAX_WEIGHT, 15, 4, 64);
 // that swings the score by hundreds says little about the evaluation of
 // similar positions. 0 = no cap (8.18). On in 8.19.
 TUNE_PARAM(CORR_ERROR_CAP_CP, 150, 0, 2000);
+// Exact-result correction weight (new, own design): a search result with an
+// exact bound is the position's true search score, where a bound only says
+// which side of it the score lies; such results teach the correction
+// histories CORR_EXACT_PCT percent faster. 0 = off.
+TUNE_PARAM(CORR_EXACT_PCT, 50, 0, 200);
 TUNE_PARAM(CORR_NON_PAWN_RATE, 20, 5, 100);
 // The last-two-moves table, far sparser, learns at CORR_CONT_RATE percent
 // and is held within +/-CORR_CONT_LIMIT_CP (the cautious version from 4.0,
@@ -1631,7 +1636,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   if (!in_check && !excluding && !best_move.is_capture() && !best_move.is_promotion() && !is_mate_score(best_score) &&
       !(bound == BOUND_LOWER && best_score <= static_eval) && !(bound == BOUND_UPPER && best_score >= static_eval)) {
     const CorrEntries corr = corr_entries(pos, ply);
-    const int weight = std::min(depth + 1, CORR_MAX_WEIGHT);
+    int weight = std::min(depth + 1, CORR_MAX_WEIGHT);
+    if (CORR_EXACT_PCT && bound == BOUND_EXACT) weight = weight * (100 + int(CORR_EXACT_PCT)) / 100;
     int error = (best_score - raw_eval) * CORR_GRAIN - corr.total();
     if (CORR_ERROR_CAP_CP) error = std::clamp(error, -int(CORR_ERROR_CAP_CP) * CORR_GRAIN, int(CORR_ERROR_CAP_CP) * CORR_GRAIN);
     for (int i = 0; i < CORR_TABLES; i++) {
