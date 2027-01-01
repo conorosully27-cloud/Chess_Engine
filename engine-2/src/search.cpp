@@ -341,6 +341,11 @@ TUNE_PARAM(SINGULAR_MARGIN, 12, 5, 80);
 // the hash move is searched a ply shallower.
 TUNE_PARAM(DOUBLE_EXT_MARGIN, 20, 0, 100);
 TUNE_PARAM(DOUBLE_EXT_MAX, 6, 0, 20);
+// PV double extension: on the main line too, a hash move whose
+// alternatives fall PV_DOUBLE_EXT_MARGIN short of the singular bound (a
+// much wider gap than off it) is extended two plies; counts toward
+// DOUBLE_EXT_MAX. 0 = off (9.3: PV nodes extend one ply at most).
+TUNE_PARAM(PV_DOUBLE_EXT_MARGIN, 60, 0, 400);
 // Triple extension: a double-extended hash move that is quiet, and whose
 // alternatives fall short by more than TRIPLE_EXT_MARGIN, gets three
 // plies; it counts toward DOUBLE_EXT_MAX. 0 = off (8.10).
@@ -1402,7 +1407,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       if (score < singular_beta) {
         extension = 1;
         if (!pv_node && score < singular_beta - DOUBLE_EXT_MARGIN && double_exts_[ply] < DOUBLE_EXT_MAX) extension = 2;
-        if (extension == 2 && TRIPLE_EXT_MARGIN && !move.is_capture() && !move.is_promotion() &&
+        if (PV_DOUBLE_EXT_MARGIN && pv_node && score < singular_beta - int(PV_DOUBLE_EXT_MARGIN) &&
+            double_exts_[ply] < DOUBLE_EXT_MAX)
+          extension = 2;
+        if (extension == 2 && !pv_node && TRIPLE_EXT_MARGIN && !move.is_capture() && !move.is_promotion() &&
             score < singular_beta - TRIPLE_EXT_MARGIN)
           extension = 3;  // nothing else comes anywhere near: look much deeper
       } else if (singular_beta >= beta) {
