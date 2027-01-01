@@ -88,6 +88,11 @@ TUNE_PARAM(LMP_NOT_IMP_PCT, 70, 25, 100);
 // the node is probably an all node in disguise, so late move pruning keeps
 // only LMP_CUT_PCT percent of its usual quiet-move count there. 0 = off (8.20).
 TUNE_PARAM(LMP_CUT_PCT, 0, 0, 100);
+// Noisy-hash-move LMP (new, on 9.3): when the hash move is a capture or a
+// promotion, the position is likely decided tactically, so late move pruning
+// keeps only LMP_TT_NOISY_PCT percent of its quiet-move count (min 1); the
+// LMP counterpart of TT_NOISY_LMR. 100 = off (9.3).
+TUNE_PARAM(LMP_TT_NOISY_PCT, 75, 25, 100);
 
 // SEE pruning: at depth <= SEE_PRUNE_DEPTH, moves that lose more than this
 // much material on their square (static exchange) are skipped. Quiet moves
@@ -1306,7 +1311,10 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const int lmp_quiets_base = LMP_BASE + depth * depth * LMP_SCALE / 100;
   const int lmp_quiets_imp = improving ? lmp_quiets_base * LMP_IMPROVING_PCT / 100
                                        : std::max(1, lmp_quiets_base * int(LMP_NOT_IMP_PCT) / 100);
-  const int lmp_quiets = LMP_CUT_PCT && cut_node ? std::max(1, lmp_quiets_imp * int(LMP_CUT_PCT) / 100) : lmp_quiets_imp;
+  const int lmp_quiets_cut = LMP_CUT_PCT && cut_node ? std::max(1, lmp_quiets_imp * int(LMP_CUT_PCT) / 100) : lmp_quiets_imp;
+  const int lmp_quiets = LMP_TT_NOISY_PCT < 100 && tt_move && (tt_move.is_capture() || tt_move.is_promotion())
+                             ? std::max(1, lmp_quiets_cut * int(LMP_TT_NOISY_PCT) / 100)
+                             : lmp_quiets_cut;
   const bool see_prune = prune_node && depth <= SEE_PRUNE_DEPTH;
   int quiets_tried = 0;
   std::uint16_t quiets_searched[MoveList::MAX_MOVES];  // (bucket << 13) | (bfly_row * 64 + to)
