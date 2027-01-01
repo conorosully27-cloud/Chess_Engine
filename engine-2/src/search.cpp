@@ -46,6 +46,9 @@ TUNE_PARAM(RFP_DEEP_QUAD, 30, 0, 200);
 TUNE_PARAM(FUT_DEPTH, 7, 1, 8);
 TUNE_PARAM(FUT_BASE, -3, -100, 300);
 TUNE_PARAM(FUT_MARGIN, 94, 40, 300);
+// Non-improving futility: when static eval is not improving over two plies ago,
+// tighten the quiet futility margin by FUT_NOT_IMP_CP centipawns. 0 = off (9.3).
+TUNE_PARAM(FUT_NOT_IMP_CP, 60, 0, 200);
 // History-aware quiet futility: when > 0, futility is decided per quiet
 // move, the margin raised by the move's quiet history (main + continuation,
 // as in history pruning) / FUT_HIST_DIV, clamped to +/-FUT_HIST_CLAMP cp, so
@@ -1268,7 +1271,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
   const bool prune_node = (!pv_node || (PV_PRUNE && ply > 0)) && !in_check;
   // Futility: near the leaves, quiet moves can't lift a hopeless position.
   const bool fut_node = prune_node && depth <= FUT_DEPTH;
-  const int fut_value = static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth);
+  const int fut_value = static_eval + (FUT_BASE + FUT_MARGIN * NET_MARGIN_PCT / 100 * depth) - (improving ? 0 : int(FUT_NOT_IMP_CP));
   // With FUT_HIST_DIV, `futile` means even the best history can't save a
   // quiet move here; fut_per_move means each quiet move is tested on its own.
   const bool futile = fut_node && fut_value + (FUT_HIST_DIV ? FUT_HIST_CLAMP : 0) <= alpha;
