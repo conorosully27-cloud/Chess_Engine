@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Perf & quiesce TT-aging bundle (`perf-823-audit`), on 9.2 (Dec 2026)
+
+**Change** (branch `perf-823-audit`, commit `51841cb`): lazy `enemy_attacks()`
+guards in `quiesce()`/`ProbCut`/`MovePicker::GEN_CAPTURES`, skip duplicate
+`see_ge()` on good captures in `negamax()`, move capture futility ahead of SEE,
+early `break` at `QS_LATE_LIMIT`, reuse check hint in `skip_quiets_`, scale
+`eval_cache` from 512 KiB to 2 MiB with prefetch, and add `tte->gen() != tt_.gen()`
+to `quiesce()` TT stores. Bench 723468 (unchanged from 9.2).
+
+**Result:** vs 9.2 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores):
+stopped by the owner at **3,210 games**, +273 -270 =2667, **+0.32 +/- 4.50 Elo**,
+LOS 55.63%, LLR -0.22 (-7.4%), Ptnml [5, 204, 1183, 209, 4].
+
+**Prior:** 6/10.
+
+**Commentary:** dead flat at 40+0.4. NNUE (`apply` + `output_squared_fine`)
+already dominates CPU time (~39%) and L3 bandwidth, so the 2 MiB `eval_cache`
+and search micro-opts did not produce a measurable net Elo gain at blitz TC.
+
 ## Late-capture reductions (LATE_CAPT_LMR 3), on 9.1 / 8.23 (Dec 2026)
 
 **Change** (`LATE_CAPT_LMR` 3, commit `314b832` on `claude/swarm-tm-corr`): in
