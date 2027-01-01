@@ -5,6 +5,18 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 9.4: non-improving LMR on all reduced quiet moves (`IMPROVING_LMR_MOVE` 3)
+
+9.3 plus lowering `IMPROVING_LMR_MOVE` from `10` to `3` (`src/search.cpp`):
+every reduced quiet move at a non-PV node (`legal >= 3`) now receives the extra
+ply of reduction when the static evaluation is not improving over two plies
+earlier (previously skipped moves 3-9, an obsolete 6.1 threshold). Bench
+**655859** (9.3: 661776; `bench 14`: 2629909 vs 2924035, -10.1% nodes).
+
+Vs 9.3 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores): released
+under the LOS rule at **2,242 games**, +210 -167 =1865, **+6.66 +/- 5.48**,
+LOS 99.14%, LLR +1.39, pentanomial [4, 125, 821, 166, 5].
+
 ## 9.3: non-improving late move pruning (`LMP_NOT_IMP_PCT` 70)
 
 9.2 plus tighter late move pruning when the position is not improving
