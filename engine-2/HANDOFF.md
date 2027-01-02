@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Rejected: six-idea bundle on 9.4 (Jan 2)
+
+Combo 6 (`9b33aeb`, all six 9.3 swarm ideas) vs 9.4 at 40+0.4: failed, about -1.5 Elo over about 6,000 games (owner's laptop). See `FAILED_EXPERIMENTS.md`. Only REFUTER_SAFE held up alone (now 9.5).
+
 ## Accepted: refuter-safe history pruning = 9.5 (Jan 2)
 
 `REFUTER_SAFE` 1 (`claude/swarm-counter`) vs 9.4 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (4 cores): released by the owner at **1,960 games**, +135 -104 =1721, **+5.5 +/- 5.1** Elo, LOS 98.2%, LLR +2.18, Ptnml [2, 85, 776, 114, 3] (before the 3,000-game LOS rule or H1; owner's call). Bench **731380** (9.4: 655859). Same session also tested on 9.4 and rejected: CORR_EXACT_PCT 50 (H0), CUT_NOTT_LMR 1 (H0), PV_DOUBLE_EXT_MARGIN 60 (H0); stopped flat: CAPT_FROM_HIST (+0.9, 1,960 games), LMP_TT_NOISY_PCT 75 (+1.8, 1,940 games).
