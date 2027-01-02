@@ -2766,3 +2766,21 @@ blocks, and those null moves mostly failed low cheaply anyway. Our null
 move already needs eval >= beta, and the table's upper bounds are often
 from shallower searches, so the guard throws away more good cutoffs than
 bad ones.
+
+## Exact-result correction weight (Jan 2027)
+
+**Change:** exact-bound search results update the static-eval correction
+histories 50% harder than bound results (`CORR_EXACT_PCT` 50), own design.
+Branch `claude/swarm-tm-corr`, commit `6d7ea02`, switch now off.
+Bench 655859 -> 620494 on 9.4.
+
+**Result:** vs 9.3 (40+0.4, 4 at a time) stopped on the owner's order at
+680 games, +54 -40 =586, Elo +7.2 +/- 8.9, LOS 94.2%, LLR 1.14.
+Restarted on 9.4: H0 after 600 games, +31 -49 =520, Elo -10.4 +/- 9.0,
+LOS 1.2%, LLR -2.95, Ptnml [0, 41, 236, 23, 0].
+
+**Prior:** 5/10.
+
+**Commentary:** the early gain on 9.3 did not carry over to 9.4. 9.4's
+extra non-improving LMR changes which nodes end with exact scores; giving
+those few nodes more weight seems to overfit the correction tables to them.

@@ -447,7 +447,7 @@ TUNE_PARAM(CORR_ERROR_CAP_CP, 150, 0, 2000);
 // exact bound is the position's true search score, where a bound only says
 // which side of it the score lies; such results teach the correction
 // histories CORR_EXACT_PCT percent faster. 0 = off.
-TUNE_PARAM(CORR_EXACT_PCT, 50, 0, 200);
+TUNE_PARAM(CORR_EXACT_PCT, 0, 0, 200);  // failed vs 9.4 (H0), see FAILED_EXPERIMENTS.md
 TUNE_PARAM(CORR_NON_PAWN_RATE, 20, 5, 100);
 // The last-two-moves table, far sparser, learns at CORR_CONT_RATE percent
 // and is held within +/-CORR_CONT_LIMIT_CP (the cautious version from 4.0,
