@@ -5,6 +5,18 @@ Every accepted change with its measured effect, newest first. Matches use
 each played with both colors). Elo figures are fastchess's estimate with its
 95% error margin.
 
+## 9.5: refuter-safe history pruning (`REFUTER_SAFE` 1)
+
+9.4 plus an exemption from history pruning (`src/search.cpp`, `REFUTER_SAFE`
+1): the two killers and the countermove are never history-pruned, since
+their global history can be poor while they are right in this spot. Bench
+**731380** (9.4: 655859).
+
+Vs 9.4 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (`claude/swarm-counter`, 4 cores):
+released by the owner at **1,960 games**, +135 -104 =1721, **+5.5 +/- 5.1**,
+LOS 98.2%, LLR +2.18, pentanomial [2, 85, 776, 114, 3]. Short of the 3,000-game
+LOS rule and of SPRT H1; the owner's call.
+
 ## 9.4: non-improving LMR on all reduced quiet moves (`IMPROVING_LMR_MOVE` 3)
 
 9.3 plus lowering `IMPROVING_LMR_MOVE` from `10` to `3` (`src/search.cpp`):

@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Accepted: refuter-safe history pruning = 9.5 (Jan 2)
+
+`REFUTER_SAFE` 1 (`claude/swarm-counter`) vs 9.4 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (4 cores): released by the owner at **1,960 games**, +135 -104 =1721, **+5.5 +/- 5.1** Elo, LOS 98.2%, LLR +2.18, Ptnml [2, 85, 776, 114, 3] (before the 3,000-game LOS rule or H1; owner's call). Bench **731380** (9.4: 655859). Same session also tested on 9.4 and rejected: CORR_EXACT_PCT 50 (H0), CUT_NOTT_LMR 1 (H0), PV_DOUBLE_EXT_MARGIN 60 (H0); stopped flat: CAPT_FROM_HIST (+0.9, 1,960 games), LMP_TT_NOISY_PCT 75 (+1.8, 1,940 games).
+
 ## Accepted: non-improving LMR from move 3 = 9.4 (Jan 1)
 
 `IMPROVING_LMR_MOVE` 10 -> 3 (`imp-lmr-93`) vs 9.3 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores): released under the LOS rule at **2,242 games**, +210 -167 =1865, **+6.66 +/- 5.48** Elo, LOS 99.14%, LLR +1.39, Ptnml [4, 125, 821, 166, 5]. Bench **655859** (9.3: 661776; `bench 14`: -10.1% nodes).
