@@ -92,7 +92,7 @@ TUNE_PARAM(LMP_CUT_PCT, 0, 0, 100);
 // promotion, the position is likely decided tactically, so late move pruning
 // keeps only LMP_TT_NOISY_PCT percent of its quiet-move count (min 1); the
 // LMP counterpart of TT_NOISY_LMR. 100 = off (9.3).
-TUNE_PARAM(LMP_TT_NOISY_PCT, 75, 25, 100);
+TUNE_PARAM(LMP_TT_NOISY_PCT, 100, 25, 100);  // 75: +1.8 vs 9.4 (1,940 games, stopped), FAILED_EXPERIMENTS.md
 
 // SEE pruning: at depth <= SEE_PRUNE_DEPTH, moves that lose more than this
 // much material on their square (static exchange) are skipped. Quiet moves

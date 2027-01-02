@@ -11,6 +11,25 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Noisy-hash-move LMP (`LMP_TT_NOISY_PCT` 75), on 9.3 and 9.4 (Jan 2027) (stopped)
+
+**Change** (commits `25d7ea7` / `8ac8b04`, `claude/swarm-worsen`, own idea):
+when the hash move is a capture or promotion, late move pruning keeps only
+75% of its quiet-move count (min 1); the LMP counterpart of `TT_NOISY_LMR`.
+Bench 595684 on 9.3 (661776 off); 754741 on 9.4 (655859 off).
+
+**Result:** SPRT [0, 5] at 40+0.4, 4 at a time. Vs 9.3: stopped by the owner
+at 684 games to move to 9.4: +50 -45 =589, Elo +2.5 +/- 9.1, LOS 70.9%, LLR
+0.01 (`~/matches/lmpnoisy-93-ltc.log`). Vs 9.4: stopped by the owner at
+1,940 games: +145 -135 =1660, **Elo +1.8 +/- 5.4**, LOS 74.4%, LLR -0.48,
+pentanomial [2, 104, 747, 116, 1] (`~/matches/lmpnoisy-94-ltc.log`).
+
+**Promise beforehand:** 4/10. **Why it failed:** level. It led by +7 to +11
+early on both baselines and drifted down. 9.3's and 9.4's non-improving
+LMP/LMR already thin the late quiets at most of these nodes, and tactical
+nodes are rarely decided by a late quiet anyway, so the extra pruning saves
+little. Off (`LMP_TT_NOISY_PCT` 100), bench 655859 (= 9.4).
+
 ## Eval-gap reductions reversed (`EVAL_GAP_LMR_DIR` -1), on 8.20, 8.21 and 8.22 (Dec 2026)
 
 **Change** (commit `1fb57ff`, `claude/swarm-worsen`): the opposite of the
