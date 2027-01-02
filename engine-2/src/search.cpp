@@ -597,6 +597,10 @@ TUNE_PARAM(UPCOMING_REP, 0, 0, 1);
 // pruning: their global history can be poor while they are right in this spot.
 // 0 = off (9.4).
 TUNE_PARAM(REFUTER_SAFE, 1, 0, 1);
+// Refuter-safe LMR history (LMR_REFUTER_HIST): for the killers and the
+// countermove, the history term in the late move reduction may only lower
+// the reduction, never raise it (same reasoning as REFUTER_SAFE). 0 = off.
+TUNE_PARAM(LMR_REFUTER_HIST, 1, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_COLLISION_MARGIN: protects deep current-generation TT entries from being
 // clobbered by much shallower writes from colliding keys (127 = always replace).
@@ -1490,15 +1494,17 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         const int index = piece * 64 + move.to();
         const int history = history_[bucket][bfly][move.to()] + (cont1 ? cont1[index] : 0) + (cont2 ? cont2[index] : 0) +
                             (cont4 ? cont4[index] : 0) + (PAWN_HIST_LMR && pawn_row ? pawn_row[index] : 0);
+        // a refuter's poor global history must not add reduction
+        const bool refuter_floor = LMR_REFUTER_HIST && (move == killer1 || move == killer2 || move == counter_move);
         if (LMR_FRAC) {
           // reduction so far: the table's whole plies plus adjustments; swap
           // in the table's hundredths and a continuous history term.
           const int r100 = LMR100[std::min(depth, 63)][std::min(legal, 63)] +
                            100 * (reduction - LMR[std::min(depth, 63)][std::min(legal, 63)]) -
-                           std::clamp(history * 100 / LMR_HISTORY, -200, 200);
+                           std::clamp(history * 100 / LMR_HISTORY, refuter_floor ? 0 : -200, 200);
           reduction = (r100 + 10000) / 100 - 100;  // rounded down
         } else {
-          reduction -= std::clamp(history / LMR_HISTORY, -2 - int(LMR_HIST_WIDE), 2 + int(LMR_HIST_WIDE));  // less for moves that did well elsewhere
+          reduction -= std::clamp(history / LMR_HISTORY, refuter_floor ? 0 : -2 - int(LMR_HIST_WIDE), 2 + int(LMR_HIST_WIDE));  // less for moves that did well elsewhere
         }
         reduction = std::clamp(reduction, 0, depth - 2);
       } else if (reducible && capt_entry && (CHECK_CAPT_LMR || !pos.in_check())) {
