@@ -597,6 +597,11 @@ TUNE_PARAM(UPCOMING_REP, 0, 0, 1);
 // pruning: their global history can be poor while they are right in this spot.
 // 0 = off (9.4).
 TUNE_PARAM(REFUTER_SAFE, 1, 0, 1);
+// Refuter-safe futility (swarm-ordering, on 9.5): the killers and the
+// countermove are exempt from quiet futility pruning too (the node-wide
+// futile skip and FUT_HIST_DIV's per-move rule); the first other quiet still
+// triggers the skip. 0 = off (9.5).
+TUNE_PARAM(FUT_REFUTER_SAFE, 1, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_COLLISION_MARGIN: protects deep current-generation TT entries from being
 // clobbered by much shallower writes from colliding keys (127 = always replace).
@@ -1334,7 +1339,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       };
       // Once one quiet move is pruned by these two rules, every later one is
       // too: the picker skips generating/scoring remaining quiets.
-      if (futile && quiet && !gives_check()) {
+      const bool refuter = move == killer1 || move == killer2 || move == counter_move;
+      if (futile && quiet && !(FUT_REFUTER_SAFE && refuter) && !gives_check()) {
         picker.skip_quiets();
         continue;
       }
@@ -1355,13 +1361,13 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // History-aware quiet futility (FUT_HIST_DIV): this move alone.
       if (fut_per_move && quiet &&
           fut_value + std::clamp(quiet_history / int(FUT_HIST_DIV ? FUT_HIST_DIV : 1), -int(FUT_HIST_CLAMP), int(FUT_HIST_CLAMP)) <= alpha &&
-          !gives_check())
+          !(FUT_REFUTER_SAFE && refuter) && !gives_check())
         continue;
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
       if (prune_node && quiet && depth <= HIST_PRUNE_DEPTH &&
           quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check() &&
-          !(REFUTER_SAFE && (move == killer1 || move == killer2 || move == counter_move)))
+          !(REFUTER_SAFE && refuter))
         continue;
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
       if (see_prune) {
@@ -1582,7 +1588,7 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
         }
       }
     }
-    if (futile && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
+    if (futile && !FUT_REFUTER_SAFE && best_score > -(TB_WIN - MAX_PLY)) picker.skip_quiets();
     if (quiet) {
       quiets_index[quiets_count] = std::uint16_t(piece * 64 + move.to());
       quiets_searched[quiets_count++] = std::uint16_t((bucket << 13) | (bfly * 64 + move.to()));
