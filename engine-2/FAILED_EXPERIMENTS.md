@@ -65,6 +65,19 @@ Promise beforehand: 5/10. Why it failed: 8.22's check SEE pruning
 (CHECK_SEE_MARGIN) already drops the checks that lose a lot near the
 leaves; the ones left are cheap and occasionally the only way to keep the
 initiative, so pruning them saves little and loses the odd tactic.
+## Six-idea bundle ("combo 6"), on 9.4 (Jan 2027)
+
+All six swarm ideas in test on 9.3, applied together on 9.4 (commit `9b33aeb`
+on `claude/clever-hamilton-9d52iy`, bench 670994; all six off = 655859):
+CAPT_FROM_HIST 1, CUT_NOTT_LMR 1, PV_DOUBLE_EXT_MARGIN 60, CORR_EXACT_PCT 50,
+LMP_TT_NOISY_PCT 75, REFUTER_SAFE 1. Vs 9.4 at 40+0.4, SPRT [0, 5] (owner's
+laptop, 16 cores): **failed at about 6,000 games, about -1.5 Elo**. Promise
+beforehand: 5/10. Why: tested alone on 9.4, three of the six failed
+(CORR_EXACT_PCT, CUT_NOTT_LMR, PV_DOUBLE_EXT: H0) and two were flat
+(CAPT_FROM_HIST +0.9, LMP_TT_NOISY_PCT +1.8); their losses outweighed
+REFUTER_SAFE's gain (+5.5, released alone as 9.5). As with the 8.16 bundle:
+bundling ideas that haven't passed alone doesn't work.
+
 ## Non-improving futility tightening (`FUT_NOT_IMP_CP` 60), on 9.3 (Jan 2027)
 
 **Change** (branch `fut-not-imp-93`, commit `aecbf15`): when static eval is not
