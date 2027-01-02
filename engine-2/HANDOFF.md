@@ -7,6 +7,10 @@ its measured Elo), `FAILED_EXPERIMENTS.md` (every rejected one), and Engine 1's
 history behind the search and evaluation (Engine 1's code was removed on Dec 24,
 2026; its last version is commit `1576297`).
 
+## Stopped: threatened-attacker capture history (Jan 2, swarm-ordering)
+
+`CAPT_FROM_HIST` 1 (commit 617dd61): vs 9.3 +7.2 +/- 8.8 at 720 games (stopped for 9.4); vs 9.4 stopped by the owner at 1,960 games, +120 -115 =1725, +0.9 +/- 4.7, LOS 64.3%, LLR -1.38. Switched off (0). Details in FAILED_EXPERIMENTS.md.
+
 ## Accepted: non-improving LMR from move 3 = 9.4 (Jan 1)
 
 `IMPROVING_LMR_MOVE` 10 -> 3 (`imp-lmr-93`) vs 9.3 at 40+0.4, 1t, 64 MB, SPRT [0, 5] (owner's laptop, 16 cores): released under the LOS rule at **2,242 games**, +210 -167 =1865, **+6.66 +/- 5.48** Elo, LOS 99.14%, LLR +1.39, Ptnml [4, 125, 821, 166, 5]. Bench **655859** (9.3: 661776; `bench 14`: -10.1% nodes).

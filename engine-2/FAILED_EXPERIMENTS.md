@@ -11,6 +11,16 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Threatened-attacker capture history (`CAPT_FROM_HIST` 1), on 9.3 / 9.4 (Jan 2027) (stopped, flat)
+
+**Change** (commit `617dd61`, swarm-ordering, own design): on top of 8.23's defended-victim split, capture history is also split by whether the opponent attacks the capturing piece's start square (a capture that also escapes), giving four buckets, as main history's threat buckets do for quiet moves. Bench 668965 on 9.3, 688254 on 9.4.
+
+**Result:** vs 9.3 at 40+0.4, SPRT [0, 5], stopped by the owner at 720 games to move to 9.4: +57 -42 =621, +7.2 +/- 8.8, LOS 94.7%, LLR 1.18 (+16 at 320 games). Vs 9.4: **stopped by the owner** at 1,960 games, +120 -115 =1725, **+0.9 +/- 4.7**, LOS 64.3%, LLR -1.38, Ptnml [1, 87, 798, 94, 0] (`~/matches/captfrom-94-ltc.log`).
+
+**Prior:** 5/10.
+
+**Commentary:** the early lead on 9.3 did not hold on 9.4. An attacked capturer mostly either recaptures or trades on a square the defended-victim bucket already covers, so the extra split halves the data per entry for little new information. Switched off (`CAPT_FROM_HIST` 0).
+
 ## Non-improving futility tightening (`FUT_NOT_IMP_CP` 60), on 9.3 (Jan 2027)
 
 **Change** (branch `fut-not-imp-93`, commit `aecbf15`): when static eval is not

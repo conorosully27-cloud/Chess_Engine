@@ -76,8 +76,9 @@ bool capt_def_hist_on() { return CAPT_DEF_HIST != 0; }
 // Threatened-attacker capture history (swarm-ordering, on 9.3): with
 // CAPT_DEF_HIST, capture history also learns captures by a piece the
 // opponent attacks (a capture that also escapes) apart from the rest, as
-// main history's threat buckets do for quiet moves. 0 = off (9.3).
-TUNE_PARAM(CAPT_FROM_HIST, 1, 0, 1);
+// main history's threat buckets do for quiet moves. 0 = off. 1: +0.9 vs 9.4
+// at 40+0.4 (1,960 games, stopped), FAILED_EXPERIMENTS.md.
+TUNE_PARAM(CAPT_FROM_HIST, 0, 0, 1);
 
 int capt_bucket(Bitboard threats, Move m) {
   if (!CAPT_DEF_HIST) return 0;
