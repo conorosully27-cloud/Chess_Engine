@@ -592,6 +592,11 @@ TUNE_PARAM(KILLER_RESET, 0, 0, 1);  // stopped near-H0 vs 8.17
 // capture, pawn move or null move), raise alpha to the draw score: the
 // repetition is ours to take. 0 = off (8.10).
 TUNE_PARAM(UPCOMING_REP, 0, 0, 1);
+// Refuter-safe history pruning (9.5): the killers and the countermove (moves
+// that refuted a sibling here, or this very reply) are exempt from history
+// pruning: their global history can be poor while they are right in this spot.
+// 0 = off (9.4).
+TUNE_PARAM(REFUTER_SAFE, 1, 0, 1);
 TUNE_PARAM(TT_FRESH_MARGIN, 3, 0, 8);  // 8.4.1
 // TT_COLLISION_MARGIN: protects deep current-generation TT entries from being
 // clobbered by much shallower writes from colliding keys (127 = always replace).
@@ -1355,7 +1360,8 @@ int SearchWorker::negamax(int depth, int alpha, int beta, int ply, bool cut_node
       // History pruning: quiet moves that have kept failing in similar
       // positions, near the leaves, once something has been searched.
       if (prune_node && quiet && depth <= HIST_PRUNE_DEPTH &&
-          quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check())
+          quiet_history < -HIST_PRUNE_MARGIN * depth && !gives_check() &&
+          !(REFUTER_SAFE && (move == killer1 || move == killer2 || move == counter_move)))
         continue;
       // SEE pruning: the move loses too much material to be worth a look this close to the leaves.
       if (see_prune) {
