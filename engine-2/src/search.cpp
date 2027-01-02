@@ -345,7 +345,7 @@ TUNE_PARAM(DOUBLE_EXT_MAX, 6, 0, 20);
 // alternatives fall PV_DOUBLE_EXT_MARGIN short of the singular bound (a
 // much wider gap than off it) is extended two plies; counts toward
 // DOUBLE_EXT_MAX. 0 = off (9.3: PV nodes extend one ply at most).
-TUNE_PARAM(PV_DOUBLE_EXT_MARGIN, 60, 0, 400);
+TUNE_PARAM(PV_DOUBLE_EXT_MARGIN, 0, 0, 400);
 // Triple extension: a double-extended hash move that is quiet, and whose
 // alternatives fall short by more than TRIPLE_EXT_MARGIN, gets three
 // plies; it counts toward DOUBLE_EXT_MAX. 0 = off (8.10).

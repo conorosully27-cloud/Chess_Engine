@@ -11,6 +11,26 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## PV double extension, on 9.3 and 9.4 (Jan 2027)
+
+PV_DOUBLE_EXT_MARGIN 60 (swarm-pruning `d358baf` on 9.3, `4ba631a` on 9.4,
+switched off; bench on 9.4 828526, off 655859): at PV nodes too, a hash
+move whose alternatives fall 60 cp short of the singular bound (three
+times the off-PV DOUBLE_EXT_MARGIN of 20) is extended two plies; it counts
+toward DOUBLE_EXT_MAX, and PV nodes still never get the triple extension.
+
+- vs 9.3 at 40+0.4, SPRT [0,5], 4 cores: stopped by the owner at 800 games
+  when 9.4 landed, W/L/D 62/57/681, +2.2 +/- 8.2 Elo, LOS 69.8%, LLR -0.09,
+  pentanomial [0,44,307,49,0].
+- vs 9.4 at 40+0.4, SPRT [0,5], 4 cores: H0 at 1,320 games, W/L/D
+  87/100/1133, -3.4 +/- 6.2 Elo, LOS 13.8%, LLR -2.95, pentanomial
+  [1,74,523,61,1].
+
+Promise beforehand: 5/10. Why it failed: the bench grew 26% (more nodes on
+the main line), and at 40+0.4 the extra depth spent on a forced-looking PV
+move costs more than it finds; PV nodes are already searched with full
+windows and little reduction, so the double extension mostly repeats work.
+
 ## Shallow null-move margin, on 8.22 (Dec 2026)
 
 NULL_SE_BASE 120, NULL_SE_SLOPE 15 (swarm-pruning `0d98757`, switched off;

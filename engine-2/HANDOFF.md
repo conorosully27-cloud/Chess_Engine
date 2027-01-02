@@ -274,6 +274,8 @@ SPRT [0, 5] vs 8.10 at 40+0.4, `~/matches/uprep-810.log`.
 
 **Failed (Dec 28): score-based negative extension** (SING_SCORE_NEG_EXT 1; swarm-pruning `08b4e45`, switched off): vs 8.17 at 40+0.4, H0 at 1,048 games, -4.6 +/- 6.7, LOS 8.9%, LLR -2.97 (see FAILED_EXPERIMENTS.md).
 
+**Failed (Jan 2): PV double extension** (PV_DOUBLE_EXT_MARGIN 60; swarm-pruning `4ba631a`, switched off): H0 vs 9.4 at 40+0.4, 1,320 games, -3.4 +/- 6.2, LOS 13.8%, LLR -2.95; vs 9.3 stopped at 800 games, +2.2 +/- 8.2 (see FAILED_EXPERIMENTS.md).
+
 **Failed (Dec 31): shallow null-move margin** (NULL_SE_BASE 120, NULL_SE_SLOPE 15; swarm-pruning `0d98757`, switched off): H0 vs 8.22 (= 9.0) at 40+0.4, 1,504 games, -2.5 +/- 5.7, LOS 19.0%, LLR -2.95 (see FAILED_EXPERIMENTS.md).
 
 **Failed (Dec 30): futile bad checks** (FUT_BAD_CHECK 1; swarm-pruning `7443252`, switched off): H0 vs 8.22 at 40+0.4, 1,534 games, -2.7 +/- 5.8, LOS 17.9%, LLR -2.95 (see FAILED_EXPERIMENTS.md).
