@@ -11,6 +11,13 @@ code can be recovered), the results, how promising it looked beforehand
 (`122591c`), was-PV reductions (`ebcc4b0`) and cutoff-count reductions
 (`21faed9`) each have their switched-off code at that commit.
 
+## Blind cut-node reductions (`CUT_NOTT_LMR` 1), on 9.4 (Jan 2027)
+
+- **Change:** at a cut node with no table move, late quiet moves get one more ply of LMR (the refutation is expected but unknown, so no single late quiet is likely to be it). Commit 598c8d9 (on 9.3), re-based on 9.4 as 82355ee; bench 713683 on 9.4 (off = 655859).
+- **Result:** vs 9.3 stopped at 720 games, +1.9 +/- 8.8, 54/50/616, LOS 66.7%, LLR -0.14 (owner's order, moved to 9.4). **H0** vs 9.4 at 40+0.4: -4.7 +/- 6.8 after 1,036 games, 67/81/888, LOS 8.9%, LLR -2.95.
+- **Promise:** 3/10.
+- **Why it failed:** level on 9.3, negative once 9.4 (IMPROVING_LMR_MOVE 3) already reduced non-improving quiet moves harder. Stacking another blind +1 on cut nodes over-reduces; the search raised the node count ~9% through re-searches without gaining strength.
+
 ## Wider history reductions (`LMR_HIST_WIDE` 1), on 8.22 (Dec 2026)
 
 **Change:** `LMR_HIST_WIDE` 1 (commit `f6d6a37`, now off). A late quiet

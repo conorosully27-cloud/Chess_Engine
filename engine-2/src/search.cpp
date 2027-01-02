@@ -651,7 +651,7 @@ TUNE_PARAM(LMR_HIST_WIDE, 0, 0, 2);
 // Blind cut-node reductions: at a cut node with no table move, late quiet
 // moves get CUT_NOTT_LMR plies more reduction (the refutation is expected
 // but unknown, so no single late quiet is likely to be it). 0 = off.
-TUNE_PARAM(CUT_NOTT_LMR, 1, 0, 2);
+TUNE_PARAM(CUT_NOTT_LMR, 0, 0, 2);
 
 using LmrTable = std::array<std::array<std::int8_t, 64>, 64>;
 LmrTable make_lmr() {
